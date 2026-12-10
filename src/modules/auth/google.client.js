@@ -53,4 +53,4 @@ async function exchangeCode(config, code, flow) {
     return profile.sub;
 }
 
-module.exports = { authorizationUrl, googleRequest, exchangeCode };
+module.exports = { authorizationUrl, exchangeCode };

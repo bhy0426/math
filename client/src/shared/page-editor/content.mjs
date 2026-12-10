@@ -25,7 +25,7 @@ const snapshot = (block) =>
     });
 
 // WordPress 주석·공백은 고치지 않은 구역의 원문으로 돌려준다.
-export function splitContent(raw) {
+function splitContent(raw) {
     const parts = [];
     const stack = [];
     let cursor = 0;
