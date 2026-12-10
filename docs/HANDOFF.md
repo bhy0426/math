@@ -60,6 +60,8 @@ tests                              Mocha와 합성 자료
 
 ## 4. 실행과 새 PC 설정
 
+이 절은 Windows PC 기준이다. 운영 NAS의 실행·포트·반영·커밋 방법은 [NAS 작업 안내](NAS.md)에 있다.
+
 Node.js 22.12 이상. 확인한 버전은 26.13.0이다.
 
 ```powershell
@@ -258,7 +260,7 @@ npm.cmd run format:check
 npm.cmd run db:stop
 ```
 
-회원·강좌·게시판·소셜 인증·중복 확인·메일 교체·그룹·학생 안내 메일을 Mocha로 검사한다. 테스트는 로컬 `mathsite_test` 합성 자료를 재생성한다. `.env.local`의 DB_HOST는 localhost 또는 127.0.0.1이어야 하며 테스트가 DB_NAME을 mathsite_test로 강제한다. 테스트용 DB·권한·로컬 MySQL은 미리 준비한다. 새 PC에서는 자신의 MySQL 서비스로 켜도 된다. 이 PC의 db:start/stop은 전용 MySQL 경로와 `.local/mysql-admin.env`가 필요한 보조 도구다.
+회원·강좌·게시판·소셜 인증·중복 확인·메일 교체·그룹·학생 안내 메일을 Mocha로 검사한다. 테스트는 로컬 `mathsite_test` 합성 자료를 재생성한다. `.env.local`의 DB_HOST는 localhost 또는 127.0.0.1이어야 하며 테스트가 DB_NAME을 mathsite_test로 강제한다. 테스트용 DB·권한·로컬 MySQL은 미리 준비한다. 새 PC에서는 자신의 MySQL 서비스로 켜도 된다. 이 PC의 db:start/stop은 전용 MySQL 경로와 `.local/mysql-admin.env`가 필요한 보조 도구다. NAS에는 `mathsite_test` DB와 전용 계정이 준비되어 있고, 빌드가 곧 운영 반영이므로 `npm test --ignore-scripts`로 실행한다. 기준 결과와 Workbench 연결은 [NAS 작업 안내](NAS.md#5-테스트)에 있다. Nginx가 없는 환경에서는 실제 Nginx 시험이 pending으로 표시된다.
 
 공유 DB 연결 장애 당시 서버 쪽에는 유휴 상태(`Sleep`)인 세션 5개가 열려 있었다. 해당 세션을 정리한 후 API가 다시 응답했고 실제 가입을 검증했다. 유휴 세션도 계정의 동시 접속 한도를 사용한다.
 

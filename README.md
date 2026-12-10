@@ -33,6 +33,8 @@ NAS 사이트에서 관리자로 로그인한 뒤 **페이지 편집**을 누르
 
 ## 실행
 
+> **NAS(운영 서버)에서 작업한다면** [NAS 작업 안내](docs/NAS.md)를 먼저 본다. 실제 포트, 빌드·재시작, 테스트, 커밋 방법이 정리되어 있다. 아래 명령은 Windows PC 기준이다.
+
 Node.js 22.13 이상. `.env.example`을 `.env`로 복사하고 본인의 DB·세션 설정을 입력한다. DB 자체와 접속 계정은 먼저 준비해야 한다.
 
 ```powershell
@@ -45,7 +47,7 @@ npm.cmd run dev
 
 ## 검사
 
-이 PC의 전용 MySQL과 `.env.local`, FFmpeg·Nginx를 준비한 뒤 실행한다.
+이 PC의 전용 MySQL과 `.env.local`, FFmpeg·Nginx를 준비한 뒤 실행한다. NAS에는 테스트 DB가 이미 준비되어 있으며 `npm test --ignore-scripts`로 실행한다. ([NAS 작업 안내 5절](docs/NAS.md#5-테스트))
 
 ```powershell
 npm.cmd run db:start
@@ -53,8 +55,8 @@ npm.cmd test
 npm.cmd run format:check
 ```
 
-Mocha 통합 테스트에는 회원 중복 확인과 관리자 발신 계정 교체 검사도 포함된다. 테스트는 localhost의 `mathsite_test` 자료만 재생성하며 가입 코드는 테스트 편지함에서 확인한다.
+Mocha 통합 테스트에는 회원 중복 확인과 관리자 발신 계정 교체 검사도 포함된다. Nginx가 설치되지 않은 환경에서는 실제 Nginx 시험 1개가 pending(건너뜀)으로 표시된다. 테스트는 localhost의 `mathsite_test` 자료만 재생성하며 가입 코드는 테스트 편지함에서 확인한다.
 
 ## 공유
 
-공백 4칸, `npm run format` 사용. `.env`, `.env.local`, `.local`, 영상·백업, `node_modules`, `dist`는 Git·공유 ZIP에서 제외한다. 새 PC의 연결 설정과 도구 준비는 [인수인계서](docs/HANDOFF.md)에 있다.
+공백 4칸, `npm run format` 사용. `.env`, `.env.local`, `.local`, 영상·백업, `node_modules`, `dist`는 Git·공유 ZIP에서 제외한다. 새 PC의 연결 설정과 도구 준비는 [인수인계서](docs/HANDOFF.md)에 있다. 커밋은 NAS에서 각자 자기 계정으로 하고, PC로 옮겨야 하면 폴더 복사 대신 패치 파일을 쓴다. ([NAS 작업 안내 4절](docs/NAS.md#4-커밋하는-방법))
