@@ -12,7 +12,7 @@ const { sequelize, User, Role, Course, Lecture, SocialAccount } = require('../sr
 const { resetData } = require('./reset-data');
 const app = require('../src/app');
 const { client: httpClient } = require('./http-client');
-const { kakaoConfig } = require('../src/modules/auth/kakao.config');
+const { kakaoConfig } = require('../src/modules/auth/social.config');
 const nativeFetch = globalThis.fetch;
 let server, base, admin, adminId, studentId, courseId, lectureId;
 let upstreamCalls = 0;

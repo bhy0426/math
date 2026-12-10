@@ -4,6 +4,7 @@ const health = require('./health');
 const { isConnectionLimit } = require('./database');
 const { currentUser, sameOrigin } = require('./middleware/session-user');
 const createSocialRouter = require('./modules/auth/social.routes');
+const socialServices = require('./modules/auth/social.services');
 
 const app = express();
 app.set('json spaces', 2);
@@ -44,14 +45,8 @@ app.use(sameOrigin);
 
 app.get('/health', async (req, res) => res.json(await health.status(req.user)));
 
-app.use(
-    ['/auth/kakao', '/api/auth/kakao'],
-    createSocialRouter(require('./modules/auth/kakao.service')),
-);
-app.use(
-    ['/auth/google', '/api/auth/google'],
-    createSocialRouter(require('./modules/auth/google.service')),
-);
+app.use(['/auth/kakao', '/api/auth/kakao'], createSocialRouter(socialServices.kakao));
+app.use(['/auth/google', '/api/auth/google'], createSocialRouter(socialServices.google));
 app.use('/api/auth', require('./modules/auth/routes'));
 app.use('/api/user', require('./modules/user/routes'));
 app.use('/api/manager', require('./modules/manager/routes'));

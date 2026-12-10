@@ -23,10 +23,10 @@
 
 소셜 사용 체크는 [로그인 수단 정책](../src/modules/auth/login-options.service.js)의 `listProviderOptions`·`requireProvider`·`requireProviderProof`에서 읽고 검사한다. [설정 저장](../src/modules/manager/member-settings.service.js)의 `checkRemainingLogin`은 마지막 로그인/복구 수단이 사라질 회원이 없는지 확인한다. 화면은 [SocialProviders](../client/src/shared/SocialProviders.jsx)의 공통 버튼과 훅을 로그인·가입·연동·복구에서 공유한다. 조건표와 DB 추가 열은 [소셜 설정 안내](social-login.md)에 있다.
 
-| 제공자 | 파일                                                                                                                                                                                                                                                                       |
-| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 카카오 | [라우터](../src/modules/auth/social.routes.js) · [서비스 조립](../src/modules/auth/kakao.service.js) · [설정](../src/modules/auth/kakao.config.js) · [인증 코드 교환](../src/modules/auth/kakao.client.js) · [계정 연결 저장](../src/modules/auth/social.repository.js)    |
-| 구글   | [라우터](../src/modules/auth/social.routes.js) · [서비스 조립](../src/modules/auth/google.service.js) · [설정](../src/modules/auth/google.config.js) · [인증 코드 교환](../src/modules/auth/google.client.js) · [계정 연결 저장](../src/modules/auth/social.repository.js) |
+| 제공자 | 파일                                                                                                                                                                                                                                                                        |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 카카오 | [라우터](../src/modules/auth/social.routes.js) · [서비스 조립](../src/modules/auth/social.services.js) · [설정](../src/modules/auth/social.config.js) · [인증 코드 교환](../src/modules/auth/kakao.client.js) · [계정 연결 저장](../src/modules/auth/social.repository.js)  |
+| 구글   | [라우터](../src/modules/auth/social.routes.js) · [서비스 조립](../src/modules/auth/social.services.js) · [설정](../src/modules/auth/social.config.js) · [인증 코드 교환](../src/modules/auth/google.client.js) · [계정 연결 저장](../src/modules/auth/social.repository.js) |
 
 ## 학원 관리
 

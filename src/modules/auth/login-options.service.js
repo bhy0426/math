@@ -1,8 +1,7 @@
 const { Op } = require('sequelize');
 const { MemberField } = require('../../models');
 const { fail } = require('../../shared/helpers');
-const { kakaoConfig } = require('./kakao.config');
-const { googleConfig } = require('./google.config');
+const { kakaoConfig, googleConfig } = require('./social.config');
 
 const definitions = [
     { key: 'kakao', label: '카카오', config: kakaoConfig },
