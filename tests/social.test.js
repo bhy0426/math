@@ -1,4 +1,4 @@
-const { describe, it, before, after } = require('mocha');
+const { describe, it, before, beforeEach, after } = require('mocha');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { ConnectionError } = require('sequelize');
@@ -16,6 +16,7 @@ const { client } = require('./http-client');
 const app = require('../src/app');
 const nativeFetch = globalThis.fetch;
 const codes = new Map();
+let pauseTokenExchange;
 let server,
     base,
     admin,
@@ -68,6 +69,7 @@ describe('구글·카카오 복구와 회원 항목 설정', () => {
                 upstreamCalls++;
                 const data = codes.get(options.body.get('code'));
                 if (!data) return Response.json({ error: 'invalid_grant' }, { status: 400 });
+                if (pauseTokenExchange) await pauseTokenExchange();
                 if (data.provider === 'google') {
                     assert.equal(
                         options.body.get('client_secret'),
@@ -118,7 +120,10 @@ describe('구글·카카오 복구와 회원 항목 설정', () => {
         delete process.env.GOOGLE_CLIENT_SECRET;
         assert.equal((await request('GET', '/auth/google')).status, 503);
         assert.deepEqual((await request('GET', '/auth/google/status')).json, {
+            enabled: true,
             configured: false,
+            available: false,
+            revision: 0,
             registrationRequired: false,
             linked: false,
         });
@@ -667,7 +672,7 @@ describe('구글·카카오 복구와 회원 항목 설정', () => {
         assert.equal(account.nickname, null);
     });
 
-    it('이메일을 끄면 발급된 메일 링크도 404이며 토큰·비밀번호·세션 버전이 유지된다', async () => {
+    it('이메일을 끄면 발급된 메일 링크도 404이며 토큰을 폐기하고 비밀번호·세션은 유지한다', async () => {
         const token = crypto.randomBytes(32).toString('hex');
         const tokenRecord = await PasswordReset.create({
             token_hash: crypto.createHash('sha256').update(token).digest('hex'),
@@ -685,7 +690,7 @@ describe('구글·카카오 복구와 회원 항목 설정', () => {
             });
             assert.equal(response.status, 404);
             assert.doesNotMatch(response.json.message, /이메일|메일|사용하지 않|비활성/);
-            assert.equal((await tokenRecord.reload()).used_at, null);
+            assert.equal(await PasswordReset.findByPk(tokenRecord.token_hash), null);
             await viewer.reload();
             assert.equal(viewer.password_hash, password_hash);
             assert.equal(viewer.session_version, session_version);
@@ -746,5 +751,501 @@ describe('구글·카카오 복구와 회원 항목 설정', () => {
         }
         assert.equal((await login(request, 'admin@mathsite.local')).status, 200);
         assert.equal((await configure(['username', 'nickname', 'email'])).status, 200);
+    });
+
+    describe('카카오·구글 사용 설정과 관련 인증 흐름', () => {
+        const fieldKeys = ['username', 'nickname', 'email'];
+        const providerKeys = ['kakao', 'google'];
+
+        function settings(enabledFields = fieldKeys, enabledProviders = providerKeys) {
+            return {
+                fields: fieldKeys.map((key) => ({ key, enabled: enabledFields.includes(key) })),
+                providers: providerKeys.map((key) => ({
+                    key,
+                    enabled: enabledProviders.includes(key),
+                })),
+            };
+        }
+        async function save(enabledFields = fieldKeys, enabledProviders = providerKeys) {
+            return admin(
+                'PATCH',
+                '/manager/member-fields',
+                settings(enabledFields, enabledProviders),
+            );
+        }
+        function callbackFor(location, provider, identity) {
+            const code = crypto.randomUUID();
+            codes.set(code, {
+                provider,
+                identity,
+                challenge: location.searchParams.get('code_challenge'),
+            });
+            return `/auth/${provider}/callback?code=${code}&state=${location.searchParams.get('state')}`;
+        }
+
+        beforeEach(async () => {
+            await resetData();
+            codes.clear();
+            pauseTokenExchange = null;
+            admin = client(() => base);
+            assert.equal((await login(admin, 'admin')).status, 200);
+            studentId = (await User.findOne({ where: { username: 'student' } })).id;
+            viewerId = (await User.findOne({ where: { username: 'viewer' } })).id;
+        });
+
+        it('처음에는 두 제공자 사용을 유지하며 공개 설정에는 비밀값을 포함하지 않는다', async () => {
+            const response = await client(() => base)('GET', '/auth/fields');
+            assert.equal(response.status, 200);
+            assert.equal(response.json.fields.length, 3);
+            assert.deepEqual(
+                response.json.providers.map(({ key }) => key),
+                providerKeys,
+            );
+            for (const provider of response.json.providers) {
+                assert.equal(provider.enabled, true);
+                assert.equal(provider.configured, true);
+                assert.equal(provider.available, true);
+            }
+            const encoded = JSON.stringify(response.json);
+            for (const value of [process.env.GOOGLE_CLIENT_SECRET, process.env.KAKAO_CLIENT_SECRET])
+                assert.equal(encoded.includes(value), false);
+        });
+
+        it('소셜 사용 변경은 관리자만 가능하고 잘못된 두 제공자 입력은 원자적으로 거절한다', async () => {
+            const body = settings(fieldKeys, []);
+            const guest = client(() => base);
+            const student = client(() => base);
+            await login(student, 'student');
+            assert.equal((await guest('PATCH', '/manager/member-fields', body)).status, 401);
+            assert.equal((await student('PATCH', '/manager/member-fields', body)).status, 403);
+            const before = (await admin('GET', '/manager/member-fields')).json;
+            for (const providers of [
+                null,
+                [],
+                [{ key: 'kakao', enabled: true }],
+                [
+                    { key: 'kakao', enabled: true },
+                    { key: 'kakao', enabled: false },
+                ],
+                [
+                    { key: 'other', enabled: true },
+                    { key: 'google', enabled: true },
+                ],
+                [
+                    { key: 'kakao', enabled: 'false' },
+                    { key: 'google', enabled: true },
+                ],
+            ]) {
+                const response = await admin('PATCH', '/manager/member-fields', {
+                    ...settings(['email']),
+                    providers,
+                });
+                assert.equal(response.status, 400);
+                assert.deepEqual((await admin('GET', '/manager/member-fields')).json, before);
+            }
+        });
+
+        it('5개 체크의 32조합에서 가입·관리자 로그인 경로를 보존하고 회원 정보는 바꾸지 않는다', async () => {
+            const storedUsers = () => User.findAll({ order: [['id', 'ASC']], raw: true });
+            const before = await storedUsers();
+            let accepted = 0;
+            let denied = 0;
+            for (let mask = 0; mask < 32; mask++) {
+                const keys = [...fieldKeys, ...providerKeys].filter(
+                    (key, index) => mask & (1 << index),
+                );
+                const enabledFields = fieldKeys.filter((key) => keys.includes(key));
+                const enabledProviders = providerKeys.filter((key) => keys.includes(key));
+                const prior = (await admin('GET', '/manager/member-fields')).json;
+                const result = await save(enabledFields, enabledProviders);
+                const expected =
+                    !keys.includes('username') && !keys.includes('email')
+                        ? 400
+                        : !keys.includes('email') && enabledProviders.length === 0
+                          ? 409
+                          : 200;
+                assert.equal(
+                    result.status,
+                    expected,
+                    `체크 조합 ${mask}: ${JSON.stringify(result.json)}`,
+                );
+                if (expected === 200) {
+                    accepted++;
+                    assert.deepEqual(
+                        result.json.fields.filter((field) => field.enabled).map(({ key }) => key),
+                        enabledFields,
+                    );
+                    assert.deepEqual(
+                        result.json.providers
+                            .filter((provider) => provider.enabled)
+                            .map(({ key }) => key),
+                        enabledProviders,
+                    );
+                    const publicConfig = (await client(() => base)('GET', '/auth/fields')).json;
+                    assert.deepEqual(
+                        publicConfig.fields.map(({ key }) => key),
+                        enabledFields,
+                    );
+                    assert.deepEqual(publicConfig.providers, result.json.providers);
+                } else {
+                    denied++;
+                    assert.deepEqual((await admin('GET', '/manager/member-fields')).json, prior);
+                }
+                assert.deepEqual(await storedUsers(), before);
+            }
+            assert.equal(accepted, 22);
+            assert.equal(denied, 10);
+            assert.equal((await save()).status, 200);
+        });
+
+        it('OFF는 로그인·연동·복구·콜백·가입 직접 요청도 막고 연동 자료는 보존한다', async () => {
+            const student = client(() => base);
+            await login(student, 'student');
+            for (const [provider, identity] of [
+                ['google', 'toggle-student'],
+                ['kakao', 810001],
+            ])
+                assert.equal((await authorize(student, provider, identity, 'link')).status, 303);
+            const before = await SocialAccount.findAll({
+                order: [
+                    ['provider', 'ASC'],
+                    ['provider_user_id', 'ASC'],
+                ],
+                raw: true,
+            });
+            assert.equal((await save(fieldKeys, [])).status, 200);
+            const guest = client(() => base);
+            const callsBefore = upstreamCalls;
+            for (const provider of providerKeys) {
+                const state = (await student('GET', `/auth/${provider}/status`)).json;
+                assert.equal(state.enabled, false);
+                assert.equal(state.configured, true);
+                assert.equal(state.available, false);
+                assert.equal(state.linked, false);
+                assert.equal(state.registrationRequired, false);
+                for (const suffix of [
+                    '',
+                    '/recover',
+                    '/callback?code=forged&state=' + 'a'.repeat(64),
+                ])
+                    assert.equal((await guest('GET', `/auth/${provider}${suffix}`)).status, 404);
+                assert.equal((await student('GET', `/auth/${provider}/link`)).status, 404);
+                assert.equal(
+                    (await guest('POST', `/auth/${provider}/register`, { username: 'forged' }))
+                        .status,
+                    404,
+                );
+            }
+            assert.equal(upstreamCalls, callsBefore);
+            assert.deepEqual(
+                await SocialAccount.findAll({
+                    order: [
+                        ['provider', 'ASC'],
+                        ['provider_user_id', 'ASC'],
+                    ],
+                    raw: true,
+                }),
+                before,
+            );
+            assert.equal((await student('GET', '/user')).status, 200);
+            assert.equal((await save()).status, 200);
+            for (const provider of providerKeys)
+                assert.equal((await student('GET', `/auth/${provider}/status`)).json.linked, true);
+        });
+
+        it('ON이더라도 키 미설정 제공자를 가입·복구 가능한 수단으로 계산하지 않는다', async () => {
+            const secret = process.env.GOOGLE_CLIENT_SECRET;
+            delete process.env.GOOGLE_CLIENT_SECRET;
+            try {
+                assert.equal((await save(fieldKeys, ['google'])).status, 200);
+                const state = (await client(() => base)('GET', '/auth/google/status')).json;
+                assert.equal(state.enabled, true);
+                assert.equal(state.configured, false);
+                assert.equal(state.available, false);
+                assert.equal((await client(() => base)('GET', '/auth/google')).status, 503);
+                const before = (await admin('GET', '/manager/member-fields')).json;
+                assert.equal((await save(['username'], ['google'])).status, 409);
+                assert.deepEqual((await admin('GET', '/manager/member-fields')).json, before);
+            } finally {
+                process.env.GOOGLE_CLIENT_SECRET = secret;
+            }
+        });
+
+        it('인증을 시작한 뒤 OFF→ON해도 이전 OAuth 콜백은 되살아나지 않는다', async () => {
+            for (const provider of providerKeys) {
+                const request = client(() => base);
+                const location = await begin(request, provider);
+                const callback = callbackFor(
+                    location,
+                    provider,
+                    provider === 'google' ? 'stale-google' : 810002,
+                );
+                const before = upstreamCalls;
+                assert.equal(
+                    (
+                        await save(
+                            fieldKeys,
+                            providerKeys.filter((key) => key !== provider),
+                        )
+                    ).status,
+                    200,
+                );
+                assert.equal((await request('GET', callback)).status, 404);
+                assert.equal((await save()).status, 200);
+                assert.equal((await request('GET', callback)).status, 400);
+                assert.equal(upstreamCalls, before);
+                assert.equal((await request('GET', '/auth/status')).json.loggedIn, false);
+            }
+        });
+
+        it('OFF→ON 뒤 이전 소셜 가입 대기 증명을 폐기하며 새 인증은 가입할 수 있다', async () => {
+            assert.equal((await save(['username'])).status, 200);
+            const request = client(() => base);
+            const before = await User.count();
+            await authorize(request, 'google', 'pending-before-switch');
+            assert.equal(
+                (await request('GET', '/auth/google/status')).json.registrationRequired,
+                true,
+            );
+            assert.equal((await save(['username'], ['kakao'])).status, 200);
+            assert.equal(
+                (await request('GET', '/auth/google/status')).json.registrationRequired,
+                false,
+            );
+            assert.equal((await save(['username'])).status, 200);
+            assert.equal(
+                (await request('GET', '/auth/google/status')).json.registrationRequired,
+                false,
+            );
+            assert.equal(
+                (await request('POST', '/auth/google/register', { username: 'stale_pending' }))
+                    .status,
+                400,
+            );
+            assert.equal(await User.count(), before);
+            await authorize(request, 'google', 'pending-before-switch');
+            assert.equal(
+                (await request('POST', '/auth/google/register', { username: 'new_pending' }))
+                    .status,
+                201,
+            );
+        });
+
+        it('OFF→ON 뒤 이전 비밀번호 복구 증명을 폐기하고 비밀번호·세션을 보존한다', async () => {
+            const student = client(() => base);
+            await login(student, 'student');
+            await authorize(student, 'google', 'recovery-toggle', 'link');
+            const request = client(() => base);
+            await authorize(request, 'google', 'recovery-toggle', 'recover');
+            assert.equal((await request('GET', '/auth/reset/status')).json.verified, true);
+            const before = (await User.findByPk(studentId)).get({ plain: true });
+            assert.equal((await save(fieldKeys, ['kakao'])).status, 200);
+            assert.equal((await request('GET', '/auth/reset/status')).json.verified, false);
+            assert.equal(
+                (await request('POST', '/auth/reset', { password: 'invalid-old-proof' })).status,
+                400,
+            );
+            assert.equal((await save()).status, 200);
+            assert.equal((await request('GET', '/auth/reset/status')).json.verified, false);
+            assert.equal(
+                (await request('POST', '/auth/reset', { password: 'invalid-old-proof' })).status,
+                400,
+            );
+            const after = (await User.findByPk(studentId)).get({ plain: true });
+            assert.equal(after.password_hash, before.password_hash);
+            assert.equal(after.session_version, before.session_version);
+            assert.equal((await student('GET', '/user')).status, 200);
+        });
+
+        it('소셜 가입자의 임의 해시를 비밀번호로 간주하지 않고 유일한 로그인 수단을 보호한다', async () => {
+            assert.equal((await save(['username'])).status, 200);
+            const request = client(() => base);
+            await authorize(request, 'google', 'social-only-lockout');
+            const created = await request('POST', '/auth/google/register', {
+                username: 'social_only',
+            });
+            assert.equal(created.status, 201);
+            const accountId = created.json.user.id;
+            assert.equal((await User.findByPk(accountId)).password_login_enabled, false);
+            assert.equal((await save(['username'], ['kakao'])).status, 409);
+            assert.equal(
+                (await admin('PATCH', `/manager/users/${accountId}/status`, { status: 'active' }))
+                    .status,
+                200,
+            );
+            assert.equal((await save(['username'], ['kakao'])).status, 409);
+            assert.equal((await authorize(request, 'google', 'social-only-lockout')).status, 303);
+            assert.equal((await authorize(request, 'kakao', 810003, 'link')).status, 303);
+            assert.equal((await save(['username'], ['kakao'])).status, 200);
+            await request('POST', '/auth/logout');
+            assert.equal((await authorize(request, 'kakao', 810003)).status, 303);
+            assert.equal((await request('GET', '/user')).json.user.id, accountId);
+        });
+
+        it('다른 관리자가 있어도 설정을 바꾼 관리자의 유일한 로그인 수단은 끌 수 없다', async () => {
+            const owner = await User.findOne({ where: { username: 'admin' } });
+            await authorize(admin, 'google', 'owner-only-google', 'link');
+            await owner.update({ password_login_enabled: false });
+            await User.create({
+                username: 'another_admin',
+                nickname: '다른 관리자',
+                email: 'another-admin@example.test',
+                password_hash: owner.password_hash,
+                password_login_enabled: true,
+                role_id: owner.role_id,
+                status: 'active',
+            });
+            const before = (await admin('GET', '/manager/member-fields')).json;
+            assert.equal((await save(fieldKeys, ['kakao'])).status, 409);
+            assert.deepEqual((await admin('GET', '/manager/member-fields')).json, before);
+        });
+
+        it('제공자 응답을 기다리는 사이 OFF하면 콜백이 회원 생성·로그인을 완료하지 않는다', async () => {
+            const request = client(() => base);
+            const location = await begin(request, 'google');
+            const callback = callbackFor(location, 'google', 'network-race');
+            let arrived;
+            let release;
+            const entered = new Promise((resolve) => {
+                arrived = resolve;
+            });
+            const waiting = new Promise((resolve) => {
+                release = resolve;
+            });
+            pauseTokenExchange = () => {
+                arrived();
+                return waiting;
+            };
+            const count = await User.count();
+            const pending = request('GET', callback);
+            try {
+                await entered;
+                assert.equal((await save(fieldKeys, ['kakao'])).status, 200);
+            } finally {
+                pauseTokenExchange = null;
+                release();
+            }
+            assert.ok([400, 404].includes((await pending).status));
+            assert.equal((await request('GET', '/auth/status')).json.loggedIn, false);
+            assert.equal(await User.count(), count);
+        });
+
+        it('예전 화면의 회원 항목만 저장하는 요청은 소셜 설정을 다시 켜지 않는다', async () => {
+            assert.equal((await save(fieldKeys, ['kakao'])).status, 200);
+            assert.equal((await configure(['username', 'email'])).status, 200);
+            const result = (await admin('GET', '/manager/member-fields')).json;
+            assert.equal(result.providers.find(({ key }) => key === 'kakao').enabled, true);
+            assert.equal(result.providers.find(({ key }) => key === 'google').enabled, false);
+        });
+
+        it('변경 없는 저장은 인증을 유지하고 회원 항목 OFF→ON은 이전 가입 증명을 폐기한다', async () => {
+            assert.equal((await save(['username'])).status, 200);
+            const request = client(() => base);
+            await authorize(request, 'google', 'field-revision-proof');
+            const prior = (await request('GET', '/auth/google/status')).json;
+            assert.equal(prior.registrationRequired, true);
+            assert.equal((await save(['username'])).status, 200);
+            assert.equal(
+                (await request('GET', '/auth/google/status')).json.revision,
+                prior.revision,
+            );
+            assert.equal(
+                (await request('GET', '/auth/google/status')).json.registrationRequired,
+                true,
+            );
+            assert.equal((await save(['username', 'nickname'])).status, 200);
+            assert.equal((await save(['username'])).status, 200);
+            const current = (await request('GET', '/auth/google/status')).json;
+            assert.equal(current.revision, prior.revision + 2);
+            assert.equal(current.registrationRequired, false);
+            assert.equal(
+                (await request('POST', '/auth/google/register', { username: 'old_field_proof' }))
+                    .status,
+                400,
+            );
+            assert.equal(await User.count({ where: { username: 'old_field_proof' } }), 0);
+        });
+
+        it('이메일을 껐다 켜면 이전 가입 인증번호로 가입할 수 없다', async () => {
+            const request = client(() => base);
+            const profile = {
+                username: 'old_email_code',
+                nickname: '이전 이메일 코드',
+                email: 'old-email-code@example.test',
+                password: process.env.TEST_PASSWORD,
+            };
+            const code = await requestCode(request, profile);
+            assert.equal((await save(['username'])).status, 200);
+            assert.equal((await save()).status, 200);
+            assert.equal(
+                (await request('POST', '/auth/register', { ...profile, code })).status,
+                400,
+            );
+            assert.equal(await User.count({ where: { username: profile.username } }), 0);
+        });
+
+        it('관리자가 초기화한 회원의 유일한 메일 복구를 보호하고 재설정 후 비밀번호 사용을 확인한다', async () => {
+            const fs = require('node:fs/promises');
+            const os = require('node:os');
+            const path = require('node:path');
+            const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'mathsite-reset-policy-'));
+            const previousDirectory = process.env.RESET_MAIL_DIR;
+            process.env.RESET_MAIL_DIR = directory;
+            try {
+                assert.equal(
+                    (await admin('POST', `/manager/users/${viewerId}/password-reset`)).status,
+                    200,
+                );
+                assert.equal((await User.findByPk(viewerId)).password_login_enabled, false);
+                const before = (await admin('GET', '/manager/member-fields')).json;
+                assert.equal((await save(['username'])).status, 409);
+                assert.deepEqual((await admin('GET', '/manager/member-fields')).json, before);
+                assert.equal(
+                    await PasswordReset.count({ where: { user_id: viewerId, used_at: null } }),
+                    1,
+                );
+                const [filename] = await fs.readdir(directory);
+                const { token } = JSON.parse(
+                    await fs.readFile(path.join(directory, filename), 'utf8'),
+                );
+                const request = client(() => base);
+                assert.equal(
+                    (
+                        await request('POST', '/auth/reset', {
+                            token,
+                            password: 'new-local-password',
+                        })
+                    ).status,
+                    200,
+                );
+                assert.equal((await User.findByPk(viewerId)).password_login_enabled, true);
+                assert.equal((await save(['username'])).status, 200);
+                assert.equal((await login(request, 'viewer', 'new-local-password')).status, 200);
+            } finally {
+                if (previousDirectory === undefined) delete process.env.RESET_MAIL_DIR;
+                else process.env.RESET_MAIL_DIR = previousDirectory;
+                assert.equal(path.dirname(directory), os.tmpdir());
+                await fs.rm(directory, { recursive: true, force: true });
+            }
+        });
+
+        it('기존 소셜 회원은 비밀번호 로그인 성공을 확인한 뒤 유일 소셜 수단을 끌 수 있다', async () => {
+            const student = client(() => base);
+            await login(student, 'student');
+            await authorize(student, 'google', 'legacy-local-password', 'link');
+            await User.update({ password_login_enabled: null }, { where: { id: studentId } });
+            assert.equal((await save(fieldKeys, ['kakao'])).status, 409);
+            assert.equal(
+                (
+                    await login(
+                        client(() => base),
+                        'student',
+                    )
+                ).status,
+                200,
+            );
+            assert.equal((await User.findByPk(studentId)).password_login_enabled, true);
+            assert.equal((await save(fieldKeys, ['kakao'])).status, 200);
+        });
     });
 });

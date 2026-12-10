@@ -107,6 +107,7 @@ async function register(req, body) {
             {
                 ...values,
                 password_hash: await hashPassword(body.password),
+                password_login_enabled: true,
                 role_id: role.id,
                 status: 'pending',
             },

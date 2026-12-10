@@ -11,6 +11,8 @@ module.exports = class User extends Model {
                 email: { type: DataTypes.STRING(254), unique: true },
                 username: { type: DataTypes.STRING(40), unique: true },
                 password_hash: required(DataTypes.STRING(200)),
+                // null은 이전 회원: 성공한 비밀번호 로그인/재설정 때 실제 사용 가능 여부를 확정한다.
+                password_login_enabled: { type: DataTypes.BOOLEAN, defaultValue: null },
                 role_id: required(DataTypes.INTEGER.UNSIGNED),
                 status: {
                     ...required(DataTypes.ENUM('pending', 'active', 'suspended')),

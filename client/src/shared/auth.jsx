@@ -1,18 +1,19 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
-import { api } from './api';
+import { api, sessionCheckEvent } from './api';
 
 const AuthContext = createContext(null);
 const fieldsChangedKey = 'mathsite:member-fields-changed';
 const sessionChangedKey = 'mathsite:session-changed';
+const sessionCheckInterval = 60_000;
 export const useAuth = () => useContext(AuthContext);
 
-// 다른 창에는 변경 신호만 보낸다. 설정과 회원 정보는 서버에서 다시 받는다.
+// Send a change signal across tabs without storing account or session data.
 function signalChange(key) {
     try {
-        localStorage.setItem(key, String(Date.now()));
+        localStorage.setItem(key, crypto.randomUUID());
     } catch {
-        // 저장소를 사용할 수 없는 창은 다시 활성화될 때 갱신한다.
+        // Tabs without storage access still recheck when focused.
     }
 }
 
@@ -22,95 +23,186 @@ export function AuthProvider({ children }) {
     const [error, setError] = useState('');
     const [configuration, setConfiguration] = useState(null);
     const [checkingFields, setCheckingFields] = useState(true);
-    const revision = useRef(0);
+    const currentUser = useRef(null);
+    const checkedSession = useRef(false);
+    const checkedConfiguration = useRef(false);
+    const currentRequest = useRef(null);
     const retryTimer = useRef(null);
+    const changingSession = useRef(false);
     const { pathname } = useLocation();
-    function updateUser(next) {
+
+    const displayUser = useCallback((next) => {
+        currentUser.current = next;
         setUser(next);
-        signalChange(
-            user?.id !== next?.id || user?.canManage !== next?.canManage
-                ? sessionChangedKey
-                : fieldsChangedKey,
-        );
-    }
-    async function reloadAuth(savedConfiguration) {
+    }, []);
+
+    const cancelCheck = useCallback(() => {
+        currentRequest.current?.abort();
+        currentRequest.current = null;
         clearTimeout(retryTimer.current);
         retryTimer.current = null;
-        const request = ++revision.current;
-        if (savedConfiguration) {
-            setConfiguration(savedConfiguration);
-            signalChange(fieldsChangedKey);
-        }
-        setCheckingFields(!savedConfiguration);
+    }, []);
+
+    function updateUser(next) {
+        const prior = currentUser.current;
+        cancelCheck();
+        displayUser(next);
+        setLoading(false);
+        setCheckingFields(false);
+        setError('');
+        const sessionChanged =
+            prior?.id !== next?.id ||
+            prior?.role !== next?.role ||
+            prior?.canManage !== next?.canManage;
+        signalChange(sessionChanged ? sessionChangedKey : fieldsChangedKey);
+    }
+
+    async function changeSession(action, { logout = false } = {}) {
+        cancelCheck();
+        changingSession.current = true;
         try {
-            const [auth, latestConfiguration] = await Promise.all([
-                api('GET', '/auth/status'),
-                savedConfiguration || api('GET', '/auth/fields'),
-            ]);
-            if (request !== revision.current) return;
-            setUser(auth.user);
-            setConfiguration(latestConfiguration);
-            setError('');
-        } catch (error) {
-            if (request !== revision.current) return;
-            setError(error.message);
-            if (error.retryAfterMs) {
-                setCheckingFields(true);
-                retryTimer.current = setTimeout(
-                    () => reloadAuth().catch(() => {}),
-                    error.retryAfterMs,
-                );
-            } else if (!savedConfiguration) setConfiguration(null);
-            throw error;
+            const result = await action();
+            updateUser(logout ? null : result.user);
+            return result;
         } finally {
-            if (request === revision.current && !retryTimer.current) setCheckingFields(false);
+            changingSession.current = false;
+            setLoading(false);
+            setCheckingFields(false);
         }
     }
+
+    const reloadAuth = useCallback(
+        async function refresh(savedConfiguration, sessionOnly = false) {
+            if (changingSession.current) return;
+            if (sessionOnly && (currentRequest.current || retryTimer.current)) return;
+            cancelCheck();
+            const controller = new AbortController();
+            currentRequest.current = controller;
+            const options = { signal: controller.signal };
+            if (savedConfiguration) {
+                checkedConfiguration.current = true;
+                setConfiguration(savedConfiguration);
+                signalChange(fieldsChangedKey);
+            }
+            if (!sessionOnly) setCheckingFields(!checkedConfiguration.current);
+
+            try {
+                const status = api('GET', '/auth/status', undefined, options).then((result) => {
+                    if (controller.signal.aborted) return;
+                    const next = result.user ?? null;
+                    displayUser(next);
+                    if (!checkedSession.current && next) signalChange(sessionChangedKey);
+                    checkedSession.current = true;
+                });
+                const settings =
+                    sessionOnly || savedConfiguration
+                        ? Promise.resolve(savedConfiguration)
+                        : api('GET', '/auth/fields', undefined, options);
+                const [auth, fields] = await Promise.allSettled([status, settings]);
+                if (controller.signal.aborted) return;
+                if (fields.status === 'fulfilled' && fields.value) {
+                    checkedConfiguration.current = true;
+                    setConfiguration(fields.value);
+                }
+                const failure =
+                    auth.status === 'rejected'
+                        ? auth.reason
+                        : fields.status === 'rejected'
+                          ? fields.reason
+                          : null;
+                if (!failure) {
+                    setError('');
+                    return;
+                }
+                if (!sessionOnly) setError(failure.message);
+                if (failure.retryAfterMs) {
+                    retryTimer.current = setTimeout(() => {
+                        retryTimer.current = null;
+                        refresh(undefined, sessionOnly).catch(() => {});
+                    }, failure.retryAfterMs);
+                }
+                throw failure;
+            } finally {
+                if (currentRequest.current === controller) {
+                    currentRequest.current = null;
+                    if (!sessionOnly) {
+                        setLoading(false);
+                        if (!retryTimer.current) setCheckingFields(false);
+                    }
+                }
+            }
+        },
+        [cancelCheck, displayUser],
+    );
+
     useEffect(() => {
-        let active = true;
-        let refreshTimer;
-        function refresh() {
-            reloadAuth()
-                .catch((error) => active && setError(error.message))
-                .finally(() => active && setLoading(false));
+        reloadAuth().catch(() => {});
+    }, [pathname, reloadAuth]);
+
+    useEffect(() => {
+        let timer;
+        let needsFullCheck = false;
+        function scheduleCheck(full = false) {
+            needsFullCheck ||= full;
+            clearTimeout(timer);
+            timer = setTimeout(() => {
+                const sessionOnly = !needsFullCheck;
+                needsFullCheck = false;
+                reloadAuth(undefined, sessionOnly).catch(() => {});
+            }, 0);
         }
-        function scheduleRefresh() {
-            clearTimeout(refreshTimer);
-            refreshTimer = setTimeout(refresh, 0);
+        function checkVisibleSession() {
+            if (document.visibilityState === 'visible') scheduleCheck(true);
         }
-        function onVisibilityChange() {
-            if (document.visibilityState === 'visible') scheduleRefresh();
+        function onPageShow(event) {
+            if (event.persisted) scheduleCheck(true);
+        }
+        function onProtectedRequestDenied() {
+            if (currentUser.current) scheduleCheck();
         }
         function onStorage(event) {
+            if (changingSession.current) return;
             if (event.key === sessionChangedKey) {
-                setUser(null);
+                cancelCheck();
+                displayUser(null);
                 setLoading(true);
-                scheduleRefresh();
-            } else if (event.key === fieldsChangedKey) scheduleRefresh();
+                scheduleCheck(true);
+            } else if (event.key === fieldsChangedKey) {
+                scheduleCheck(true);
+            }
         }
-        refresh();
-        document.addEventListener('visibilitychange', onVisibilityChange);
-        window.addEventListener('focus', scheduleRefresh);
+
+        document.addEventListener('visibilitychange', checkVisibleSession);
+        window.addEventListener('focus', checkVisibleSession);
+        window.addEventListener('pageshow', onPageShow);
         window.addEventListener('storage', onStorage);
+        window.addEventListener(sessionCheckEvent, onProtectedRequestDenied);
+        const interval = setInterval(() => {
+            if (document.visibilityState === 'visible') scheduleCheck(true);
+        }, sessionCheckInterval);
         return () => {
-            active = false;
-            revision.current++;
-            clearTimeout(retryTimer.current);
-            clearTimeout(refreshTimer);
-            document.removeEventListener('visibilitychange', onVisibilityChange);
-            window.removeEventListener('focus', scheduleRefresh);
+            cancelCheck();
+            clearTimeout(timer);
+            clearInterval(interval);
+            document.removeEventListener('visibilitychange', checkVisibleSession);
+            window.removeEventListener('focus', checkVisibleSession);
+            window.removeEventListener('pageshow', onPageShow);
             window.removeEventListener('storage', onStorage);
+            window.removeEventListener(sessionCheckEvent, onProtectedRequestDenied);
         };
-    }, [pathname]);
+    }, [cancelCheck, displayUser, reloadAuth]);
+
     return (
         <AuthContext.Provider
             value={{
                 user,
                 setUser: updateUser,
+                changeSession,
                 loading,
                 error,
                 reloadAuth,
                 fields: configuration?.fields,
+                providers: configuration?.providers || [],
                 emailEnabled:
                     configuration?.fields.some((field) => field.key === 'email' && field.enabled) ??
                     false,
@@ -124,7 +216,7 @@ export function AuthProvider({ children }) {
     );
 }
 
-// 화면 접근 검사. 실제 API 권한 검사는 Express에서도 매번 수행한다.
+// The Express API enforces permissions even when a tab displays an old screen.
 export function RequireUser({ admin = false, children }) {
     const { user, loading, error, fields } = useAuth();
     if (loading) return <p role="status">로그인 상태 확인 중…</p>;

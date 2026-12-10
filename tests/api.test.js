@@ -8,6 +8,8 @@ require('./database-env');
 // 개발 DB나 다른 프로젝트 DB를 지우지 않는다.
 process.env.TEST_PASSWORD = crypto.randomBytes(24).toString('hex');
 process.env.UPLOAD_DIR = path.resolve('.local/test-uploads');
+// 이 파일은 변환 전 원본 재생을 검사한다. HLS 변환이 먼저 끝나 학생 원본 요청이 막히지 않도록 FFmpeg를 끈다.
+process.env.FFMPEG_PATH = path.resolve('.local/test-no-ffmpeg');
 process.env.RESET_MAIL_DIR = path.resolve('.local/test-reset-mail');
 process.env.SESSION_SECRET = crypto.randomBytes(32).toString('hex');
 const { sequelize, Course, Lecture } = require('../src/models');

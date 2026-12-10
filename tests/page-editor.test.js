@@ -1,0 +1,410 @@
+const assert = require('node:assert/strict');
+const { register } = require('node:module');
+const { pathToFileURL } = require('node:url');
+
+// 실제 WordPress 블록과 합성 본문을 사용한다. 운영 DB·계정·콘텐츠에는 접속하지 않는다.
+describe('WordPress 기본 편집 도구: 글·사진 저장과 기존 기능 보존', function () {
+    let content, blocks, dom;
+    const globals = new Map();
+    const paragraph = '<!-- wp:paragraph --><p>기존 문단 &amp; 안내</p><!-- /wp:paragraph -->';
+    const unknown = '<!-- wp:plugin/special {"id":23} /-->';
+
+    before(async function () {
+        // 기본 블록 패키지의 최초 로드도 검사한다. 느린 PC의 준비 시간은 개별 검사와 분리한다.
+        this.timeout(60000);
+        const { JSDOM } = await import('jsdom');
+        dom = new JSDOM('<!doctype html><html><body></body></html>', {
+            url: 'https://mathsite.test/',
+        });
+        const values = {
+            window: dom.window,
+            document: dom.window.document,
+            navigator: dom.window.navigator,
+            getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
+            requestAnimationFrame: (callback) => setTimeout(callback, 0),
+            cancelAnimationFrame: clearTimeout,
+        };
+        for (const name of [
+            'HTMLElement',
+            'Element',
+            'Node',
+            'MutationObserver',
+            'DOMParser',
+            'File',
+            'Blob',
+        ])
+            values[name] = dom.window[name];
+        for (const [name, value] of Object.entries(values)) {
+            globals.set(name, Object.getOwnPropertyDescriptor(global, name));
+            Object.defineProperty(global, name, {
+                value,
+                configurable: true,
+                writable: true,
+            });
+        }
+        dom.window.matchMedia = () => ({
+            matches: false,
+            addListener() {},
+            removeListener() {},
+            addEventListener() {},
+            removeEventListener() {},
+        });
+        require('@wordpress/block-library').registerCoreBlocks();
+        blocks = require('@wordpress/blocks');
+        // 브라우저용 ESM의 JSON import 대신 같은 패키지의 Node용 공식 CJS 진입점을 사용한다.
+        const contentUrl = new URL(
+            '../client/src/shared/page-editor/content.mjs',
+            pathToFileURL(__filename),
+        ).href;
+        const blocksUrl = pathToFileURL(require.resolve('@wordpress/blocks')).href;
+        register(
+            'data:text/javascript,' +
+                encodeURIComponent(`
+      export function resolve(specifier, context, nextResolve) {
+        if (context.parentURL === ${JSON.stringify(contentUrl)} && specifier === '@wordpress/blocks')
+          return { url: ${JSON.stringify(blocksUrl)}, shortCircuit: true };
+        return nextResolve(specifier, context);
+      }
+    `),
+            pathToFileURL(__filename).href,
+        );
+        content = await import('../client/src/shared/page-editor/content.mjs');
+    });
+    after(function () {
+        dom?.window.close();
+        for (const [name, descriptor] of globals) {
+            if (descriptor) Object.defineProperty(global, name, descriptor);
+            else delete global[name];
+        }
+    });
+
+    function parsed(raw) {
+        const template = document.createElement('template');
+        template.innerHTML = raw;
+        return template.content;
+    }
+    function make(name, attributes, innerBlocks) {
+        return blocks.createBlock(name, attributes, innerBlocks);
+    }
+    function change(block, attributes) {
+        return { ...block, attributes: { ...block.attributes, ...attributes } };
+    }
+    function native(...items) {
+        return blocks.serialize(items);
+    }
+    function image(id, suffix) {
+        return make('core/image', {
+            id,
+            url: `/wp-content/uploads/${suffix}.jpg`,
+            alt: `${suffix} 대체 설명`,
+            caption: `${suffix} 사진 설명`,
+            sizeSlug: 'large',
+        });
+    }
+    function buttons() {
+        return make('core/buttons', {}, [
+            make('core/button', { text: '기존 강좌 보기', url: '/courses' }),
+        ]);
+    }
+
+    it('무변경 저장은 공백·엔티티·속성 따옴표까지 원문 그대로 유지', function () {
+        const raw =
+            '\n<!-- wp:paragraph {"align":"center"} -->\n<p class=has-text-align-center>수학 &#38; 영어</p>\n<!-- /wp:paragraph -->\n\t';
+        const document = content.createContent(raw);
+        assert.equal(document.serialize(document.blocks), raw);
+    });
+    it('빈 본문과 공백만 있는 본문도 불러오기만 하면 변경하지 않음', function () {
+        for (const raw of ['', '\n\t ']) {
+            const document = content.createContent(raw);
+            assert.equal(document.serialize(document.blocks), raw);
+        }
+    });
+    it('글을 수정한 뒤 실행 취소하면 원문 바이트로 돌아감', function () {
+        const raw = '\n' + paragraph + '\n\n';
+        const document = content.createContent(raw);
+        const original = document.blocks[0];
+        const edited = change(original, { content: '수정한 문단' });
+        assert.match(document.serialize([edited]), /수정한 문단/);
+        assert.equal(document.serialize([original]), raw);
+    });
+    it('문단의 굵게·기울임·링크 서식을 실제 WordPress HTML로 저장', function () {
+        const document = content.createContent(paragraph);
+        const value = '<strong>강조</strong> <em>설명</em> <a href="/courses">강좌 안내</a>';
+        const saved = parsed(document.serialize([change(document.blocks[0], { content: value })]));
+        assert.equal(saved.querySelector('strong').textContent, '강조');
+        assert.equal(saved.querySelector('em').textContent, '설명');
+        assert.equal(saved.querySelector('a').getAttribute('href'), '/courses');
+    });
+    it('글자 크기·색상·정렬을 저장한 뒤에도 다시 읽을 수 있음', function () {
+        const document = content.createContent(paragraph);
+        const edited = change(document.blocks[0], {
+            style: {
+                typography: { fontSize: '22px', lineHeight: '1.8', textAlign: 'center' },
+                color: { text: '#89121c' },
+            },
+        });
+        const saved = document.serialize([edited]);
+        const element = parsed(saved).querySelector('p');
+        assert(element.classList.contains('has-text-align-center'));
+        assert.equal(element.style.fontSize, '22px');
+        assert.equal(element.style.lineHeight, '1.8');
+        assert.equal(element.style.color, 'rgb(137, 18, 28)');
+        const reopened = content.createContent(saved);
+        assert.equal(reopened.serialize(reopened.blocks), saved);
+    });
+    it('제목 단계 변경과 글 수정을 함께 저장', function () {
+        const document = content.createContent(
+            native(make('core/heading', { level: 3, content: '기존 제목' })),
+        );
+        const saved = parsed(
+            document.serialize([change(document.blocks[0], { level: 2, content: '새 제목' })]),
+        );
+        assert.equal(saved.querySelector('h2').textContent, '새 제목');
+        assert.equal(saved.querySelector('h3'), null);
+    });
+    it('기존 글을 유지하면서 새 문단과 사진을 추가할 수 있음', function () {
+        const document = content.createContent(paragraph);
+        const saved = document.serialize([
+            ...document.blocks,
+            make('core/paragraph', { content: '새 안내 문단' }),
+            image(55, 'new'),
+        ]);
+        assert(saved.startsWith(paragraph));
+        assert.equal(parsed(saved).querySelectorAll('p').length, 2);
+        assert.equal(
+            parsed(saved).querySelector('img').getAttribute('src'),
+            '/wp-content/uploads/new.jpg',
+        );
+    });
+    it('사진 교체·크기·대체 텍스트·캡션을 함께 저장', function () {
+        const document = content.createContent(native(image(12, 'old')));
+        const edited = change(document.blocks[0], {
+            id: 55,
+            url: '/wp-content/uploads/new.jpg',
+            alt: '새 대체 설명',
+            caption: '새 사진 설명',
+            width: '320px',
+            height: '180px',
+        });
+        const saved = document.serialize([edited]);
+        const result = parsed(saved);
+        const picture = result.querySelector('img');
+        assert.equal(picture.getAttribute('src'), '/wp-content/uploads/new.jpg');
+        assert.equal(picture.getAttribute('alt'), '새 대체 설명');
+        assert.equal(picture.style.width, '320px');
+        assert.equal(picture.style.height, '180px');
+        assert(picture.classList.contains('wp-image-55'));
+        assert.equal(result.querySelector('figcaption').textContent, '새 사진 설명');
+        assert.doesNotMatch(saved, /wp-image-12|old\.jpg/);
+    });
+    it('한 사진만 교체해도 이웃한 사진의 원문·첨부 정보는 보존', function () {
+        const first = native(image(12, 'first'));
+        const second = native(image(23, 'second'));
+        const document = content.createContent(first + '\n\n' + second);
+        const saved = document.serialize([
+            document.blocks[0],
+            change(document.blocks[1], {
+                id: 44,
+                url: '/wp-content/uploads/replaced.jpg',
+            }),
+        ]);
+        assert(saved.startsWith(first));
+        const pictures = parsed(saved).querySelectorAll('img');
+        assert.equal(pictures[0].getAttribute('src'), '/wp-content/uploads/first.jpg');
+        assert(pictures[0].classList.contains('wp-image-12'));
+        assert.equal(pictures[1].getAttribute('src'), '/wp-content/uploads/replaced.jpg');
+    });
+    it('2열 안의 한 문단을 수정해도 열 순서와 다른 열의 사진을 유지', function () {
+        const raw = native(
+            make('core/columns', {}, [
+                make('core/column', {}, [make('core/paragraph', { content: '첫째 열' })]),
+                make('core/column', {}, [image(12, 'second-column')]),
+            ]),
+        );
+        const document = content.createContent(raw);
+        const columns = document.blocks[0];
+        const first = columns.innerBlocks[0];
+        const next = {
+            ...columns,
+            innerBlocks: [
+                {
+                    ...first,
+                    innerBlocks: [change(first.innerBlocks[0], { content: '첫째 열만 수정' })],
+                },
+                columns.innerBlocks[1],
+            ],
+        };
+        const result = parsed(document.serialize([next]));
+        const elements = result.querySelectorAll('.wp-block-column');
+        assert.equal(elements.length, 2);
+        assert.equal(elements[0].querySelector('p').textContent, '첫째 열만 수정');
+        assert.equal(
+            elements[1].querySelector('img').getAttribute('src'),
+            '/wp-content/uploads/second-column.jpg',
+        );
+    });
+    it('화면용 내부 이미지 주소 변환 때문에 원문을 자동 변경하지 않음', function () {
+        const picture = image(12, 'internal');
+        picture.attributes.url = 'http://127.0.0.1:4001/wp-content/uploads/internal.jpg';
+        const rawImage = native(picture);
+        const raw = paragraph + '\n\n' + rawImage;
+        const document = content.createContent(raw);
+        assert.equal(document.blocks[1].attributes.url, '/wp-content/uploads/internal.jpg');
+        assert.equal(document.serialize(document.blocks), raw);
+        const saved = document.serialize([
+            change(document.blocks[0], { content: '글만 수정' }),
+            document.blocks[1],
+        ]);
+        assert(saved.endsWith(rawImage));
+        const resized = document.serialize([
+            document.blocks[0],
+            change(document.blocks[1], { width: '320px' }),
+        ]);
+        assert.equal(
+            parsed(resized).querySelector('img').getAttribute('src'),
+            '/wp-content/uploads/internal.jpg',
+        );
+        assert.equal(parsed(resized).querySelector('img').style.width, '320px');
+    });
+    it('미지원 블록과 오래된 HTML을 이웃 글 수정 후에도 원문 그대로 보존', function () {
+        for (const protectedRaw of [unknown, '<div class="legacy">이전 HTML &#38; 안내</div>']) {
+            const document = content.createContent(paragraph + '\n\n' + protectedRaw);
+            assert(document.protectedIds.size > 0);
+            const saved = document.serialize([
+                change(document.blocks[0], { content: '수정' }),
+                ...document.blocks.slice(1),
+            ]);
+            assert(saved.endsWith(protectedRaw));
+        }
+    });
+    it('보호된 블록 수정·삭제·복제는 저장 단계에서도 거절', function () {
+        const document = content.createContent(paragraph + '\n\n' + unknown);
+        const protectedBlock = document.blocks.find((block) =>
+            document.protectedIds.has(block.clientId),
+        );
+        assert(protectedBlock);
+        assert.throws(() =>
+            document.serialize(document.blocks.filter((block) => block !== protectedBlock)),
+        );
+        assert.throws(() =>
+            document.serialize(
+                document.blocks.map((block) =>
+                    block === protectedBlock ? change(block, { content: '임의 변경' }) : block,
+                ),
+            ),
+        );
+        assert.throws(() =>
+            document.serialize([...document.blocks, blocks.cloneBlock(protectedBlock)]),
+        );
+    });
+    it('기존 버튼은 원문과 목적지를 유지하고 주변 글은 편집 가능', function () {
+        const originalButtons = native(buttons());
+        const document = content.createContent(paragraph + '\n\n' + originalButtons);
+        const saved = document.serialize([
+            change(document.blocks[0], { content: '새 안내' }),
+            document.blocks[1],
+        ]);
+        assert(saved.endsWith(originalButtons));
+        assert.equal(
+            parsed(saved).querySelector('.wp-block-button__link').getAttribute('href'),
+            '/courses',
+        );
+    });
+    it('기존 버튼의 문구·서식은 편집해도 원래 목적지를 유지', function () {
+        const document = content.createContent(native(buttons()));
+        const group = document.blocks[0];
+        const next = {
+            ...group,
+            innerBlocks: [
+                change(group.innerBlocks[0], {
+                    text: '수학 강좌 보기',
+                    style: { color: { text: '#ffffff', background: '#89121c' } },
+                }),
+            ],
+        };
+        const result = parsed(document.serialize([next])).querySelector('.wp-block-button__link');
+        assert.equal(result.textContent, '수학 강좌 보기');
+        assert.equal(result.getAttribute('href'), '/courses');
+        assert.equal(result.style.backgroundColor, 'rgb(137, 18, 28)');
+    });
+    it('기존 버튼의 목적지 변경과 삭제를 거절', function () {
+        const document = content.createContent(native(buttons()));
+        const group = document.blocks[0];
+        const next = {
+            ...group,
+            innerBlocks: [
+                change(group.innerBlocks[0], {
+                    url: '/auth/register',
+                    text: '새 기능',
+                }),
+            ],
+        };
+        assert.throws(() => document.serialize([next]));
+        assert.throws(() => document.serialize([]));
+    });
+    it('새 버튼은 최상위와 중첩 구역 모두에서 추가 불가', function () {
+        const document = content.createContent(paragraph);
+        for (const newBlock of [buttons(), make('core/group', {}, [buttons()])])
+            assert.throws(() => document.serialize([...document.blocks, newBlock]));
+        assert(!content.CONTENT_BLOCKS.includes('core/button'));
+        assert(!content.CONTENT_BLOCKS.includes('core/buttons'));
+    });
+    it('기존 버튼 복제나 같은 clientId 재사용으로 새 버튼을 만들 수 없음', function () {
+        const document = content.createContent(native(buttons()));
+        assert.throws(() =>
+            document.serialize([...document.blocks, blocks.cloneBlock(document.blocks[0])]),
+        );
+        assert.throws(() => document.serialize([...document.blocks, document.blocks[0]]));
+    });
+    it('새 HTML·폼·동적 블록은 저장하지 않음', function () {
+        const document = content.createContent(paragraph);
+        const forbidden = [
+            make('core/html', { content: '<form><button>신청</button></form>' }),
+            make('core/shortcode', { text: '[external_form]' }),
+            make('core/latest-posts'),
+        ];
+        for (const item of forbidden)
+            assert.throws(() => document.serialize([...document.blocks, item]));
+    });
+    it('새 데이터 바인딩을 넣어 정적 글을 외부 기능으로 바꾸지 못함', function () {
+        const document = content.createContent(paragraph);
+        const next = change(document.blocks[0], {
+            metadata: { bindings: { content: { source: 'plugin/dynamic' } } },
+        });
+        assert.throws(() => document.serialize([next]));
+    });
+    it('잘못된 블록 속성 JSON은 자동 복구하거나 삭제하지 않음', function () {
+        for (const attributes of ['{"id":}', 'null', '[]', '"wrong"']) {
+            const raw = `<!-- wp:image ${attributes} --><figure class="wp-block-image"><img src="/old.png" alt=""/></figure><!-- /wp:image -->`;
+            const document = content.createContent(raw);
+            assert.equal(document.serialize(document.blocks), raw);
+            assert(document.protectedIds.size > 0);
+        }
+    });
+    it('닫히지 않거나 잘못 중첩된 블록은 변환 전에 거절', function () {
+        for (const raw of [
+            '<!-- wp:paragraph --><p>내용</p>',
+            '<!-- /wp:paragraph -->',
+            '<!-- wp:group --><!-- wp:paragraph --><!-- /wp:group --><!-- /wp:paragraph -->',
+        ])
+            assert.throws(() => content.createContent(raw), /블록 구조/);
+    });
+    it('문단 속 HTML로 새 기능 버튼이나 스크립트를 추가할 수 없음', function () {
+        const document = content.createContent(paragraph);
+        for (const value of [
+            '<button>새 기능</button>',
+            '<a href="/register" role="button">새 기능</a>',
+            '<script>alert(1)</script>',
+        ])
+            assert.throws(() =>
+                document.serialize([change(document.blocks[0], { content: value })]),
+            );
+    });
+    it('표시용 편집 속성이나 React 연결 정보가 저장 본문에 들어가지 않음', function () {
+        const document = content.createContent(paragraph);
+        const saved = document.serialize([
+            change(document.blocks[0], { content: '<strong>수정</strong>' }),
+        ]);
+        assert.doesNotMatch(saved, /clientId|contenteditable|data-ms-|data-wp-|block-editor/);
+    });
+});

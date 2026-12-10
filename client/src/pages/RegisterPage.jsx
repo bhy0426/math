@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { useAction, useResource } from '../shared/hooks';
+import { useAction } from '../shared/hooks';
 import { Field, Form, Page } from '../shared/components';
 import MemberFields, { useRegistrationChecks } from '../shared/MemberFields';
 import { useAuth } from '../shared/auth';
+import SocialProviders, { useSocialProviders } from '../shared/SocialProviders';
 
 function EmailRegistration({ onRegistered }) {
     const { fieldsReady, canRequestResetEmail: mailReady } = useAuth();
@@ -99,19 +100,16 @@ function EmailRegistration({ onRegistered }) {
 
 function SocialRegistration({ onRegistered }) {
     const { fieldsReady } = useAuth();
-    const kakao = useResource('/auth/kakao/status');
-    const google = useResource('/auth/google/status');
-    const providers = [
-        { key: 'kakao', label: '카카오', status: kakao.data },
-        { key: 'google', label: '구글', status: google.data },
-    ].filter(({ status }) => status?.configured);
-    const pending = providers.find(({ status }) => status.registrationRequired);
+    const { providers, error } = useSocialProviders(true);
+    const pending = providers.find(
+        (provider) => provider.available && provider.status?.registrationRequired,
+    );
     const action = useAction();
     const checks = useRegistrationChecks();
 
     return (
         <>
-            <p role="status">{action.message || kakao.error || google.error}</p>
+            <p role="status">{action.message || error}</p>
             {pending ? (
                 <Form
                     busy={action.busy || !fieldsReady}
@@ -134,12 +132,8 @@ function SocialRegistration({ onRegistered }) {
                 </Form>
             ) : (
                 <>
-                    {providers.map(({ key, label }) => (
-                        <p key={key}>
-                            <a href={'/auth/' + key}>{label} 계정으로 가입</a>
-                        </p>
-                    ))}
-                    {kakao.data && google.data && providers.length === 0 && (
+                    <SocialProviders providers={providers} action="register" />
+                    {fieldsReady && !providers.some((provider) => provider.available) && (
                         <p>연결된 가입 수단이 없습니다. 학원 관리자에게 문의하세요.</p>
                     )}
                 </>
@@ -149,7 +143,7 @@ function SocialRegistration({ onRegistered }) {
 }
 
 export default function RegisterPage() {
-    const { fields, emailEnabled, loading, user } = useAuth();
+    const { fields, providers, fieldsReady, emailEnabled, loading, user } = useAuth();
     const [confirmation, setConfirmation] = useState('');
     const fieldKey = fields
         ?.filter((field) => field.enabled)
@@ -157,14 +151,18 @@ export default function RegisterPage() {
         .join('/');
     if (!loading && user) return <Navigate to="/user" replace />;
     return (
-        <Page title="회원가입" message={confirmation}>
+        <Page className="page--form" title="회원가입" slug="register" message={confirmation}>
+            {!fieldsReady && <p role="status">회원가입 설정 확인 중…</p>}
             {!confirmation && fields && (
                 <>
                     <p>가입 신청이 완료되면 관리자가 승인한 뒤 로그인할 수 있습니다.</p>
                     {emailEnabled ? (
                         <EmailRegistration key={fieldKey} onRegistered={setConfirmation} />
                     ) : (
-                        <SocialRegistration key={fieldKey} onRegistered={setConfirmation} />
+                        <SocialRegistration
+                            key={fieldKey + JSON.stringify(providers)}
+                            onRegistered={setConfirmation}
+                        />
                     )}
                 </>
             )}

@@ -6,6 +6,16 @@ async function migrate() {
     const mapping = sequelize.getQueryInterface();
     const tables = await mapping.showAllTables();
     const columns = [
+        [
+            'users',
+            'password_login_enabled',
+            { type: DataTypes.BOOLEAN, allowNull: true, defaultValue: null },
+        ],
+        [
+            'member_fields',
+            'revision',
+            { type: DataTypes.INTEGER.UNSIGNED, allowNull: false, defaultValue: 0 },
+        ],
         ['users', 'username', { type: DataTypes.STRING(40), unique: true }],
         [
             'lectures',

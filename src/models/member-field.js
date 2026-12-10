@@ -7,6 +7,7 @@ module.exports = class MemberField extends Model {
             {
                 key: { type: DataTypes.STRING(20), primaryKey: true },
                 enabled: { ...required(DataTypes.BOOLEAN), defaultValue: true },
+                revision: { ...required(DataTypes.INTEGER.UNSIGNED), defaultValue: 0 },
             },
             {
                 sequelize,

@@ -8,8 +8,11 @@ import { DeleteButton, Field, Form, Page } from '../shared/components';
 export default function InfoPage() {
     const { user } = useAuth();
     return (
-        <Page title="학원 소개 · Q&A">
-            <p>MathSite는 강좌와 강의 영상을 제공하는 수학 학원 사이트입니다.</p>
+        <Page
+            title="학원 소개 · Q&A"
+            slug="info"
+            fallback={<p>MathSite는 강좌와 강의 영상을 제공하는 수학 학원 사이트입니다.</p>}
+        >
             <h3>Q&A</h3>
             {user ? (
                 <Questions user={user} />
@@ -59,13 +62,37 @@ function Questions({ user }) {
     return (
         <section>
             <p role="status">{action.message || list.error || detail.error}</p>
-            <ul>
-                {list.data?.questions.map((question) => (
-                    <li key={question.id}>
-                        <button onClick={() => setSelectedId(question.id)}>{question.title}</button>
-                    </li>
-                ))}
-            </ul>
+            <div className="table-scroll">
+                <table className="data-table">
+                    <caption className="sr-only">질문 목록</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col" className="table-number">
+                                번호
+                            </th>
+                            <th scope="col" className="table-title">
+                                질문 제목
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {list.data?.questions.map((question) => (
+                            <tr key={question.id}>
+                                <td className="table-number">{question.id}</td>
+                                <td className="table-title">
+                                    <button
+                                        type="button"
+                                        className="table-link"
+                                        onClick={() => setSelectedId(question.id)}
+                                    >
+                                        {question.title}
+                                    </button>
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
             <button onClick={reset}>새 질문</button>
             {(!selectedId || selected) && (
                 <>

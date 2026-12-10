@@ -32,62 +32,93 @@ export default function BoardsPage() {
         return action.run(() => api('DELETE', boardPath), reset);
     }
     return (
-        <Page title="공지사항" message={action.message || list.error || detail.error}>
-            <ul>
-                {list.data?.boards.map((board) => (
-                    <li key={board.id}>
-                        <button onClick={() => setSelectedId(board.id)}>{board.title}</button>
-                    </li>
-                ))}
-            </ul>
-            {selected && (
-                <section>
-                    <h3>{selected.title}</h3>
-                    <p className="content">{selected.content}</p>
-                </section>
-            )}
-            {user.canManage && (!selectedId || selected) && (
-                <section>
-                    <h3>공지 작성·수정</h3>
-                    <Form
-                        key={selectedId || `new-${draftKey}`}
-                        busy={action.busy}
-                        onSubmit={saveBoard}
-                    >
-                        <Field
-                            label="제목"
-                            name="title"
-                            defaultValue={selected?.title || ''}
-                            maxLength={160}
-                            required
-                        />
-                        <Field
-                            label="내용"
-                            as="textarea"
-                            name="content"
-                            defaultValue={selected?.content || ''}
-                            required
-                        />
-                        <button>저장</button>
-                        <Field
-                            label="공지 상단 고정"
-                            name="isPinned"
-                            type="checkbox"
-                            defaultChecked={Boolean(selected?.is_pinned)}
-                        />
-                        <Field
-                            label="로그인 시 팝업 표시 (최신 설정 공지 1개)"
-                            name="popupEnabled"
-                            type="checkbox"
-                            defaultChecked={Boolean(selected?.popup_enabled)}
-                        />
-                        <button type="button" onClick={reset}>
-                            새 공지
-                        </button>
-                        {selected && <DeleteButton key={selected.id} onDelete={deleteBoard} />}
-                    </Form>
-                </section>
-            )}
+        <Page title="공지사항" slug="boards" message={action.message || list.error || detail.error}>
+            <div className="board-layout">
+                <div className="table-scroll">
+                    <table className="data-table">
+                        <caption className="sr-only">공지 목록</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col" className="table-number">
+                                    번호
+                                </th>
+                                <th scope="col" className="table-title">
+                                    공지 제목
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {list.data?.boards.map((board) => (
+                                <tr key={board.id}>
+                                    <td className="table-number">{board.id}</td>
+                                    <td className="table-title">
+                                        <button
+                                            type="button"
+                                            className="table-link"
+                                            onClick={() => setSelectedId(board.id)}
+                                        >
+                                            {board.is_pinned && <strong>[고정] </strong>}
+                                            {board.title}
+                                        </button>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+                <div className="board-detail">
+                    {selected && (
+                        <section>
+                            <h3>{selected.title}</h3>
+                            <p className="content">{selected.content}</p>
+                        </section>
+                    )}
+                    {user.canManage && (!selectedId || selected) && (
+                        <section>
+                            <h3>공지 작성·수정</h3>
+                            <Form
+                                key={selectedId || `new-${draftKey}`}
+                                busy={action.busy}
+                                onSubmit={saveBoard}
+                            >
+                                <Field
+                                    label="제목"
+                                    name="title"
+                                    defaultValue={selected?.title || ''}
+                                    maxLength={160}
+                                    required
+                                />
+                                <Field
+                                    label="내용"
+                                    as="textarea"
+                                    name="content"
+                                    defaultValue={selected?.content || ''}
+                                    required
+                                />
+                                <button>저장</button>
+                                <Field
+                                    label="공지 상단 고정"
+                                    name="isPinned"
+                                    type="checkbox"
+                                    defaultChecked={Boolean(selected?.is_pinned)}
+                                />
+                                <Field
+                                    label="로그인 시 팝업 표시 (최신 설정 공지 1개)"
+                                    name="popupEnabled"
+                                    type="checkbox"
+                                    defaultChecked={Boolean(selected?.popup_enabled)}
+                                />
+                                <button type="button" onClick={reset}>
+                                    새 공지
+                                </button>
+                                {selected && (
+                                    <DeleteButton key={selected.id} onDelete={deleteBoard} />
+                                )}
+                            </Form>
+                        </section>
+                    )}
+                </div>
+            </div>
         </Page>
     );
 }

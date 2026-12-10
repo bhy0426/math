@@ -42,7 +42,7 @@
 | 라우터                                            | 기준 경로                         | API 수 | 핵심 Mocha 검증                                              |
 | ------------------------------------------------- | --------------------------------- | -----: | ------------------------------------------------------------ |
 | [강좌](../src/modules/courses/routes.js)          | `/api/courses`                    |      6 | 목록 필터, 관리자 생성·수정·삭제, 학생의 수정 요청 거절      |
-| [강의](../src/modules/courses/lectures.routes.js) | `/api/courses/:courseId/lectures` |      8 | 영상 업로드·부분 재생, 권한 회수, 다른 강좌의 영상 요청 거절 |
+| [강의](../src/modules/courses/lectures/routes.js) | `/api/courses/:courseId/lectures` |      8 | 영상 업로드·부분 재생, 권한 회수, 다른 강좌의 영상 요청 거절 |
 | [Q&A](../src/modules/info/routes.js)              | `/api/info/qna`                   |      8 | 비공개 질문 범위, 작성자 수정, 관리자 답변 작성·수정·삭제    |
 | [공지](../src/modules/boards/routes.js)           | `/api/boards`                     |      7 | 공지 작성·수정·삭제·고정, 학생 쓰기 요청 거절, 팝업 조회     |
 

@@ -1,0 +1,107 @@
+const { Op } = require('sequelize');
+const { MemberField } = require('../../models');
+const { fail } = require('../../shared/helpers');
+const { kakaoConfig } = require('./kakao.config');
+const { googleConfig } = require('./google.config');
+
+const definitions = [
+    { key: 'kakao', label: '카카오', config: kakaoConfig },
+    { key: 'google', label: '구글', config: googleConfig },
+];
+
+async function ensureProviderDefaults() {
+    await MemberField.bulkCreate(
+        definitions.map(({ key }) => ({ key: key + '_login', enabled: true, revision: 0 })),
+        { ignoreDuplicates: true },
+    );
+}
+
+async function listProviderOptions(options = {}) {
+    const rows = await MemberField.findAll({
+        ...options,
+        where: { key: { [Op.in]: definitions.map(({ key }) => key + '_login') } },
+        order: [['key', 'ASC']],
+    });
+    return definitions.map(({ key, label, config: readConfig }) => {
+        const row = rows.find((item) => item.key === key + '_login');
+        const config = readConfig();
+        const enabled = row?.enabled ?? true;
+        return {
+            key,
+            label,
+            enabled,
+            configured: config.configured,
+            available: enabled && config.configured,
+            revision: row?.revision ?? 0,
+            config,
+        };
+    });
+}
+
+function publicProviders(providers) {
+    return providers.map(({ config, ...provider }) => provider);
+}
+
+function validateProviderSettings(body, current) {
+    if (body.providers === undefined) return current.map(({ key, enabled }) => ({ key, enabled }));
+    if (!Array.isArray(body.providers) || body.providers.length !== definitions.length)
+        fail(400, '카카오·구글 로그인 설정을 모두 보내세요.');
+    const keys = new Set();
+    for (const item of body.providers) {
+        if (
+            !item ||
+            !definitions.some(({ key }) => key === item.key) ||
+            keys.has(item.key) ||
+            typeof item.enabled !== 'boolean'
+        )
+            fail(400, '올바르지 않은 소셜 로그인 설정입니다.');
+        keys.add(item.key);
+    }
+    return definitions.map(({ key }) => ({
+        key,
+        enabled: body.providers.find((item) => item.key === key).enabled,
+    }));
+}
+
+async function requireProvider(name, options = {}) {
+    const provider = (await listProviderOptions(options)).find(({ key }) => key === name);
+    if (!provider?.enabled) fail(404, '등록되지 않은 API입니다.');
+    if (!provider.configured) fail(503, `${provider.label} 로그인을 현재 이용할 수 없습니다.`);
+    return provider;
+}
+
+function proofMatches(provider, proof) {
+    return Boolean(
+        provider?.available &&
+        proof &&
+        proof.revision === provider.revision &&
+        proof.appKeyHash === provider.config.appKeyHash &&
+        proof.expiresAt > Date.now(),
+    );
+}
+
+async function requireProviderProof(name, proof, options = {}) {
+    const provider = await requireProvider(name, options);
+    if (!proofMatches(provider, proof))
+        fail(400, '로그인 설정이 변경되었거나 인증이 만료되었습니다. 다시 인증하세요.');
+    return provider;
+}
+
+// 기존 소셜 가입의 임의 비밀번호는 사용자가 아는 비밀번호로 간주하지 않는다.
+function canUsePassword(account, hasSocialConnection) {
+    return (
+        account.password_login_enabled === true ||
+        (account.password_login_enabled == null && !hasSocialConnection)
+    );
+}
+
+module.exports = {
+    ensureProviderDefaults,
+    listProviderOptions,
+    publicProviders,
+    validateProviderSettings,
+    requireProvider,
+    requireProviderProof,
+    proofMatches,
+    canUsePassword,
+};

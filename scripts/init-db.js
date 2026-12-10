@@ -3,10 +3,12 @@ const { text, email, username } = require('../src/shared/helpers');
 const { hashPassword } = require('../src/modules/auth/password');
 const { migrate } = require('../database/migrate');
 const { ensureFieldDefaults } = require('../src/modules/user/member-fields.service');
+const { ensureProviderDefaults } = require('../src/modules/auth/login-options.service');
 
 async function initialize() {
     const result = await migrate();
     await ensureFieldDefaults();
+    await ensureProviderDefaults();
     if (result.duplicateNicknames)
         console.warn('테이블 준비 완료. 기존 중복 닉네임의 고유 제약만 적용을 보류했습니다.');
     await Role.findOrCreate({
@@ -27,6 +29,7 @@ async function createInitialAdmin() {
         email: email(process.env.ADMIN_EMAIL),
         username: process.env.ADMIN_USERNAME ? username(process.env.ADMIN_USERNAME) : null,
         password_hash: await hashPassword(process.env.ADMIN_PASSWORD),
+        password_login_enabled: true,
         role_id: role.id,
         status: 'active',
     });

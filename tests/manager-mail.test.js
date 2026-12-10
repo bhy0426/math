@@ -11,6 +11,10 @@ process.env.MAIL_SETTINGS_FILE = path.join(directory, 'sender.json');
 process.env.UPLOAD_DIR = path.join(directory, 'uploads');
 process.env.TEST_PASSWORD = crypto.randomBytes(24).toString('hex');
 process.env.SESSION_SECRET = crypto.randomBytes(32).toString('hex');
+// 이메일 OFF에도 가입 경로가 남도록 제공자 설정만 준비한다. 외부 인증 요청은 보내지 않는다.
+process.env.KAKAO_REST_API_KEY = 'synthetic-mail-policy-client';
+process.env.KAKAO_CLIENT_SECRET = 'synthetic-mail-policy-secret';
+process.env.KAKAO_REDIRECT_URI = 'http://127.0.0.1/auth/kakao/callback';
 const { resetData } = require('./reset-data');
 const { sequelize } = require('../src/models');
 const app = require('../src/app');

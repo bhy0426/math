@@ -55,10 +55,10 @@
 
 - 일반 로그인: identifier와 password. 현재 ON인 아이디 또는 이메일로 로그인한다. 등록되지 않은 값이나 꺼진 방식으로 인증을 시도하면 동일한 401을 반환한다. 기존 email 본문 필드도 지원한다.
 - 본인/관리자 회원정보 수정: ON인 nickname/username/email 중 바꿀 값. 역할·비밀번호를 이 요청에 넣으면 거절한다.
-- 회원 항목 설정: PATCH /api/manager/member-fields, 본문 {fields:[{key:"username",enabled:true},{key:"nickname",enabled:true},{key:"email",enabled:true}]}. 세 항목 모두 Boolean으로 보내며 아이디 또는 이메일은 하나 이상 ON이어야 한다.
-- 아이디 또는 이메일 로그인 방식을 끌 때는 활성 관리자 중 한 명 이상에게 남은 항목의 값이나 현재 앱에 연결된 소셜 계정이 있어야 한다. 조건을 충족하지 않으면 409이며 기존 설정을 유지한다.
-- 항목 정책 읽기: GET /api/auth/fields는 공개. GET /api/manager/member-fields는 관리자만 가능하다. 공개 API는 활성 항목과 canRequestResetEmail(이메일 사용 및 메일 발송 준비)을, 관리자 API는 전체 스위치를 반환한다.
-- 비밀번호 찾기: /auth/kakao/recover 또는 /auth/google/recover → 공급자 callback → 서버의 5분 복구 세션. GET /api/auth/reset/status는 {verified}만 반환한다. URL의 verified 값은 인증 근거가 아니다.
+- 가입·로그인 설정: 기존 PATCH /api/manager/member-fields에 `fields:[{key:"username",enabled:true},{key:"nickname",enabled:true},{key:"email",enabled:true}]`와 `providers:[{key:"kakao",enabled:true},{key:"google",enabled:true}]`를 함께 보낸다. 각 배열에는 해당 항목 전체를 Boolean으로 보낸다. 이전 클라이언트가 providers를 생략하면 소셜 설정은 유지한다. 아이디 또는 이메일은 하나 이상 ON이어야 한다.
+- 이메일 OFF에는 실제 연결을 마친 활성 소셜 로그인 하나 이상이 필요하다. 현재 관리자·활성/승인 대기 회원의 마지막 로그인 또는 메일 복구 수단을 제거하면 409이며 모든 저장값을 유지한다. [설정 조합과 보호 규칙](social-login.md#관리자가-사용하는-체크-설정)
+- 항목 정책 읽기: GET /api/auth/fields는 활성 fields, 전체 providers, canRequestResetEmail을 반환한다. 관리자 전용 GET /api/manager/member-fields는 전체 fields/providers를 반환한다. provider는 key, label, enabled, configured, available, revision으로 구성하며 비밀값을 포함하지 않는다.
+- 비밀번호 찾기: 활성 /auth/kakao/recover 또는 /auth/google/recover → 공급자 callback → 서버의 5분 복구 세션. GET /api/auth/reset/status는 verified와 유효할 때 provider/revision을 반환한다. URL의 verified 값은 인증 근거가 아니다. 공급자 사용을 끄거나 정책 번호가 달라지면 기존 증명은 무효다.
 - 소셜 복구 완료: POST /api/auth/reset에 {password}. 관리자 메일 링크 완료는 같은 API에 {token,password}. 이메일 항목을 끄면 토큰 방식은 404이며 토큰·비밀번호를 변경하지 않는다. 성공하면 기존 로그인은 무효화된다.
 - 관리자 초기화: POST /api/manager/users/:userId/password-reset. 본문에 새 비밀번호를 받지 않는다. 기존 암호·세션을 무효화하고 30분 메일 링크를 보낸다. 이메일 항목 OFF이면 404다. 항목을 켠 상태에서 SMTP 미설정은 503, 회원 이메일 없음은 메일 발송 준비 시 409다.
 - 강좌: title, description, teacher, isPublished. 공개 상태 변경은 isPublished.
@@ -100,14 +100,14 @@
 | PATCH  | /api/boards/:boardId                                       | 관리자                                  | [src/modules/boards/routes.js](../src/modules/boards/routes.js)                     |
 | DELETE | /api/boards/:boardId                                       | 관리자                                  | [src/modules/boards/routes.js](../src/modules/boards/routes.js)                     |
 | PATCH  | /api/boards/:boardId/pin                                   | 관리자                                  | [src/modules/boards/routes.js](../src/modules/boards/routes.js)                     |
-| GET    | /api/courses/:courseId/lectures                            | 로그인·시청 권한                        | [src/modules/courses/lectures.routes.js](../src/modules/courses/lectures.routes.js) |
-| POST   | /api/courses/:courseId/lectures                            | 관리자                                  | [src/modules/courses/lectures.routes.js](../src/modules/courses/lectures.routes.js) |
-| PATCH  | /api/courses/:courseId/lectures/:lectureId                 | 관리자                                  | [src/modules/courses/lectures.routes.js](../src/modules/courses/lectures.routes.js) |
-| DELETE | /api/courses/:courseId/lectures/:lectureId                 | 관리자                                  | [src/modules/courses/lectures.routes.js](../src/modules/courses/lectures.routes.js) |
-| POST   | /api/courses/:courseId/lectures/:lectureId/playback        | 로그인·시청 권한                        | [src/modules/courses/lectures.routes.js](../src/modules/courses/lectures.routes.js) |
-| POST   | /api/courses/:courseId/lectures/:lectureId/convert         | 관리자                                  | [src/modules/courses/lectures.routes.js](../src/modules/courses/lectures.routes.js) |
-| GET    | /api/courses/:courseId/lectures/:lectureId/hls/:key/:asset | 로그인·시청 권한                        | [src/modules/courses/lectures.routes.js](../src/modules/courses/lectures.routes.js) |
-| GET    | /api/courses/:courseId/lectures/:lectureId                 | 로그인·시청 권한                        | [src/modules/courses/lectures.routes.js](../src/modules/courses/lectures.routes.js) |
+| GET    | /api/courses/:courseId/lectures                            | 로그인·시청 권한                        | [src/modules/courses/lectures/routes.js](../src/modules/courses/lectures/routes.js) |
+| POST   | /api/courses/:courseId/lectures                            | 관리자                                  | [src/modules/courses/lectures/routes.js](../src/modules/courses/lectures/routes.js) |
+| PATCH  | /api/courses/:courseId/lectures/:lectureId                 | 관리자                                  | [src/modules/courses/lectures/routes.js](../src/modules/courses/lectures/routes.js) |
+| DELETE | /api/courses/:courseId/lectures/:lectureId                 | 관리자                                  | [src/modules/courses/lectures/routes.js](../src/modules/courses/lectures/routes.js) |
+| POST   | /api/courses/:courseId/lectures/:lectureId/playback        | 로그인·시청 권한                        | [src/modules/courses/lectures/routes.js](../src/modules/courses/lectures/routes.js) |
+| POST   | /api/courses/:courseId/lectures/:lectureId/convert         | 관리자                                  | [src/modules/courses/lectures/routes.js](../src/modules/courses/lectures/routes.js) |
+| GET    | /api/courses/:courseId/lectures/:lectureId/hls/:key/:asset | 로그인·시청 권한                        | [src/modules/courses/lectures/routes.js](../src/modules/courses/lectures/routes.js) |
+| GET    | /api/courses/:courseId/lectures/:lectureId                 | 로그인·시청 권한                        | [src/modules/courses/lectures/routes.js](../src/modules/courses/lectures/routes.js) |
 | GET    | /api/courses                                               | 로그인·강좌 공개 범위                   | [src/modules/courses/routes.js](../src/modules/courses/routes.js)                   |
 | POST   | /api/courses                                               | 관리자                                  | [src/modules/courses/routes.js](../src/modules/courses/routes.js)                   |
 | GET    | /api/courses/:courseId                                     | 로그인·강좌 공개 범위                   | [src/modules/courses/routes.js](../src/modules/courses/routes.js)                   |
@@ -144,7 +144,7 @@
 
 ## 영상 응답
 
-playback은 {lecture,format,playbackUrl}을 반환한다. 서버 저장소에 HLS 재생 목록이 있으면 HLS, 원본만 있으면 원본을 선택한다. 양쪽 파일이 모두 없으면 404를 반환한다. HLS 재생 목록과 조각마다 현재 권한을 검사한다. GET 개별 강의는 영상 원본이며 ?info=1은 메타데이터 JSON이다. 정상 Range는 206, 잘못된 범위는 416이다. 수동 재변환은 로컬 원본이 있어야 시작하며, 접수 시 202를 반환한다.
+playback은 {lecture,format,playbackUrl}을 반환한다. 서버 저장소에 HLS 재생 목록이 있으면 HLS, 원본만 있으면 원본을 선택한다. 양쪽 파일이 모두 없으면 404를 반환한다. HLS 재생 목록과 조각마다 현재 권한을 검사한다. GET 개별 강의는 영상 원본이며 ?info=1은 메타데이터 JSON이다. HLS 변환이 끝난 강의의 원본은 관리자만 받을 수 있고, 학생이 요청하면 403이다(?info=1은 학생도 가능). 정상 Range는 206, 잘못된 범위는 416이다. 수동 재변환은 로컬 원본이 있어야 시작하며, 접수 시 202를 반환한다.
 
 ## 오류
 

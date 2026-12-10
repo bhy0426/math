@@ -3,7 +3,7 @@ const { requireLogin, requireAdmin } = require('../../shared/helpers');
 const service = require('./service');
 
 router.use(requireLogin);
-router.use('/:courseId/lectures', require('./lectures.routes'));
+router.use('/:courseId/lectures', require('./lectures/routes'));
 router.get('/', async (req, res) => res.json(await service.list(req.query, req.user)));
 router.post('/', requireAdmin, async (req, res) =>
     res.status(201).json(await service.create(req.body)),

@@ -1,20 +1,16 @@
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../shared/auth';
 import { api } from '../shared/api';
-import { useAction, useResource } from '../shared/hooks';
+import { useAction } from '../shared/hooks';
 import { Field, Form, Page } from '../shared/components';
+import SocialProviders, { useSocialProviders } from '../shared/SocialProviders';
 
 export default function LoginPage() {
-    const { user, setUser, loading, fields, fieldsReady, canRequestResetEmail } = useAuth();
+    const { user, changeSession, loading, fields, fieldsReady, canRequestResetEmail } = useAuth();
     const [params] = useSearchParams();
-    const kakao = useResource('/auth/kakao/status');
-    const google = useResource('/auth/google/status');
+    const { providers } = useSocialProviders();
     const action = useAction();
-    const providers = [
-        { key: 'kakao', label: '카카오', state: kakao },
-        { key: 'google', label: '구글', state: google },
-    ].filter((provider) => provider.state.data?.configured);
-    const result = params.get('kakao') || params.get('google');
+    const result = providers.map(({ key }) => params.get(key)).find(Boolean);
     const messages = {
         approval: '관리자 승인이 필요하거나 정지된 계정입니다.',
         cancelled: '소셜 로그인을 취소했습니다.',
@@ -23,30 +19,28 @@ export default function LoginPage() {
         (field) => field.enabled && ['username', 'email'].includes(field.key),
     );
     const singleIdentifier = identifiers.length === 1 ? identifiers[0].key : null;
-    if (!loading && user) return <Navigate to="/courses" replace />;
+    if (!loading && user) return <Navigate to={user.canManage ? '/manager' : '/courses'} replace />;
     if (result === 'register') return <Navigate to="/register" replace />;
     return (
         <Page
+            className="page--form page--login"
             title="로그인"
-            message={action.message || kakao.error || google.error || messages[result]}
+            slug="login"
+            message={action.message || messages[result]}
         >
-            {providers.map(({ key, label }) => (
-                <p key={key}>
-                    <a href={`/auth/${key}`}>{label} 로그인</a>
-                </p>
-            ))}
+            {!fieldsReady && <p role="status">로그인 설정 확인 중…</p>}
             {identifiers.length > 0 && (
                 <Form
                     key={identifiers.map((field) => field.key).join('/')}
                     busy={action.busy || !fieldsReady}
                     onSubmit={(form) =>
                         action.run(async () => {
-                            const response = await api(
-                                'POST',
-                                '/auth/login',
-                                Object.fromEntries(form),
+                            const response = await changeSession(() =>
+                                api('POST', '/auth/login', Object.fromEntries(form)),
                             );
-                            setUser(response.user);
+                            if (response.user?.canManage) {
+                                window.location.replace('/manager');
+                            }
                             return response;
                         })
                     }
@@ -71,12 +65,13 @@ export default function LoginPage() {
                         autoComplete="current-password"
                         required
                     />
-                    <button>로그인</button>
+                    <button className="login-submit">로그인</button>
                 </Form>
             )}
-            <p>
+            <SocialProviders providers={providers} />
+            <p className="login-links">
                 <Link to="/register">회원가입</Link>
-                {(providers.length > 0 || canRequestResetEmail) && (
+                {(providers.some((provider) => provider.available) || canRequestResetEmail) && (
                     <>
                         {' '}
                         · <Link to="/reset">비밀번호 찾기</Link>

@@ -97,7 +97,7 @@ async function freezeSource(source, mapping) {
     }
 }
 
-async function migrateSocialAccounts() {
+async function migrateOnce() {
     const mapping = sequelize.getQueryInterface();
     for (const source of sources) await freezeSource(source, mapping);
     const existingTables = await mapping.showAllTables();
@@ -124,6 +124,8 @@ async function migrateSocialAccounts() {
                 const columns = await mapping.describeTable(stagingTable(source), { transaction });
                 snapshot.push({ ...source, columns, rows });
             } catch (error) {
+                // MySQL 교착 상태는 Sequelize가 이미 롤백한다. 끝난 트랜잭션으로 다시 조회하지 않는다.
+                if (transaction.finished) throw error;
                 const current = await mapping.showAllTables({ transaction });
                 if (current.includes(source.table) || current.includes(stagingTable(source)))
                     throw error;
@@ -168,6 +170,17 @@ async function migrateSocialAccounts() {
         }
     }
     return { migrated: result.migrated, backup: result.backup };
+}
+
+async function migrateSocialAccounts() {
+    for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+            return await migrateOnce();
+        } catch (error) {
+            // 동시 이관의 DDL/행 잠금 충돌만 새 트랜잭션으로 재시도한다. 내용 충돌은 즉시 중단한다.
+            if (error.original?.code !== 'ER_LOCK_DEADLOCK' || attempt === 2) throw error;
+        }
+    }
 }
 
 module.exports = { migrateSocialAccounts };

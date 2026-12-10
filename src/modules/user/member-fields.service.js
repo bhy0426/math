@@ -15,7 +15,7 @@ function memberEmail(value) {
 }
 
 async function listFields(options = {}) {
-    const saved = await MemberField.findAll(options);
+    const saved = await MemberField.findAll({ ...options, order: [['key', 'ASC']] });
     return definitions.map(({ key, label }) => ({
         key,
         label,
@@ -41,7 +41,13 @@ async function ensureFieldDefaults() {
 }
 
 function validateFieldSettings(body) {
-    if (!Array.isArray(body.fields) || body.fields.length !== definitions.length)
+    if (
+        !body ||
+        typeof body !== 'object' ||
+        Array.isArray(body) ||
+        !Array.isArray(body.fields) ||
+        body.fields.length !== definitions.length
+    )
         fail(400, '아이디·닉네임·이메일 설정을 모두 보내세요.');
     const keys = new Set();
     for (const field of body.fields) {

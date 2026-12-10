@@ -773,6 +773,18 @@ describe('추가 기능과 FFmpeg·Nginx 통합', () => {
             `/courses/${courseId}/lectures/${lectureId}/playback`,
         );
         assert.equal(playback.json.format, 'hls');
+        // 변환이 끝나면 학생은 원본 MP4를 직접 받을 수 없고 관리자만 받는다.
+        const originalUrl = `/courses/${courseId}/lectures/${lectureId}`;
+        assert.equal(
+            (await student('GET', originalUrl, undefined, { Range: 'bytes=0-31' })).status,
+            403,
+        );
+        assert.equal((await student('GET', originalUrl)).status, 403);
+        assert.equal((await student('GET', originalUrl + '?info=1')).status, 200);
+        assert.equal(
+            (await admin('GET', originalUrl, undefined, { Range: 'bytes=0-31' })).status,
+            206,
+        );
         mediaUrl = playback.json.playbackUrl.replace(/^\/api/, '');
         const playlist = await student('GET', mediaUrl);
         assert.equal(playlist.status, 200);

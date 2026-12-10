@@ -4,17 +4,27 @@ import { api } from '../shared/api';
 import { useAction, useResource } from '../shared/hooks';
 import { Field, Form, Page } from '../shared/components';
 import { useAuth } from '../shared/auth';
+import SocialProviders, { useSocialProviders } from '../shared/SocialProviders';
 
 export default function ResetPage() {
     const [params, setParams] = useSearchParams();
     const { emailEnabled, fieldsReady, canRequestResetEmail } = useAuth();
+    const { providers, policyKey } = useSocialProviders();
     const token = emailEnabled ? params.get('token') : null;
-    const recovery = useResource('/auth/reset/status');
-    const kakao = useResource('/auth/kakao/status');
-    const google = useResource('/auth/google/status');
+    const recovery = useResource(fieldsReady ? '/auth/reset/status' : null, policyKey);
+    const verified = Boolean(
+        fieldsReady &&
+        recovery.data?.verified &&
+        providers.some(
+            (provider) =>
+                provider.available &&
+                provider.key === recovery.data.provider &&
+                provider.revision === recovery.data.revision,
+        ),
+    );
     const [done, setDone] = useState(false);
     const action = useAction();
-    const result = params.get('kakao') || params.get('google');
+    const result = providers.map(({ key }) => params.get(key)).find(Boolean);
     const messages = {
         cancelled: '본인 인증을 취소했습니다.',
         unlinked: '미리 연결된 활성 회원 계정을 찾을 수 없습니다. 관리자에게 문의하세요.',
@@ -25,30 +35,29 @@ export default function ResetPage() {
         return <Navigate to={{ pathname: '/reset', search: remaining.toString() }} replace />;
     }
     return (
-        <Page title="비밀번호 찾기" message={action.message || recovery.error || messages[result]}>
-            {fieldsReady && !token && !recovery.data?.verified && !done && (
+        <Page
+            className="page--form"
+            title="비밀번호 찾기"
+            message={action.message || recovery.error || messages[result]}
+        >
+            {!fieldsReady && <p role="status">로그인 설정 확인 중…</p>}
+            {fieldsReady && !token && !verified && !done && (
                 <section>
-                    {(kakao.data?.configured || google.data?.configured) && (
+                    {providers.some((provider) => provider.available) && (
                         <p>
                             미리 연결한 소셜 계정으로 인증한 뒤 5분 안에 새 비밀번호를 설정하세요.
                         </p>
                     )}
-                    {kakao.data?.configured && (
-                        <p>
-                            <a href="/auth/kakao/recover">카카오로 본인 인증</a>
-                        </p>
-                    )}
-                    {google.data?.configured && (
-                        <p>
-                            <a href="/auth/google/recover">구글로 본인 인증</a>
-                        </p>
-                    )}
+                    <SocialProviders providers={providers} action="recover" />
                     {canRequestResetEmail && (
                         <p>관리자에게 비밀번호 초기화 메일을 요청할 수 있습니다.</p>
                     )}
+                    {!canRequestResetEmail && !providers.some((provider) => provider.available) && (
+                        <p>현재 사용할 수 있는 복구 수단이 없습니다. 학원 관리자에게 문의하세요.</p>
+                    )}
                 </section>
             )}
-            {(token || recovery.data?.verified) && !done && (
+            {(token || verified) && !done && (
                 <Form
                     hidden={Boolean(token) && !fieldsReady}
                     busy={action.busy || (Boolean(token) && !fieldsReady)}

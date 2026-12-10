@@ -2,6 +2,12 @@
 
 팀 저장소는 `bhy0426/math`다. 로컬 검토본의 변경 상태는 `git status`로 확인한다.
 
+2026-11-30 NAS 운영본은 현재 화면의 글·사진을 WordPress 편집 도구로 수정한다. 공통 Page에서 도구를 불러오며 기존 Express 라우터·API·데이터는 유지한다. 이 PC의 `C:\project\MathSite`와 별도 작업본이며, 아래 과거 Filess 개발 DB 기록을 NAS 접속 설정으로 사용하지 않는다. 현재 경로·구조·검증 범위는 [페이지 편집 인계](page-editor.md)를 먼저 읽는다.
+
+같은 날짜에 가입·로그인 설정에 카카오/구글 사용 체크를 추가했다. 이번에는 화면뿐 아니라 기존 인증 서비스의 정책 검사도 변경했다. API 주소와 기존 회원·소셜 연결은 유지하며, 새 테이블 없이 `member_fields.revision`·`users.password_login_enabled` 두 열과 소셜 설정 두 행만 추가한다. 자동 준비는 Sequelize 마이그레이션을 사용한다. 이전 이관의 동시 실행에서 롤백된 트랜잭션을 재사용하던 오류도 보완했고, MySQL 교착 상태만 새 트랜잭션으로 최대 3회 재시도한다.
+
+구글은 실제 OAuth 키가 아직 등록되지 않아 사용 체크를 켜도 `(준비 중)`으로 보인다. 현재 NAS와 기존 PC에서 키 미설정을 확인했다. 키 없는 상태를 로그인 완료로 간주하지 않는다. [설정 규칙·외부 연결·파일 읽는 순서](social-login.md)를 함께 본다. 이 변경 전 NAS 소스와 전체 앱 DB 백업은 `app/.local/backups/social-login-options-20261130/`에 있으며 비공개 백업을 Git이나 공유 ZIP에 포함하지 않는다.
+
 ## 1. 먼저 알아둘 규칙
 
 이 사이트는 학원이 회원을 승인하고 개별 강의를 허용하는 구조다. 구매·결제는 없다.
@@ -12,7 +18,7 @@
 | 강의 lectures            | 강좌 안의 한 수업과 영상               |
 | 역할 roles               | 관리자 작업을 할 수 있는 계정인지 구분 |
 | 시청 권한 lecture_access | 학생·강의·시청 시작일·만료일           |
-| 회원 항목 member_fields  | 아이디·닉네임·이메일의 수집·사용 여부  |
+| 가입 설정 member_fields  | 회원 항목과 카카오·구글 사용 여부·정책 번호 |
 
 승인과 시청 허용은 다르다. active 학생이라도 강의 권한이 없으면 시청할 수 없다. 서버가 매 요청마다 역할·승인 상태·유효기간·강좌 소속·공개 상태를 검사한다. 관리자 버튼을 숨기는 것만으로 권한을 처리하지 않는다.
 
@@ -48,7 +54,7 @@ tests                              Mocha와 합성 자료
 
 예를 들어 회원정보를 수정할 때 `manager/routes.js`는 `service.editUser`를 호출하고 응답한다. 실제 처리 함수는 **같은 manager 폴더**의 `service.js`에 있다. 본인 수정과 공유할 처리는 user/service로 위임하고, 공통 항목 정책은 user/member-fields.service에 둔다. 관리자 설정 저장과 재로그인 보호는 manager/member-settings.service에서 조합한다.
 
-강의도 courses 폴더 안의 `lectures.routes.js`와 `lectures.service.js`로 구분한다. 업로드는 `upload.js`, 변환 작업은 `video.js`, 시청 검사는 `access.js`다. 라우터 파일에 DB·파일·암호 계산 코드를 다시 넣지 않는다.
+강의는 courses/lectures 폴더 안의 `routes.js`와 `service.js`로 구분한다. 업로드는 `upload.js`, 변환 작업은 `video.js`, 시청 검사는 `access.js`다. 라우터 파일에 DB·파일·암호 계산 코드를 다시 넣지 않는다.
 
 메일의 `routes.js`는 관리자 라우터의 `/mail`에 연결되어 `/api/manager/mail` 요청을 처리한다. 등록은 `mail/sender.service.js`, 암호화 보관은 `mail/sender.store.js`, SMTP와 공통 발송 함수는 `mail/transport.js`에 있다. 가입·비밀번호 초기화·학생 안내가 같은 전송 함수를 쓴다. 인증 서비스의 `publicConfiguration`은 공통 회원 정책과 메일 준비 상태를 합쳐 화면에 반환한다.
 
@@ -269,7 +275,7 @@ npm.cmd run db:stop
 | 수정하려는 기능         | 먼저 열 파일                                                                                                                                                         | 변경 후 확인할 동작                                                                                                                                                              |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 관리자·학생의 강좌 화면 | [공용 강좌 페이지](../client/src/pages/courses/CoursesPage.jsx) → [강좌 라우터](../src/modules/courses/routes.js) → [강좌 서비스](../src/modules/courses/service.js) | 같은 주소에서 관리자에게 편집 버튼이 보이고, 학생의 직접 수정 요청은 서버가 거절한다.                                                                                            |
-| 강의 업로드·재생        | [강의 서비스](../src/modules/courses/lectures.service.js) → [변환 작업](../src/modules/courses/video.js)                                                             | 다른 PC의 원본이 없는 상태에서 서버를 켜도 변환 상태가 유지되는지, 잘못된 교체 요청 후 기존 영상이 재생되는지 확인한다.                                                          |
+| 강의 업로드·재생        | [강의 서비스](../src/modules/courses/lectures/service.js) → [변환 작업](../src/modules/courses/video.js)                                                             | 다른 PC의 원본이 없는 상태에서 서버를 켜도 변환 상태가 유지되는지, 잘못된 교체 요청 후 기존 영상이 재생되는지 확인한다.                                                          |
 | 반 편성·일괄 권한·메일  | [그룹 서비스](../src/modules/manager/groups.service.js) → [학생 안내 메일 서비스](../src/modules/manager/broadcast.service.js)                                       | 같은 반에서 학생 한 명을 제외한 뒤 그 학생의 기존 권한과 실제 수신 대상을 확인한다. 두 화면은 [학생 선택 컴포넌트](../client/src/pages/manager/StudentChecklist.jsx)를 공유한다. |
 | 가입·로그인 항목        | [회원 항목 서비스](../src/modules/user/member-fields.service.js) → [로그인 서비스](../src/modules/auth/service.js)                                                   | 이메일을 끈 경우와 다시 켠 경우에 가입·회원정보·재로그인·관리자 메일 화면이 같은 설정을 따르는지 확인한다.                                                                       |
 

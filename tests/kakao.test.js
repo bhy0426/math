@@ -130,7 +130,10 @@ describe('카카오 로그인 통합 테스트', function () {
         try {
             const guest = client();
             assert.deepEqual((await guest('GET', '/auth/kakao/status')).json, {
+                enabled: true,
                 configured: false,
+                available: false,
+                revision: 0,
                 registrationRequired: false,
                 linked: false,
             });

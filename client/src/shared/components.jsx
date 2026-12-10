@@ -1,66 +1,82 @@
-import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useAuth } from './auth';
-import { useAction } from './hooks';
-import { api } from './api';
-import PopupNotice from './PopupNotice';
-import { memberLabel } from './memberLabel.mjs';
+import { useWordPressPage, WordPressContent } from './wordpress';
+const PageEditor = lazy(() => import('./page-editor/PageEditor'));
 
-export function Layout({ children }) {
-    const { user, setUser, fields, error } = useAuth();
-    const viewer = user ? `${user.id}:${user.canManage}` : 'guest';
-    const action = useAction();
-    const navigate = useNavigate();
-    return (
-        <>
-            <header>
-                <h1>
-                    <Link to="/">MathSite</Link>
-                </h1>
-                <nav>
-                    <Link to="/">메인</Link>
-                    <Link to="/info">소개·Q&A</Link>
-                    <Link to="/courses">강좌</Link>
-                    <Link to="/boards">공지</Link>
-                    {user ? (
-                        <>
-                            <Link to="/user">{memberLabel(user, fields)} · 내 정보</Link>
-                            {user.canManage && <Link to="/manager">학원 관리</Link>}
-                            <button
-                                disabled={action.busy}
-                                onClick={() =>
-                                    action.run(async () => {
-                                        await api('POST', '/auth/logout');
-                                        setUser(null);
-                                        navigate('/');
-                                    })
-                                }
-                            >
-                                로그아웃
-                            </button>
-                        </>
-                    ) : (
-                        <Link to="/login">로그인</Link>
-                    )}
-                </nav>
-                {(error || action.message) && <p role="status">{error || action.message}</p>}
-            </header>
-            <main key={viewer}>{children}</main>
-            {user && <PopupNotice key={'popup:' + viewer} />}
-        </>
-    );
-}
-
-export function Page({ title, message, children }) {
+// slug가 있으면 WordPress 관리자에서 같은 슬러그로 공개한 페이지의 제목과 본문을 보여 준다.
+// 페이지가 없거나 WordPress에 연결할 수 없으면 코드에 적힌 제목과 fallback을 보여 준다.
+export function Page({ title, slug, fallback, message, children, className = '' }) {
+    const { user } = useAuth();
+    const [editing, setEditing] = useState(false);
+    const [version, setVersion] = useState(0);
+    const [notice, setNotice] = useState('');
+    const wordpress = useWordPressPage(slug, version);
+    const page = wordpress.status === 'ready' ? wordpress.page : null;
+    const heading = page?.title || title;
+    const canEdit = Boolean(slug && user?.canManage && user?.role === 'admin');
     useEffect(() => {
-        document.title = `${title} | MathSite`;
-    }, [title]);
+        document.title = heading + ' | MathSite';
+    }, [heading]);
+    useEffect(() => {
+        setEditing(false);
+        setNotice('');
+    }, [slug, canEdit]);
+    const content = page ? (
+        <WordPressContent html={page.html} />
+    ) : (
+        ['missing', 'error'].includes(wordpress.status) && fallback
+    );
     return (
-        <>
-            <h2>{title}</h2>
-            <p role="status">{message}</p>
-            {children}
-        </>
+        <article className={`page-layout ${className}`} data-page={slug}>
+            <div className="page-intro">
+                {editing && canEdit ? (
+                    <Suspense
+                        fallback={
+                            <>
+                                <div className="page-heading">
+                                    <h2>{heading}</h2>
+                                </div>
+                                {content}
+                                <p role="status">편집 도구를 불러오는 중…</p>
+                            </>
+                        }
+                    >
+                        <PageEditor
+                            key={slug}
+                            slug={slug}
+                            heading={heading}
+                            fallback={content}
+                            onClose={() => setEditing(false)}
+                            onSaved={() => {
+                                setEditing(false);
+                                setVersion((value) => value + 1);
+                                setNotice('페이지를 저장했습니다.');
+                            }}
+                        />
+                    </Suspense>
+                ) : (
+                    <>
+                        <div className="page-heading">
+                            <h2>{heading}</h2>
+                            {canEdit && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setNotice('');
+                                        setEditing(true);
+                                    }}
+                                >
+                                    페이지 편집
+                                </button>
+                            )}
+                        </div>
+                        <p role="status">{message || notice}</p>
+                        {content}
+                    </>
+                )}
+            </div>
+            {children && <div className="page-content">{children}</div>}
+        </article>
     );
 }
 

@@ -6,16 +6,17 @@ function createSocialRepository(provider) {
     const label = { kakao: '카카오', google: '구글' }[provider];
     if (!label) throw new Error('지원하지 않는 소셜 로그인입니다.');
 
-    async function findAccount(appKeyHash, providerUserId) {
+    async function findAccount(appKeyHash, providerUserId, options = {}) {
         const link = await SocialAccount.findOne({
+            ...options,
             where: { provider, app_key_hash: appKeyHash, provider_user_id: providerUserId },
             include: { model: User, as: 'user' },
         });
         return link?.user;
     }
 
-    async function hasConnection(appKeyHash, userId) {
-        return hasAnyConnection(appKeyHash, [userId]);
+    async function hasConnection(appKeyHash, userId, options = {}) {
+        return hasAnyConnection(appKeyHash, [userId], options);
     }
 
     async function hasAnyConnection(appKeyHash, userIds, options = {}) {
@@ -27,11 +28,11 @@ function createSocialRepository(provider) {
         );
     }
 
-    async function linkAccount(appKeyHash, providerUserId, userId) {
-        const existing = await findAccount(appKeyHash, providerUserId);
+    async function linkAccount(appKeyHash, providerUserId, userId, options = {}) {
+        const existing = await findAccount(appKeyHash, providerUserId, options);
         if (existing?.id === userId) return;
         if (existing) fail(409, `다른 회원에게 연결된 ${label} 계정입니다.`);
-        await createLink(appKeyHash, providerUserId, userId);
+        await createLink(appKeyHash, providerUserId, userId, options);
     }
 
     function createLink(appKeyHash, providerUserId, userId, options) {

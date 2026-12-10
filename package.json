@@ -15,7 +15,7 @@
         "media:start": "node scripts/nginx.js start",
         "media:stop": "node scripts/nginx.js stop",
         "media:check": "node scripts/nginx.js check",
-        "test": "npm run test:migration && npm run test:api && npm run test:kakao && npm run test:features && npm run test:social && npm run test:registration && npm run test:mail && npm run test:groups && npm run test:broadcast",
+        "test": "npm run test:migration && npm run test:api && npm run test:kakao && npm run test:features && npm run test:social && npm run test:registration && npm run test:mail && npm run test:groups && npm run test:broadcast && npm run test:page-editor",
         "format": "prettier --write .",
         "format:check": "prettier --check .",
         "test:api": "mocha --timeout 15000 tests/api.test.js",
@@ -27,9 +27,19 @@
         "test:mail": "mocha --timeout 15000 tests/manager-mail.test.js",
         "test:groups": "mocha --timeout 15000 tests/groups.test.js",
         "test:broadcast": "mocha --timeout 15000 tests/broadcast.test.js",
-        "pretest": "npm run build"
+        "pretest": "npm run build",
+        "test:page-editor": "mocha tests/page-editor.test.js"
     },
     "dependencies": {
+        "@wordpress/api-fetch": "8.2.0",
+        "@wordpress/block-editor": "20.1.0",
+        "@wordpress/block-library": "12.2.0",
+        "@wordpress/blocks": "17.2.0",
+        "@wordpress/components": "45.0.0",
+        "@wordpress/compose": "9.2.0",
+        "@wordpress/data": "11.2.0",
+        "@wordpress/format-library": "6.2.0",
+        "@wordpress/hooks": "5.2.0",
         "dotenv": "^18.0.9",
         "express": "^5.3.0",
         "express-session": "^1.19.0",
@@ -44,6 +54,7 @@
     },
     "devDependencies": {
         "@vitejs/plugin-react": "6.3.0",
+        "jsdom": "31.0.0",
         "mocha": "12.0.3",
         "prettier": "3.9.10",
         "vite": "8.3.8"

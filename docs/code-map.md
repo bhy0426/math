@@ -5,6 +5,9 @@ client/src/App.jsx               화면 주소 → React 페이지
   pages/manager/                 회원 관리 · 회원 그룹 · 가입/로그인 설정 · 메일 관리 · 메일 발송
   pages/courses/                 강좌 목록 · 강좌 상세 · 강의 재생 · 관리자 편집
   pages/RegisterPage.jsx         학생 가입
+  shared/Layout.jsx              공통 헤더 · 좌측 메뉴 · 현재 위치 · 하단
+  shared/site-navigation.js      주요 화면 메뉴 이름과 링크
+  shared/components.jsx          공통 Page · Field · Form · DeleteButton
   shared/                        회원 입력칸 · 세션 상태 · HTTP 요청
 src/app.js                       /api 주소 → Express 라우터
   modules/auth/                  가입 · 로그인 · 소셜 인증과 계정 연결
@@ -31,7 +34,7 @@ tests/                           기능별 Mocha 테스트
 | 학생 안내 메일 작성·발송 결과   | [발송 화면](../client/src/pages/manager/MailCompose.jsx), [공통 학생 체크 목록](../client/src/pages/manager/StudentChecklist.jsx)    | [발송 라우터](../src/modules/manager/broadcast.routes.js) → [수신자 검사·발송 처리](../src/modules/manager/broadcast.service.js)                                                                                                             |
 | 발신자 교체                     | [메일 관리](../client/src/pages/manager/MailSettings.jsx)                                                                            | [메일 확인·적용](../src/modules/mail/sender.service.js) → [비공개 설정 저장](../src/modules/mail/sender.store.js). 실제 발송은 [메일 전송](../src/modules/mail/transport.js)이 담당한다.                                                     |
 | 관리자에게 편집 버튼 표시       | [학생·원장 공용 강좌 페이지](../client/src/pages/courses/CoursesPage.jsx), [강좌 편집](../client/src/pages/courses/CourseEditor.jsx) | [강좌 라우터](../src/modules/courses/routes.js) → [강좌 서비스](../src/modules/courses/service.js)                                                                                                                                           |
-| 영상 업로드·수정                | [강의 편집](../client/src/pages/courses/LectureEditor.jsx)                                                                           | [강의 라우터](../src/modules/courses/lectures.routes.js) → [강의 서비스](../src/modules/courses/lectures.service.js)                                                                                                                         |
+| 영상 업로드·수정                | [강의 편집](../client/src/pages/courses/LectureEditor.jsx)                                                                           | [강의 라우터](../src/modules/courses/lectures/routes.js) → [강의 서비스](../src/modules/courses/lectures/service.js)                                                                                                                         |
 | 영상 모듈 교체                  | [강의 시청 화면](../client/src/pages/courses/LecturePage.jsx) → [플레이어](../client/src/pages/courses/VideoPlayer.jsx)              | [권한 검사](../src/modules/courses/access.js) → [변환·미디어 파일](../src/modules/courses/video.js)                                                                                                                                          |
 
 ## 처음 따라갈 요청 하나
