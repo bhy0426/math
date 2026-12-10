@@ -1,0 +1,114 @@
+/* 공개 페이지의 폭·글꼴을 유지하고 WordPress 도구만 위에 겹친다. */
+.page-editor-heading:focus {
+    outline: 1px solid #3858e9;
+    outline-offset: 3px;
+}
+.page-editor .editor-styles-wrapper {
+    font: inherit;
+    color: inherit;
+}
+.page-editor-canvas .block-editor-block-list__layout {
+    width: 100%;
+}
+.page-editor-canvas .block-editor-block-list__block {
+    max-width: none;
+}
+.page-editor-canvas .wp-block {
+    margin-left: 0;
+    margin-right: 0;
+}
+.page-editor-canvas .block-editor-default-block-appender {
+    margin-top: 12px;
+}
+.page-editor-tools,
+.page-editor-inspector {
+    position: fixed;
+    z-index: 110;
+    box-sizing: border-box;
+    border: 1px solid #757575;
+    background: #fff;
+    color: #1e1e1e;
+    box-shadow: 0 4px 20px #0002;
+    font: 13px/1.5 sans-serif;
+}
+.page-editor-tools {
+    bottom: 16px;
+    right: 16px;
+    width: min(680px, calc(100% - 32px));
+    max-height: 35vh;
+    overflow: auto;
+    padding: 12px;
+}
+.page-editor-inspector {
+    top: 16px;
+    right: 16px;
+    width: min(300px, calc(100% - 32px));
+    max-height: calc(100vh - 220px);
+    overflow: auto;
+}
+.page-editor-tools strong {
+    display: block;
+    margin-bottom: 8px;
+}
+.page-image-library {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+    gap: 12px;
+    min-width: min(420px, 65vw);
+}
+.page-image-library .components-button {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    margin: 0;
+    white-space: normal;
+}
+.page-image-library img {
+    width: 100%;
+    height: 75px;
+    object-fit: contain;
+}
+.page-editor-tools p {
+    margin: 6px 0 0;
+}
+.page-editor-tools .components-toolbar,
+.page-editor-tools .components-toolbar-group {
+    display: flex;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+.page-editor-tools .components-toolbar {
+    border: 1px solid #ddd;
+}
+.page-editor-tools .components-button,
+.page-editor-inspector .components-button {
+    margin: 0;
+}
+.page-editor-inspector label {
+    margin: 0;
+}
+.page-editor .components-popover {
+    z-index: 130;
+}
+body:has(.page-editor-tools) {
+    padding-bottom: 190px;
+}
+@media (max-width: 600px) {
+    .block-editor-block-toolbar {
+        max-width: calc(100vw - 20px);
+        flex-wrap: wrap;
+    }
+    .block-editor-block-toolbar .components-toolbar-group {
+        min-width: 0;
+    }
+    .page-editor-inspector {
+        top: 8px;
+        right: 8px;
+        width: min(280px, calc(100% - 16px));
+    }
+    .page-editor-tools {
+        bottom: 8px;
+        right: 8px;
+        width: calc(100% - 16px);
+    }
+}

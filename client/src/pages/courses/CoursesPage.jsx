@@ -1,0 +1,156 @@
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { useAuth } from '../../shared/auth';
+import { Field, Form, Page } from '../../shared/components';
+import { useResource } from '../../shared/hooks';
+import CourseEditor from './CourseEditor';
+import LectureEditor from './LectureEditor';
+
+export default function CoursesPage() {
+    const { courseId } = useParams();
+    const { user } = useAuth();
+    const [editMode, setEditMode] = useState(false);
+    const viewer = `${user.id}:${user.canManage}`;
+    const editing = user.canManage && editMode;
+    const editToggle = user.canManage && (
+        <button type="button" aria-pressed={editing} onClick={() => setEditMode(!editMode)}>
+            {editing ? '편집 모드 종료' : '편집 모드'}
+        </button>
+    );
+    return courseId ? (
+        <CourseDetail
+            key={`${viewer}:${courseId}`}
+            courseId={courseId}
+            editing={editing}
+            editToggle={editToggle}
+        />
+    ) : (
+        <CourseList key={viewer} editing={editing} editToggle={editToggle} />
+    );
+}
+
+function SearchForm({ label, onSearch }) {
+    return (
+        <Form className="search-form" onSubmit={(form) => onSearch(form.get('q').trim())}>
+            <Field label={label} name="q" type="search" maxLength={160} />
+            <button>검색</button>
+        </Form>
+    );
+}
+
+function CourseList({ editing, editToggle }) {
+    const [search, setSearch] = useState('');
+    const courses = useResource('/courses?q=' + encodeURIComponent(search));
+    return (
+        <Page title="강좌 목록" slug="courses" message={courses.error}>
+            <div className="section-toolbar">
+                <SearchForm label="강좌 검색" onSearch={setSearch} />
+                {editToggle}
+            </div>
+            {editing && <CourseEditor />}
+            {!courses.data && !courses.error && <p>불러오는 중…</p>}
+            <div className="table-scroll">
+                <table className="data-table">
+                    <caption className="sr-only">강좌 목록</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col" className="table-number">
+                                번호
+                            </th>
+                            <th scope="col" className="table-title">
+                                강좌명
+                            </th>
+                            <th scope="col" className="table-description">
+                                강좌 소개
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {courses.data?.courses.map((course) => (
+                            <tr key={course.id}>
+                                <td className="table-number">{course.id}</td>
+                                <td className="table-title">
+                                    <Link className="table-link" to={`/courses/${course.id}`}>
+                                        {course.title}
+                                        {editing && !course.is_published && (
+                                            <small> · 비공개</small>
+                                        )}
+                                    </Link>
+                                </td>
+                                <td className="table-description">{course.description || '—'}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+            {courses.data?.courses.length === 0 && (
+                <p>{search ? '검색 결과가 없습니다.' : '볼 수 있는 강좌가 없습니다.'}</p>
+            )}
+        </Page>
+    );
+}
+
+function CourseDetail({ courseId, editing, editToggle }) {
+    const [search, setSearch] = useState('');
+    const base = `/courses/${courseId}`;
+    const course = useResource(base);
+    const lectures = useResource(
+        course.data ? `${base}/lectures?q=${encodeURIComponent(search)}` : null,
+    );
+    const processing =
+        editing &&
+        !lectures.error &&
+        lectures.data?.lectures.some((row) => row.videoStatus === 'PROCESSING');
+    useEffect(() => {
+        if (!processing) return;
+        const timer = setInterval(lectures.reload, 3000);
+        return () => clearInterval(timer);
+    }, [processing, lectures.reload]);
+
+    return (
+        <Page
+            title={course.data?.course.title || '강좌 상세'}
+            message={course.error || lectures.error}
+        >
+            <div className="section-toolbar">
+                <Link to="/courses">강좌 목록</Link>
+                {course.data && editToggle}
+            </div>
+            {course.data && (
+                <div className="course-detail-layout">
+                    <aside className="course-summary">
+                        <p className="content">{course.data.course.description}</p>
+                        {editing && (
+                            <CourseEditor course={course.data.course} onChange={course.reload} />
+                        )}
+                    </aside>
+                    <section className="lecture-section">
+                        <SearchForm label="강의 영상 검색" onSearch={setSearch} />
+                        <ul className="lecture-list">
+                            {lectures.data?.lectures.map((lecture) => (
+                                <li key={lecture.id}>
+                                    <Link to={`${base}/lectures/${lecture.id}`}>
+                                        {lecture.title}
+                                    </Link>
+                                    {editing && (
+                                        <LectureEditor
+                                            courseId={courseId}
+                                            lecture={lecture}
+                                            onChange={lectures.reload}
+                                        />
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                        {lectures.data?.lectures.length === 0 && (
+                            <p>{search ? '검색 결과가 없습니다.' : '표시할 강의가 없습니다.'}</p>
+                        )}
+                        {editing && (
+                            <LectureEditor courseId={courseId} onChange={lectures.reload} />
+                        )}
+                    </section>
+                </div>
+            )}
+        </Page>
+    );
+}
