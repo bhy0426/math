@@ -56,7 +56,7 @@
 ## 공지와 Q&A
 
 - **공지** — `BoardsPage`가 조회와 관리자 작성·수정 폼을 공유한다. `create`·`edit`은 내용을 저장하고, `pin`은 상단 고정, `popup`은 팝업 공지 조회를 처리한다. `PopupNotice`가 해당 공지를 보여 준다. [공지 화면](../client/src/pages/BoardsPage.jsx) · [팝업](../client/src/shared/PopupNotice.jsx) · [공지 라우터](../src/modules/boards/routes.js) · [공지 서비스](../src/modules/boards/service.js)
-- **Q&A** — `InfoPage`의 `Questions`에서 질문과 답변을 편집한다. 서버의 `edit`·`remove`는 질문을, `answer`는 원장님의 답변을 처리한다. [소개·Q&A 화면](../client/src/pages/InfoPage.jsx) · [Q&A 라우터](../src/modules/info/routes.js) · [Q&A 서비스](../src/modules/info/service.js)
+- **Q&A** — `InfoPage`의 `Questions`에서 질문과 답변을 편집한다. 서버의 `edit`·`remove`는 질문을, `createAnswer`·`editAnswer`·`removeAnswer`는 원장님의 답변 등록·수정·삭제를 처리한다. [소개·Q&A 화면](../client/src/pages/InfoPage.jsx) · [Q&A 라우터](../src/modules/info/routes.js) · [Q&A 서비스](../src/modules/info/service.js)
 
 ## 공통 화면·서버 실행·데이터
 

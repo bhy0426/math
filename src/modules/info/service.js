@@ -43,24 +43,29 @@ async function remove(questionId, user) {
     await question.destroy();
     return { message: '질문 삭제 완료' };
 }
-async function answer(questionId, body, user, action) {
+// 답변은 관리자만 다룬다(routes.js의 requireAdmin). 등록·수정·삭제를 함수 하나씩 맡는다.
+
+// 수정·삭제는 이미 답변이 있는 질문에만 할 수 있다.
+async function getAnsweredQuestion(questionId, user) {
     const question = await getQuestion(questionId, user);
-    if (action === 'create' && question.answer !== null)
-        fail(409, '이미 답변이 있습니다. 수정 API를 사용하세요.');
-    if (action !== 'create' && question.answer === null) fail(404, '등록된 답변이 없습니다.');
-    await question.update({
-        answer: action === 'remove' ? null : text(body.answer, '답변', 10000),
-        answered_by: action === 'remove' ? null : user.id,
-    });
-    return {
-        message:
-            action === 'remove'
-                ? '답변 삭제 완료'
-                : action === 'create'
-                  ? '답변 등록 완료'
-                  : '답변 수정 완료',
-        ...(action !== 'remove' ? { question } : {}),
-    };
+    if (question.answer === null) fail(404, '등록된 답변이 없습니다.');
+    return question;
+}
+async function createAnswer(questionId, body, user) {
+    const question = await getQuestion(questionId, user);
+    if (question.answer !== null) fail(409, '이미 답변이 있습니다. 수정 API를 사용하세요.');
+    await question.update({ answer: text(body.answer, '답변', 10000), answered_by: user.id });
+    return { message: '답변 등록 완료', question };
+}
+async function editAnswer(questionId, body, user) {
+    const question = await getAnsweredQuestion(questionId, user);
+    await question.update({ answer: text(body.answer, '답변', 10000), answered_by: user.id });
+    return { message: '답변 수정 완료', question };
+}
+async function removeAnswer(questionId, user) {
+    const question = await getAnsweredQuestion(questionId, user);
+    await question.update({ answer: null, answered_by: null });
+    return { message: '답변 삭제 완료' };
 }
 
-module.exports = { list, create, detail, edit, remove, answer };
+module.exports = { list, create, detail, edit, remove, createAnswer, editAnswer, removeAnswer };

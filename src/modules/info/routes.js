@@ -17,13 +17,13 @@ router.delete('/qna/:questionId', async (req, res) =>
     res.json(await service.remove(req.params.questionId, req.user)),
 );
 router.post('/qna/:questionId/answer', requireAdmin, async (req, res) =>
-    res.status(201).json(await service.answer(req.params.questionId, req.body, req.user, 'create')),
+    res.status(201).json(await service.createAnswer(req.params.questionId, req.body, req.user)),
 );
 router.patch('/qna/:questionId/answer', requireAdmin, async (req, res) =>
-    res.json(await service.answer(req.params.questionId, req.body, req.user, 'edit')),
+    res.json(await service.editAnswer(req.params.questionId, req.body, req.user)),
 );
 router.delete('/qna/:questionId/answer', requireAdmin, async (req, res) =>
-    res.json(await service.answer(req.params.questionId, req.body, req.user, 'remove')),
+    res.json(await service.removeAnswer(req.params.questionId, req.user)),
 );
 
 module.exports = router;

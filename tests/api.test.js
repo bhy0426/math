@@ -301,12 +301,26 @@ describe('학원 사이트 API 통합 테스트', function () {
             (await student('GET', `/info/qna/${questionId}`)).json.question.answer,
             '원장 답변',
         );
+        // 답변이 이미 있으면 다시 등록할 수 없다.
         assert.equal(
-            (await admin('PATCH', `/info/qna/${questionId}/answer`, { answer: '수정 답변' }))
-                .status,
-            200,
+            (await admin('POST', `/info/qna/${questionId}/answer`, { answer: '두 번째' })).status,
+            409,
         );
-        assert.equal((await admin('DELETE', `/info/qna/${questionId}/answer`)).status, 200);
+        const edited = await admin('PATCH', `/info/qna/${questionId}/answer`, {
+            answer: '수정 답변',
+        });
+        assert.equal(edited.status, 200);
+        assert.equal(edited.json.message, '답변 수정 완료');
+        assert.equal(edited.json.question.answer, '수정 답변');
+        const removed = await admin('DELETE', `/info/qna/${questionId}/answer`);
+        assert.equal(removed.status, 200);
+        assert.deepEqual(removed.json, { message: '답변 삭제 완료' });
+        // 답변이 없으면 수정·삭제할 수 없다.
+        assert.equal(
+            (await admin('PATCH', `/info/qna/${questionId}/answer`, { answer: '없음' })).status,
+            404,
+        );
+        assert.equal((await admin('DELETE', `/info/qna/${questionId}/answer`)).status, 404);
         assert.equal((await student('DELETE', `/info/qna/${questionId}`)).status, 200);
     });
 
