@@ -801,13 +801,21 @@ describe('추가 기능과 FFmpeg·Nginx 통합', () => {
         );
     });
 
-    it('실제 Nginx 내부 파일 제공·직접 URL 차단·회수 후 조각 요청 차단', async () => {
+    // this.skip()을 쓰려면 화살표 함수가 아닌 function이어야 한다.
+    it('실제 Nginx 내부 파일 제공·직접 URL 차단·회수 후 조각 요청 차단', async function () {
         process.env.PORT = String(server.address().port);
         process.env.NGINX_PORT = String(await freePort());
-        execFileSync(process.execPath, ['scripts/nginx.js', 'start'], {
-            env: process.env,
-            windowsHide: true,
-        });
+        try {
+            execFileSync(process.execPath, ['scripts/nginx.js', 'start'], {
+                env: process.env,
+                windowsHide: true,
+            });
+        } catch (error) {
+            // Nginx 프로그램이 없는 환경(NAS, 운영은 Caddy 사용)에서는 이 시험을 할 수 없다.
+            // ENOENT(실행 파일 없음)일 때만 건너뛰고, 다른 오류는 그대로 실패로 남긴다.
+            if (error.message.includes('ENOENT')) this.skip();
+            throw error;
+        }
         nginxRunning = true;
         const proxyBase = `http://127.0.0.1:${process.env.NGINX_PORT}`;
         let ready = false;
