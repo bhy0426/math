@@ -76,16 +76,14 @@ async function requireRemainingAdmin(account, changes, policy, settings, transac
     const role = await Role.findByPk(account.role_id, { transaction });
     if (account.status !== 'active' || !role.can_manage) return;
 
-    const managedRoles = await Role.findAll({
-        attributes: ['id'],
-        where: { can_manage: true },
-        transaction,
-    });
     const admins = await User.findAll({
-        where: {
-            id: { [Op.ne]: account.id },
-            status: 'active',
-            role_id: { [Op.in]: managedRoles.map((item) => item.id) },
+        where: { id: { [Op.ne]: account.id }, status: 'active' },
+        include: {
+            model: Role,
+            as: 'roleRecord',
+            required: true,
+            where: { can_manage: true },
+            attributes: [],
         },
         transaction,
     });

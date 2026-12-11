@@ -12,6 +12,8 @@ const {
     proofMatches,
 } = require('./login-options.service');
 
+const invalidLogin = '로그인 정보가 일치하지 않습니다.';
+
 function status(user) {
     return { loggedIn: Boolean(user), user: user || null };
 }
@@ -38,7 +40,6 @@ async function login(req, body) {
     const value = body.identifier ?? body.email;
     const identifier = typeof value === 'string' ? value.trim().toLowerCase() : '';
     const key = identifier.includes('@') ? 'email' : 'username';
-    const invalidLogin = '로그인 정보가 일치하지 않습니다.';
     if (!identifier || identifier.length > (key === 'email' ? 254 : 40)) fail(401, invalidLogin);
     if (!(await passwordIdentifierEnabled(key))) fail(401, invalidLogin);
     const account = await User.findOne({
@@ -50,7 +51,11 @@ async function login(req, body) {
             console.error('로그인 시도 정리 실패:', error.name),
         );
     try {
-        const result = await authenticate(req, body, account, key, identifier, invalidLogin);
+        const result = await authenticate(req, account, {
+            key,
+            identifier,
+            password: body.password,
+        });
         await finish(true);
         return result;
     } catch (error) {
@@ -59,16 +64,16 @@ async function login(req, body) {
     }
 }
 
-async function authenticate(req, body, account, key, identifier, invalidLogin) {
+async function authenticate(req, account, { key, identifier, password }) {
     if (
         !account ||
         account.password_login_enabled === false ||
-        !(await verifyPassword(body.password, account.password_hash))
+        !(await verifyPassword(password, account.password_hash))
     )
         fail(401, invalidLogin);
     if (account.status !== 'active') fail(403, '관리자 승인이 필요하거나 정지된 계정입니다.');
     const passwordHash = needsRehash(account.password_hash)
-        ? await hashPassword(body.password, { legacyUpgrade: true })
+        ? await hashPassword(password, { legacyUpgrade: true })
         : account.password_hash;
     await sequelize.transaction(async (transaction) => {
         const options = { transaction, lock: transaction.LOCK.UPDATE };

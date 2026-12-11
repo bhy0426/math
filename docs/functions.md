@@ -6,7 +6,7 @@
 
 1. 브라우저가 열 경로를 `App`에서 찾는다. `RequireUser`는 로그인이 필요한 화면을 감싸고, `AuthProvider`는 현재 사용자와 활성 회원 항목을 화면에 전달한다. [화면 진입점](../client/src/main.jsx) · [화면 경로](../client/src/App.jsx) · [로그인 상태](../client/src/shared/auth.jsx)
 2. 화면에서 `api(method, path, body)`를 호출하면 공통 함수가 `/api`를 붙여 요청한다. `useResource`는 조회와 새로고침, `useAction`은 버튼 작업의 진행·결과를 맡는다. [요청 함수](../client/src/shared/api.js) · [조회·저장 상태](../client/src/shared/hooks.js)
-3. Express가 주소를 기능별 라우터에 연결한다. `currentUser`는 세션에서 회원을 찾고 `requireLogin`, `requireManagementAccess`은 실제 API 접근을 검사한다. 각 라우터가 같은 폴더의 서비스 함수에 값을 넘기고, 서비스가 Sequelize 모델로 데이터를 읽거나 저장한다. [API 연결](../src/app.js) · [세션 확인](../src/middleware/session-user.js) · [공통 권한·입력 검사](../src/shared/helpers.js) · [DB 모델 모음](../src/models/index.js)
+3. Express가 주소를 기능별 라우터에 연결한다. `currentUser`는 세션에서 회원을 찾고 `requireLogin`, `requireManagementAccess`는 실제 API 접근을 검사한다. 각 라우터가 같은 폴더의 서비스 함수에 값을 넘기고, 서비스가 Sequelize 모델로 데이터를 읽거나 저장한다. [API 연결](../src/app.js) · [세션 확인](../src/middleware/session-user.js) · [공통 권한 검사](../src/middleware/authorize.js) · [입력 검사](../src/shared/helpers.js) · [DB 모델 모음](../src/models/index.js)
 
 ## 가입·로그인·내 정보
 
@@ -15,7 +15,7 @@
 | 가입 방법 선택           | `RegisterPage`는 카카오·구글 인증과 닉네임 입력 화면을 연결한다.                                                                                                                                                                                 | [회원가입 화면](../client/src/pages/RegisterPage.jsx)                                                                                                                                        |
 | 입력값 옆 중복 확인      | `MemberFields`는 가입·내 정보·관리자 수정이 공유한다. 가입 시의 `RegistrationField`가 `check`로 현재 값을 조회하고, 값이 바뀌면 `clear`로 확인 결과를 지운다. `useRegistrationChecks`의 `requireChecks`가 제출 전 입력값과 확인한 값을 대조한다. | [공통 회원 입력칸](../client/src/shared/MemberFields.jsx)                                                                                                                                    |
 | 중복 조회와 가입 확정    | `checkAvailability`가 닉네임을 미리 검사한다. 소셜 서비스의 `register`는 같은 브라우저에서 인증했는지와 닉네임의 중복 여부를 확인한 뒤 승인 대기 학생을 생성한다.                                                                                | [중복 확인](../src/modules/auth/register.service.js) · [소셜 가입](../src/modules/auth/social.service.js)                                                                                    |
-| 비밀번호 로그인·로그아웃 | `login`은 활성 로그인 항목과 승인 상태를 검사한다. `verifyPassword`·`hashPassword`는 비밀번호를 검증·저장하고, `loginSession`은 인증이 끝난 회원의 세션을 만든다.                                                                                | [로그인 화면](../client/src/pages/LoginPage.jsx) · [인증 서비스](../src/modules/auth/service.js) · [비밀번호](../src/modules/auth/password.js) · [세션](../src/modules/auth/session.js)      |
+| 비밀번호 로그인·로그아웃 | `login`은 활성 로그인 항목과 승인 상태를 검사한다. `verifyPassword`·`hashPassword`는 비밀번호를 검증·저장하고, `loginSession`은 인증이 끝난 회원의 세션을 만든다. 같은 계정의 아이디와 이메일은 MySQL에 저장된 시도 횟수를 공유한다.                                                                                | [로그인 화면](../client/src/pages/LoginPage.jsx) · [인증 서비스](../src/modules/auth/service.js) · [비밀번호](../src/modules/auth/password.js) · [시도 제한](../src/modules/auth/login-limit.js) · [세션](../src/modules/auth/session.js)      |
 | 비밀번호 복구            | `recoveryStatus`와 `reset`은 연결된 소셜 계정에 대한 복구 인증과 새 비밀번호 저장을 처리한다.                                                                                                                                                    | [복구 화면](../client/src/pages/ResetPage.jsx) · [복구 서비스](../src/modules/auth/service.js)                                                                                               |
 | 내 정보 읽기·수정        | `findUser`가 회원과 역할을 조회하고 `publicUser`가 공개 가능한 값을 고른다. `profileChanges`가 바뀐 값만 보내고 `edit`가 활성 항목을 검사해 저장한다.                                                                                            | [내 정보](../client/src/pages/ProfilePage.jsx) · [계정 조회](../src/modules/user/account.js) · [내 정보 라우터](../src/modules/user/routes.js) · [저장 함수](../src/modules/user/service.js) |
 
@@ -52,7 +52,7 @@
 
 ## 공지와 Q&A
 
-- **공지** — `BoardsPage`가 조회와 관리자 작성·수정 폼을 공유한다. `create`·`edit`은 내용을 저장하고, `pin`은 상단 고정, `popup`은 팝업 공지 조회를 처리한다. `PopupNotice`가 해당 공지를 보여 준다. [공지 화면](../client/src/pages/BoardsPage.jsx) · [팝업](../client/src/shared/PopupNotice.jsx) · [공지 라우터](../src/modules/boards/routes.js) · [공지 서비스](../src/modules/boards/service.js)
+- **공지** — `BoardsPage`가 조회와 관리자 작성·수정 폼을 공유한다. `create`는 등록 키가 있을 때 `createBoardWithRetryKey`로 저장하거나 기존 공지를 읽는다. `edit`은 내용을 수정하고, `pin`은 상단 고정, `popup`은 팝업 공지 조회를 처리한다. `PopupNotice`가 해당 공지를 보여 준다. [공지 화면](../client/src/pages/BoardsPage.jsx) · [팝업](../client/src/shared/PopupNotice.jsx) · [공지 라우터](../src/modules/boards/routes.js) · [공지 서비스](../src/modules/boards/service.js)
 - **Q&A** — `InfoPage`의 `Questions`에서 질문과 답변을 편집한다. 서버의 `edit`·`remove`는 질문을, `createAnswer`·`editAnswer`·`removeAnswer`는 원장님의 답변 등록·수정·삭제를 처리한다. [소개·Q&A 화면](../client/src/pages/InfoPage.jsx) · [Q&A 라우터](../src/modules/info/routes.js) · [Q&A 서비스](../src/modules/info/service.js)
 
 ## 공통 화면·서버 실행·데이터
@@ -80,6 +80,8 @@
 | 명령                                         | 주로 확인하는 동작                                                    | 테스트                                                                       |
 | -------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | `npm run test:api`                           | 로그인·회원 관리, 강좌·강의 권한, 공지, Q&A                           | [핵심 API](../tests/api.test.js)                                             |
+| `npm run test:board-qa` | 공지 재등록 방지, 목록 이동, 공지·질문 답변 동시 수정 | [공지·Q&A](../tests/board-qa.test.js) |
+| `npm run test:session-store` | 재시작 전후 세션, 계정별 로그인 제한과 로그아웃 | [MySQL 세션](../tests/session-persistence.test.js) |
 | `npm run test:registration`                  | 가입 항목별 중복 확인, 비활성 항목, 먼저 다른 회원이 값을 사용한 경우 | [가입 중복 검사](../tests/registration-checks.test.js)                       |
 | `npm run test:groups`                        | 그룹 소속 변경, 선택·제외, 시청 API 권한, 일괄 실패 시 변경 취소      | [그룹](../tests/groups.test.js)                                              |
 | `npm run test:features`                      | 기존 데이터 보존, DB 마이그레이션, FFmpeg 변환과 Nginx 재생           | [연동 기능](../tests/features.test.js)                                       |

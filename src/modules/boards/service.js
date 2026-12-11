@@ -33,12 +33,12 @@ async function create(body, userId, idempotencyKey) {
     const board =
         idempotencyKey === undefined
             ? await Board.create(values)
-            : await createOnce(values, idempotencyKey);
+            : await createBoardWithRetryKey(values, idempotencyKey);
     return { message: '공지 등록 완료', board };
 }
 
 // 작성자가 같은 요청을 재시도하면 기존 공지 번호를 반환한다.
-function createOnce(values, key) {
+function createBoardWithRetryKey(values, key) {
     if (!/^[a-zA-Z0-9._:-]{1,128}$/.test(key)) fail(400, '올바른 공지 등록 요청 키가 필요합니다.');
     const hash = (text) => createHash('sha256').update(text).digest('hex');
     const keyHash = hash(values.author_id + ':' + key);

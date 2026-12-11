@@ -2,7 +2,7 @@
 
 회원의 브라우저는 `mathsite.sid` 세션 쿠키로 식별한다. 세션은 MySQL `web_sessions`에 4시간 동안 저장된다. 같은 DB와 `SESSION_SECRET`을 쓰는 서버는 재시작 후에도 유효한 쿠키를 인식한다. 로그아웃·회원 정지 후의 보호 API 요청은 기존 쿠키로도 차단된다.
 
-HTTPS 접속에서는 세션 쿠키에 `Secure`를 적용한다. 비밀번호 로그인은 같은 아이디 또는 이메일에서 1분 동안 실패가 반복되면 `429`와 `Retry-After`를 반환한다.
+HTTPS 접속에서는 세션 쿠키에 `Secure`를 적용한다. 비밀번호 로그인 시도는 MySQL에 저장한다. 같은 회원의 아이디와 이메일은 횟수를 공유한다. 기본 한도는 60초 동안 8회이며, 초과하면 `429`와 `Retry-After`를 반환한다. 한도와 시간은 `LOGIN_ATTEMPT_LIMIT`과 `LOGIN_ATTEMPT_WINDOW_SECONDS`에서 바꿀 수 있다.
 
 ## 회원가입과 관리자 승인
 
@@ -23,11 +23,10 @@ HTTPS 접속에서는 세션 쿠키에 `Secure`를 적용한다. 비밀번호 �
 | DELETE | `/groups/:groupId`         | 그룹과 소속 관계를 삭제한다. 회원과 이미 저장한 시청 권한은 유지한다.                                                                              |
 | PATCH  | `/groups/:groupId/members` | `addUserIds`, `removeUserIds`로 소속 변경분을 적용한다.                                                                                            |
 | POST   | `/groups/:groupId/access`  | `userIds`, `lectureIds`, `action`을 보낸다. `grant`에는 선택적으로 ISO 날짜 `startsAt`, `expiresAt`을 사용하고, `revoke`는 선택한 조합만 회수한다. |
-| POST   | `/broadcasts`              | `requestId`(UUID v4), `groupId`(선택), `userIds`, `subject`, `body`를 보낸다. 처리 중 202, 완료 결과 200.                                          |
 
 ## 요청 입력
 
-- 일반 로그인은 `identifier`와 `password`를 받는다. 저장된 아이디나 기존 설정에서 허용된 이메일로 로그인할 수 있다. 일치하지 않으면 401이다.
+- 일반 로그인은 `identifier`와 `password`를 받는다. 저장된 아이디나 기존 설정에서 허용된 이메일로 로그인할 수 있다. 이전 호출의 `email` 입력도 지원한다. 일치하지 않으면 401이다.
 - 본인과 관리자는 닉네임과 사용 중인 아이디를 수정할 수 있다.
 - `PATCH /api/manager/member-fields`는 `fields: [{key:"username",enabled:true},{key:"nickname",enabled:true}]`와 `providers: [{key:"kakao",enabled:true},{key:"google",enabled:true}]`를 받는다. 닉네임은 필수다. 이전 클라이언트가 providers를 생략하면 소셜 설정을 유지한다.
 - 연결 설정을 마친 소셜 공급자 하나 이상을 켜야 한다. 현재 관리자와 승인 대기·활성 회원의 마지막 로그인 수단을 끄면 409다. [설정 조합과 보호 규칙](social-login.md#관리자가-사용하는-체크-설정)
@@ -102,7 +101,6 @@ HTTPS 접속에서는 세션 쿠키에 `Secure`를 적용한다. 비밀번호 �
 | PATCH  | /api/manager/users/:userId/role                            | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
 | PATCH  | /api/manager/users/:userId/status                          | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
 | DELETE | /api/manager/users/:userId                                 | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
-| POST   | /api/manager/users/:userId/password-reset                  | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
 | GET    | /api/manager                                               | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
 | POST   | /api/manager                                               | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
 | PATCH  | /api/manager                                               | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
@@ -112,6 +110,10 @@ HTTPS 접속에서는 세션 쿠키에 `Secure`를 적용한다. 비밀번호 �
 | DELETE | /api/manager/users/:userId/lectures/:lectureId             | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
 | GET    | /api/user                                                  | 로그인·본인                    | [src/modules/user/routes.js](../src/modules/user/routes.js)                         |
 | PATCH  | /api/user                                                  | 로그인·본인                    | [src/modules/user/routes.js](../src/modules/user/routes.js)                         |
+
+## 공지 등록 재시도
+
+`POST /api/boards`는 선택적으로 `Idempotency-Key` 헤더를 받는다. 같은 관리자와 키로 같은 등록 내용을 재전송하면 기존 공지 번호를 포함한 201 응답을 받는다. 같은 키로 내용을 바꾸거나 그 요청으로 등록했던 공지가 삭제되었으면 409를 반환한다. 헤더를 생략하면 기존과 같이 새 공지를 등록한다.
 
 ## 목록 페이지
 
@@ -127,7 +129,7 @@ HTTPS 접속에서는 세션 쿠키에 `Secure`를 적용한다. 비밀번호 �
 
 운영자가 비공개 .env의 MASTER_USER_ID에 기존 활성 관리자 회원 번호를 한 번 지정한다. 지정한 계정의 삭제·정지·승인 해제·관리 권한 회수는 409다. DB 외래키도 계정 삭제를 제한한다. 기존 회원 번호와 로그인 방식을 유지하며, 이미 등록된 마스터는 환경값만 바꿔 자동 교체하지 않는다.
 
-관리자 상태·역할·삭제 요청은 하나의 관리 정책 행과 대상 회원 행을 순서대로 잠근다. 마스터 지정 전에도 마지막 활성 관리자 보호를 적용한다.
+관리자 상태·역할·삭제 요청은 로그인 설정을 읽고, 관리 정책 행과 대상 회원 행을 순서대로 잠근다. 다른 활성 관리자에게 실제 로그인 수단이 있는지 확인해 마지막 관리자를 보호한다.
 
 ## 영상 응답
 

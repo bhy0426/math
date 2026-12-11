@@ -15,10 +15,11 @@ src/app.js                       /api 주소 → Express 라우터
   modules/manager/               회원 · 그룹 · 설정 변경 보호
   modules/courses/               강좌 · 하위 강의 · 시청 권한 · 업로드
   modules/boards/ · info/        공지 · Q&A
+src/middleware/authorize.js     로그인·관리 권한 검사
 src/models/                     테이블별 Sequelize 모델·관계
-src/shared/media-files.js      업로드 디렉터리와 원본 파일 경로·정리
   index.js                      전체 모델 등록 → 관계 연결 → 내보내기
   attributes.js                 공통 열 정의
+src/shared/media-files.js       업로드 디렉터리와 원본 파일 경로·정리
 src/database.js                 MySQL 연결과 연결 풀
 tests/                           기능별 Mocha 테스트
 ```
@@ -35,9 +36,20 @@ tests/                           기능별 Mocha 테스트
 | 영상 업로드·수정                | [강의 편집](../client/src/pages/courses/LectureEditor.jsx)                                                                           | [강의 라우터](../src/modules/courses/lectures/routes.js) → [강의 서비스](../src/modules/courses/lectures/service.js)                                                                                                                         |
 | 영상 모듈 교체                  | [강의 시청 화면](../client/src/pages/courses/LecturePage.jsx) → [플레이어](../client/src/pages/courses/VideoPlayer.jsx)              | [권한 검사](../src/modules/courses/access.js) → [변환·미디어 파일](../src/modules/courses/video.js)                                                                                                                                          |
 
-## 처음 따라갈 요청 하나
+## 공지 등록부터 따라가기
 
-**강좌 이름 수정**을 예로 든다. 원장님이 학생과 같은 강좌 상세에서 편집 모드를 켠다. `CourseEditor`에서 저장을 누르면 [공통 HTTP 함수](../client/src/shared/api.js)가 `PATCH /api/courses/:courseId`를 호출한다. 강좌 라우터는 [관리자 검사](../src/shared/helpers.js)를 거쳐 서비스에 요청값을 전달한다. 서비스가 [Course 모델](../src/models/course.js)로 저장하고 화면이 새 값을 읽는다. 학생에게는 편집 UI가 숨겨지며 같은 변경 API에도 권한 검사가 적용된다.
+```text
+POST /api/boards
+  app.js → boards/routes.js → boards/service.js의 create
+    등록 키 있음 → BoardSubmission 확인 → 기존 공지 반환 또는 새 공지 저장
+    등록 키 없음 → Board.create로 새 공지 저장
+```
+
+관리자가 같은 작성 내용을 다시 보내면 화면은 같은 `Idempotency-Key`를 사용한다. 등록 키 처리 코드는 `createBoardWithRetryKey`에서 읽을 수 있다. [공지 라우터](../src/modules/boards/routes.js) · [공지 서비스](../src/modules/boards/service.js) · [공지 등록 기록 모델](../src/models/board-submission.js)
+
+## 강좌 수정 요청 따라가기
+
+**강좌 이름 수정**을 예로 든다. 원장님이 학생과 같은 강좌 상세에서 편집 모드를 켠다. `CourseEditor`에서 저장을 누르면 [공통 HTTP 함수](../client/src/shared/api.js)가 `PATCH /api/courses/:courseId`를 호출한다. 강좌 라우터는 [관리자 검사](../src/middleware/authorize.js)를 거쳐 서비스에 요청값을 전달한다. 서비스가 [Course 모델](../src/models/course.js)로 저장하고 화면이 새 값을 읽는다. 학생에게는 편집 UI가 숨겨지며 같은 변경 API에도 권한 검사가 적용된다.
 
 하연이가 플레이어를 바꿀 때 [VideoPlayer.jsx](../client/src/pages/courses/VideoPlayer.jsx)의 `src`, `format`, `onError` 입력을 유지하면 나머지 화면에서 같은 방식으로 재생할 수 있다. 영상 공급자를 바꿀 때에도 학생에게 재생 주소를 발급하는 API의 시청 권한 검사를 유지한다.
 
@@ -45,10 +57,11 @@ tests/                           기능별 Mocha 테스트
 
 `src/models/index.js`를 먼저 보고 수정할 테이블의 파일로 이동한다. 각 파일은 `Sequelize.Model`을 상속한 클래스 하나를 내보낸다. `static init(sequelize)`는 열·테이블 이름·인덱스를 등록하고, 관계가 있는 모델의 `static associate(db)`는 외래키와 조회 관계를 연결한다.
 
-| 모델 파일                                                    | 클래스              | DB 테이블                   |
+| 모델 파일                                                        | 클래스                 | DB 테이블                      |
 | ------------------------------------------------------------ | ------------------- | --------------------------- |
 | [user.js](../src/models/user.js)                             | `User`              | `users`                     |
 | [web-session.js](../src/models/web-session.js)               | `WebSession`        | `web_sessions`              |
+| [login-attempt.js](../src/models/login-attempt.js)           | `LoginAttempt`      | `login_attempts`            |
 | [role.js](../src/models/role.js)                             | `Role`              | `roles`                     |
 | [management-policy.js](../src/models/management-policy.js)   | `ManagementPolicy`  | `management_policies`       |
 | [social-account.js](../src/models/social-account.js)         | `SocialAccount`     | `social_accounts`           |
@@ -59,6 +72,7 @@ tests/                           기능별 Mocha 테스트
 | [lecture.js](../src/models/lecture.js)                       | `Lecture`           | `lectures`                  |
 | [lecture-access.js](../src/models/lecture-access.js)         | `LectureAccess`     | `lecture_access`            |
 | [board.js](../src/models/board.js)                           | `Board`             | `boards`                    |
+| [board-submission.js](../src/models/board-submission.js)     | `BoardSubmission`   | `board_submissions`         |
 | [question.js](../src/models/question.js)                     | `Question`          | `questions`                 |
 | [password-reset.js](../src/models/password-reset.js)         | `PasswordReset`     | `password_resets`           |
 | [signup-code.js](../src/models/signup-code.js)               | `SignupCode`        | `signup_codes`              |
@@ -71,16 +85,16 @@ tests/                           기능별 Mocha 테스트
 
 ## 데이터 관계
 
-현재 모델은 17개 테이블을 다음 기능 묶음으로 나누어 읽는다. 각 테이블은 한 종류의 정보나 관계를 저장한다.
+현재 모델은 19개 테이블을 다음 기능 묶음으로 나누어 읽는다. 각 테이블은 한 종류의 정보나 관계를 저장한다.
 
-| 기능 묶음               | 테이블                                                                                                  |
-| ----------------------- | ------------------------------------------------------------------------------------------------------- |
-| 회원·인증               | `users`, `roles`, `social_accounts`, `member_fields`, `signup_codes`, `password_resets`, `web_sessions` |
-| 학원 관리 정책          | `management_policies`                                                                                   |
-| 회원 그룹               | `student_groups`, `group_members`                                                                       |
-| 강좌·시청 권한          | `courses`, `lectures`, `lecture_access`                                                                 |
-| 게시판                  | `boards`, `questions`                                                                                   |
-| 보존된 메일 발송 데이터 | `mail_broadcasts`, `mail_broadcast_deliveries`                                                          |
+| 기능 묶음         | 테이블                                                                                                                       |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| 회원·인증         | `users`, `roles`, `social_accounts`, `member_fields`, `signup_codes`, `password_resets`, `web_sessions`, `login_attempts` |
+| 학원 관리 정책      | `management_policies`                                                                                                     |
+| 회원 그룹         | `student_groups`, `group_members`                                                                                         |
+| 강좌·시청 권한      | `courses`, `lectures`, `lecture_access`                                                                                   |
+| 게시판           | `boards`, `board_submissions`, `questions`                                                                                |
+| 보존된 메일 발송 데이터 | `mail_broadcasts`, `mail_broadcast_deliveries`                                                                            |
 
 ```mermaid
 erDiagram
@@ -94,6 +108,7 @@ erDiagram
     lectures ||--o{ lecture_access : "허용된 강의"
     users |o--o{ questions : "질문 작성자"
     users |o--o{ boards : "공지 작성자"
+    boards |o--o{ board_submissions : "공지 등록 재시도"
     users ||--o{ password_resets : "초기화 토큰"
     mail_broadcasts ||--o{ mail_broadcast_deliveries : "수신자별 처리 결과"
 ```
@@ -104,7 +119,9 @@ erDiagram
 
 member_fields는 사이트 전체의 회원 항목 정책이다. 회원별 권한과는 별개이며 가입·프로필·관리자 응답이 같은 설정을 읽는다.
 
-signup_codes는 가입 전 주소별 인증 정보를 보관한다. 회원은 코드 검증이 끝나야 users에 생기므로 이 테이블에는 회원 번호가 없다.
+현재 가입과 비밀번호 복구는 연결된 소셜 인증 흐름을 사용한다. `signup_codes`와 `password_resets`는 이전 인증 데이터를 보존한다.
+
+`login_attempts`에는 로그인 시도 횟수와 만료 시각이 저장된다. 같은 회원의 아이디와 이메일은 시도 횟수를 공유한다. `board_submissions`는 공지 등록 키의 해시와 공지 번호를 연결해 같은 제출을 재시도해도 공지가 중복되지 않게 한다. 원본 공지를 삭제하면 연결된 공지 번호만 비운다.
 
 ## 강좌 아래에 강의 라우터를 연결하는 이유
 

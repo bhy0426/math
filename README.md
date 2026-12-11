@@ -4,7 +4,7 @@ React + Express + Sequelize + MySQL로 만드는 학원 사이트. 관리자가 
 
 ## 코드를 처음 볼 때
 
-공지 하나가 DB에 저장되는 과정을 먼저 따라가면 다른 기능도 같은 방식으로 읽을 수 있다. [공지 화면](client/src/pages/BoardsPage.jsx)에서 저장을 누르면 `POST /api/boards`로 요청한다. [공지 라우터](src/modules/boards/routes.js)가 관리자 권한을 확인하고 `service.create`에 요청 값을 넘긴다. [공지 서비스](src/modules/boards/service.js)는 제목과 내용을 검사하고, [공지 모델](src/models/board.js)의 `Board.create`로 저장한다. [핵심 API 테스트](tests/api.test.js)에서 관리자와 학생의 결과를 비교할 수 있다.
+[공지 화면](client/src/pages/BoardsPage.jsx)은 새 공지를 저장할 때 등록 키(`Idempotency-Key`)와 함께 `POST /api/boards`를 보낸다. [공지 라우터](src/modules/boards/routes.js)가 관리자 권한을 확인하고 [서비스](src/modules/boards/service.js)의 `create`를 호출한다. 서비스는 처음이면 새 공지를 저장하고 같은 요청을 재시도하면 기존 공지를 반환한다. [공지 테스트](tests/board-qa.test.js)에서 두 경우를 비교할 수 있다.
 
 DB 모델은 `src/models/` 안에서 테이블마다 파일 하나로 나뉜다. [회원 모델](src/models/user.js)의 `init`에서 열을, `associate`에서 다른 모델과의 관계를 읽는다. [모델 진입점](src/models/index.js)은 기존 DB 연결을 받아 전체 모델을 등록한 다음 관계를 연결한다. 전체 파일과 테이블의 대응은 [모델 구조 지도](docs/code-map.md#모델-폴더-읽기)에 있다.
 
