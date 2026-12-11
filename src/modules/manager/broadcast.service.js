@@ -1,7 +1,7 @@
 const crypto = require('node:crypto');
 const { Validator, UniqueConstraintError } = require('sequelize');
 const { sequelize, Broadcast, BroadcastDelivery } = require('../../models');
-const { fail, id, text } = require('../../shared/helpers');
+const { fail, parsePositiveInteger, parseRequiredText } = require('../../shared/helpers');
 const { sendStudentMail, requireMail } = require('../mail/transport');
 const { selectedStudents } = require('./groups.service');
 const { requireEmailFields, selectFields } = require('../user/member-fields.service');
@@ -18,10 +18,10 @@ function requestKey(value) {
 
 function messageInput(input) {
     const requestId = requestKey(input?.requestId);
-    const groupId = input.groupId == null ? null : id(input.groupId);
-    const subject = text(input.subject, '메일 제목', 160);
+    const groupId = input.groupId == null ? null : parsePositiveInteger(input.groupId);
+    const subject = parseRequiredText(input.subject, '메일 제목', 160);
     if (/[\r\n\x00]/.test(subject)) fail(400, '메일 제목은 한 줄로 입력하세요.');
-    const body = text(input.body, '메일 본문', 10000);
+    const body = parseRequiredText(input.body, '메일 본문', 10000);
     if (!Array.isArray(input.userIds) || !input.userIds.length)
         fail(400, '메일을 받을 학생을 한 명 이상 선택하세요.');
     const userIds = [
@@ -29,7 +29,7 @@ function messageInput(input) {
             input.userIds.map((value) => {
                 if (!['number', 'string'].includes(typeof value))
                     fail(400, '학생 번호를 확인하세요.');
-                return id(value);
+                return parsePositiveInteger(value);
             }),
         ),
     ].sort((a, b) => a - b);

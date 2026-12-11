@@ -1,6 +1,6 @@
 const { Op } = require('sequelize');
 const { sequelize, User, Role } = require('../../models');
-const { id, fail } = require('../../shared/helpers');
+const { parsePositiveInteger, fail } = require('../../shared/helpers');
 const { findUser, publicUser } = require('../auth/account');
 const { listFields } = require('../user/member-fields.service');
 const profile = require('../user/service');
@@ -22,7 +22,7 @@ async function listUsers() {
 }
 async function editUser(userId, body) {
     await getUser(userId);
-    return profile.edit(id(userId), body);
+    return profile.edit(parsePositiveInteger(userId), body);
 }
 async function userRole(value) {
     const user = await getUser(value);
@@ -37,7 +37,7 @@ async function changeUser(value, changes) {
             transaction,
             lock: transaction.LOCK.UPDATE,
         });
-        const account = await User.findByPk(id(value), {
+        const account = await User.findByPk(parsePositiveInteger(value), {
             include: { model: Role, as: 'roleRecord' },
             transaction,
         });

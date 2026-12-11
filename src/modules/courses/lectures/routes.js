@@ -1,26 +1,26 @@
 const router = require('express').Router({ mergeParams: true });
-const { requireAdmin } = require('../../../shared/helpers');
+const { requireManagementAccess } = require('../../../shared/helpers');
 const { upload } = require('../upload');
 const service = require('./service');
 
 router.get('/', async (req, res) =>
     res.json(await service.list(req.params.courseId, req.query, req.user)),
 );
-router.post('/', requireAdmin, upload.single('video'), async (req, res) =>
+router.post('/', requireManagementAccess, upload.single('video'), async (req, res) =>
     res.status(201).json(await service.create(req.params.courseId, req.body, req.file, req.user)),
 );
-router.patch('/:lectureId', requireAdmin, upload.single('video'), async (req, res) =>
+router.patch('/:lectureId', requireManagementAccess, upload.single('video'), async (req, res) =>
     res.json(
         await service.edit(req.params.courseId, req.params.lectureId, req.body, req.file, req.user),
     ),
 );
-router.delete('/:lectureId', requireAdmin, async (req, res) =>
+router.delete('/:lectureId', requireManagementAccess, async (req, res) =>
     res.json(await service.remove(req.params.courseId, req.params.lectureId, req.user)),
 );
 router.post('/:lectureId/playback', async (req, res) =>
     res.json(await service.playback(req.params.courseId, req.params.lectureId, req.user)),
 );
-router.post('/:lectureId/convert', requireAdmin, async (req, res) =>
+router.post('/:lectureId/convert', requireManagementAccess, async (req, res) =>
     res
         .status(202)
         .json(await service.convert(req.params.courseId, req.params.lectureId, req.user)),

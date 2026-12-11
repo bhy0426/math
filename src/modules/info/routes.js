@@ -1,5 +1,5 @@
 const router = require('express').Router();
-const { requireLogin, requireAdmin } = require('../../shared/helpers');
+const { requireLogin, requireManagementAccess } = require('../../shared/helpers');
 const service = require('./service');
 
 router.use(requireLogin);
@@ -16,13 +16,13 @@ router.patch('/qna/:questionId', async (req, res) =>
 router.delete('/qna/:questionId', async (req, res) =>
     res.json(await service.remove(req.params.questionId, req.user)),
 );
-router.post('/qna/:questionId/answer', requireAdmin, async (req, res) =>
+router.post('/qna/:questionId/answer', requireManagementAccess, async (req, res) =>
     res.status(201).json(await service.createAnswer(req.params.questionId, req.body, req.user)),
 );
-router.patch('/qna/:questionId/answer', requireAdmin, async (req, res) =>
+router.patch('/qna/:questionId/answer', requireManagementAccess, async (req, res) =>
     res.json(await service.editAnswer(req.params.questionId, req.body, req.user)),
 );
-router.delete('/qna/:questionId/answer', requireAdmin, async (req, res) =>
+router.delete('/qna/:questionId/answer', requireManagementAccess, async (req, res) =>
     res.json(await service.removeAnswer(req.params.questionId, req.user)),
 );
 

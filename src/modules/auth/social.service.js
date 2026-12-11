@@ -1,5 +1,5 @@
 const crypto = require('node:crypto');
-const { fail, text } = require('../../shared/helpers');
+const { fail, parseRequiredText } = require('../../shared/helpers');
 const { sequelize, Role, User } = require('../../models');
 const { hashPassword } = require('./password');
 const { findUser, publicUser } = require('./account');
@@ -89,7 +89,7 @@ function createSocialService(name, getConfig, client, accounts) {
         // 외부 인증 중에는 DB를 잠그지 않는다. 응답 뒤 정책을 다시 잠그고 검사한다.
         const identity = await client.exchangeCode(
             provider.config,
-            text(req.query.code, '인가 코드', 2048),
+            parseRequiredText(req.query.code, '인가 코드', 2048),
             flow,
         );
         const result = await sequelize.transaction(async (transaction) => {

@@ -6,7 +6,7 @@
 
 1. 브라우저가 열 경로를 `App`에서 찾는다. `RequireUser`는 로그인이 필요한 화면을 감싸고, `AuthProvider`는 현재 사용자와 활성 회원 항목을 화면에 전달한다. [화면 진입점](../client/src/main.jsx) · [화면 경로](../client/src/App.jsx) · [로그인 상태](../client/src/shared/auth.jsx)
 2. 화면에서 `api(method, path, body)`를 호출하면 공통 함수가 `/api`를 붙여 요청한다. `useResource`는 조회와 새로고침, `useAction`은 버튼 작업의 진행·결과를 맡는다. [요청 함수](../client/src/shared/api.js) · [조회·저장 상태](../client/src/shared/hooks.js)
-3. Express가 주소를 기능별 라우터에 연결한다. `currentUser`는 세션에서 회원을 찾고 `requireLogin`, `requireAdmin`은 실제 API 접근을 검사한다. 각 라우터가 같은 폴더의 서비스 함수에 값을 넘기고, 서비스가 Sequelize 모델로 데이터를 읽거나 저장한다. [API 연결](../src/app.js) · [세션 확인](../src/middleware/session-user.js) · [공통 권한·입력 검사](../src/shared/helpers.js) · [DB 모델 모음](../src/models/index.js)
+3. Express가 주소를 기능별 라우터에 연결한다. `currentUser`는 세션에서 회원을 찾고 `requireLogin`, `requireManagementAccess`은 실제 API 접근을 검사한다. 각 라우터가 같은 폴더의 서비스 함수에 값을 넘기고, 서비스가 Sequelize 모델로 데이터를 읽거나 저장한다. [API 연결](../src/app.js) · [세션 확인](../src/middleware/session-user.js) · [공통 권한·입력 검사](../src/shared/helpers.js) · [DB 모델 모음](../src/models/index.js)
 
 ## 가입·로그인·내 정보
 
@@ -25,12 +25,12 @@
 
 | 제공자 | 파일                                                                                                                                                                                                                                                                        |
 | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 카카오 | [라우터](../src/modules/auth/social.routes.js) · [서비스 조립](../src/modules/auth/social.services.js) · [설정](../src/modules/auth/social.config.js) · [인증 코드 교환](../src/modules/auth/kakao.client.js) · [계정 연결 저장](../src/modules/auth/social.repository.js)  |
-| 구글   | [라우터](../src/modules/auth/social.routes.js) · [서비스 조립](../src/modules/auth/social.services.js) · [설정](../src/modules/auth/social.config.js) · [인증 코드 교환](../src/modules/auth/google.client.js) · [계정 연결 저장](../src/modules/auth/social.repository.js) |
+| 카카오 | [라우터](../src/modules/auth/social.routes.js) · [공급자별 서비스 구성](../src/modules/auth/social-provider-services.js) · [설정](../src/modules/auth/social.config.js) · [인증 코드 교환](../src/modules/auth/kakao.client.js) · [계정 연결 저장](../src/modules/auth/social.repository.js)  |
+| 구글   | [라우터](../src/modules/auth/social.routes.js) · [공급자별 서비스 구성](../src/modules/auth/social-provider-services.js) · [설정](../src/modules/auth/social.config.js) · [인증 코드 교환](../src/modules/auth/google.client.js) · [계정 연결 저장](../src/modules/auth/social.repository.js) |
 
 ## 학원 관리
 
-`navigation.js`에 회원 관리, 회원 그룹, 가입·로그인 설정, 메일 관리, 메일 발송이 등록돼 있다. 헤더의 메뉴·관리 화면의 좌측 메뉴·`ManagerPage`가 같은 항목과 이메일 설정을 사용한다. 서버는 관리자 라우터 전체에 `requireAdmin`을 적용한다. [메뉴 설정](../client/src/pages/manager/navigation.js) · [항목과 화면 연결](../client/src/pages/manager/ManagerPage.jsx) · [관리자 라우터](../src/modules/manager/routes.js)
+`navigation.js`에 회원 관리, 회원 그룹, 가입·로그인 설정, 메일 관리, 메일 발송이 등록돼 있다. 헤더의 메뉴·관리 화면의 좌측 메뉴·`ManagerPage`가 같은 항목과 이메일 설정을 사용한다. 서버는 관리자 라우터 전체에 `requireManagementAccess`를 적용한다. [메뉴 설정](../client/src/pages/manager/navigation.js) · [항목과 화면 연결](../client/src/pages/manager/ManagerPage.jsx) · [관리자 라우터](../src/modules/manager/routes.js)
 
 | 바꾸려는 동작            | 읽을 함수                                                                                                                                                                                                                                                                                                              | 파일                                                                                                                                                                                                                                          |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

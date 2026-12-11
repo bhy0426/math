@@ -1,9 +1,14 @@
 const { Op } = require('sequelize');
 const { Board } = require('../../models');
-const { text, id, bool, fail } = require('../../shared/helpers');
+const {
+    parseRequiredText,
+    parsePositiveInteger,
+    parseBoolean,
+    fail,
+} = require('../../shared/helpers');
 
-async function getBoard(value) {
-    const board = await Board.findByPk(id(value));
+async function getBoard(boardId) {
+    const board = await Board.findByPk(parsePositiveInteger(boardId));
     if (!board) fail(404, '공지가 없습니다.');
     return board;
 }
@@ -29,21 +34,22 @@ async function detail(boardId) {
 }
 async function create(body, userId) {
     const board = await Board.create({
-        title: text(body.title, '제목'),
-        content: text(body.content, '내용', 10000),
+        title: parseRequiredText(body.title, '제목'),
+        content: parseRequiredText(body.content, '내용', 10000),
         author_id: userId,
-        is_pinned: body.isPinned === undefined ? false : bool(body.isPinned),
-        popup_enabled: body.popupEnabled === undefined ? false : bool(body.popupEnabled),
+        is_pinned: body.isPinned === undefined ? false : parseBoolean(body.isPinned),
+        popup_enabled: body.popupEnabled === undefined ? false : parseBoolean(body.popupEnabled),
     });
     return { message: '공지 등록 완료', board };
 }
 async function edit(boardId, body) {
     const board = await getBoard(boardId);
     const changes = {};
-    if (body.title !== undefined) changes.title = text(body.title, '제목');
-    if (body.content !== undefined) changes.content = text(body.content, '내용', 10000);
-    if (body.isPinned !== undefined) changes.is_pinned = bool(body.isPinned);
-    if (body.popupEnabled !== undefined) changes.popup_enabled = bool(body.popupEnabled);
+    if (body.title !== undefined) changes.title = parseRequiredText(body.title, '제목');
+    if (body.content !== undefined)
+        changes.content = parseRequiredText(body.content, '내용', 10000);
+    if (body.isPinned !== undefined) changes.is_pinned = parseBoolean(body.isPinned);
+    if (body.popupEnabled !== undefined) changes.popup_enabled = parseBoolean(body.popupEnabled);
     await board.update(changes);
     return { message: '공지 수정 완료', board };
 }
@@ -54,7 +60,7 @@ async function remove(boardId) {
 }
 async function pin(boardId, body) {
     return {
-        ...(await edit(boardId, { isPinned: bool(body.isPinned) })),
+        ...(await edit(boardId, { isPinned: parseBoolean(body.isPinned) })),
         message: '공지 고정 상태 변경 완료',
     };
 }

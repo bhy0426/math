@@ -1,7 +1,14 @@
 const fs = require('node:fs');
 const { Op } = require('sequelize');
 const { Lecture, LectureAccess } = require('../../../models');
-const { text, bool, id, fail, removeVideo, videoPath } = require('../../../shared/helpers');
+const {
+    parseRequiredText,
+    parseBoolean,
+    parsePositiveInteger,
+    fail,
+    removeVideo,
+    videoPath,
+} = require('../../../shared/helpers');
 const { getCourse, getLecture, publicLecture, accessWhere } = require('../access');
 const { checkVideo } = require('../upload');
 const { cancelConversion, queueConversion, hlsPath, removeHls, storedFile } = require('../video');
@@ -35,10 +42,12 @@ async function create(courseId, body, file, user) {
         const course = await getCourse(courseId, user);
         const lecture = await Lecture.create({
             course_id: course.id,
-            title: text(body.title, '강의 제목'),
-            description: body.description ? text(body.description, '강의 설명', 10000) : '',
-            position: body.position === undefined ? 1 : id(body.position),
-            is_published: body.isPublished === undefined ? true : bool(body.isPublished),
+            title: parseRequiredText(body.title, '강의 제목'),
+            description: body.description
+                ? parseRequiredText(body.description, '강의 설명', 10000)
+                : '',
+            position: body.position === undefined ? 1 : parsePositiveInteger(body.position),
+            is_published: body.isPublished === undefined ? true : parseBoolean(body.isPublished),
             video_file: file?.filename || null,
             mime_type: await checkVideo(file),
         });
@@ -63,12 +72,14 @@ async function edit(courseId, lectureId, body, file, user) {
         const previousFile = lecture.video_file,
             previousHls = lecture.hls_key;
         const values = {};
-        if (body.title !== undefined) values.title = text(body.title, '강의 제목');
+        if (body.title !== undefined) values.title = parseRequiredText(body.title, '강의 제목');
         if (body.description !== undefined)
             values.description =
-                body.description === '' ? '' : text(body.description, '강의 설명', 10000);
-        if (body.position !== undefined) values.position = id(body.position);
-        if (body.isPublished !== undefined) values.is_published = bool(body.isPublished);
+                body.description === ''
+                    ? ''
+                    : parseRequiredText(body.description, '강의 설명', 10000);
+        if (body.position !== undefined) values.position = parsePositiveInteger(body.position);
+        if (body.isPublished !== undefined) values.is_published = parseBoolean(body.isPublished);
         if (file) {
             Object.assign(values, {
                 video_file: file.filename,

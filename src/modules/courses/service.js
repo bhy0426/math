@@ -1,6 +1,6 @@
 const { Op } = require('sequelize');
 const { Course, Lecture, LectureAccess } = require('../../models');
-const { text, bool, removeVideo } = require('../../shared/helpers');
+const { parseRequiredText, parseBoolean, removeVideo } = require('../../shared/helpers');
 const { getCourse, accessWhere } = require('./access');
 const { cancelConversion, removeHls } = require('./video');
 
@@ -27,25 +27,26 @@ async function detail(courseId, user) {
 }
 async function create(body) {
     const course = await Course.create({
-        title: text(body.title, '강좌명'),
-        description: text(body.description, '강좌 설명', 10000),
+        title: parseRequiredText(body.title, '강좌명'),
+        description: parseRequiredText(body.description, '강좌 설명', 10000),
         teacher:
             body.teacher === undefined || body.teacher === ''
                 ? ''
-                : text(body.teacher, '강사 이름', 80),
-        is_published: body.isPublished === undefined ? true : bool(body.isPublished),
+                : parseRequiredText(body.teacher, '강사 이름', 80),
+        is_published: body.isPublished === undefined ? true : parseBoolean(body.isPublished),
     });
     return { message: '강좌 등록 완료', course };
 }
 async function edit(courseId, body, user) {
     const course = await getCourse(courseId, user);
     const changes = {};
-    if (body.title !== undefined) changes.title = text(body.title, '강좌명');
+    if (body.title !== undefined) changes.title = parseRequiredText(body.title, '강좌명');
     if (body.description !== undefined)
-        changes.description = text(body.description, '강좌 설명', 10000);
+        changes.description = parseRequiredText(body.description, '강좌 설명', 10000);
     if (body.teacher !== undefined)
-        changes.teacher = body.teacher === '' ? '' : text(body.teacher, '강사 이름', 80);
-    if (body.isPublished !== undefined) changes.is_published = bool(body.isPublished);
+        changes.teacher =
+            body.teacher === '' ? '' : parseRequiredText(body.teacher, '강사 이름', 80);
+    if (body.isPublished !== undefined) changes.is_published = parseBoolean(body.isPublished);
     await course.update(changes);
     return { message: '강좌 수정 완료', course };
 }
@@ -62,9 +63,9 @@ async function remove(courseId, user) {
     );
     return { message: '강좌 삭제 완료' };
 }
-async function changeStatus(courseId, body, user) {
-    const result = await edit(courseId, { isPublished: bool(body.isPublished) }, user);
+async function changePublishStatus(courseId, body, user) {
+    const result = await edit(courseId, { isPublished: parseBoolean(body.isPublished) }, user);
     return { ...result, message: '강좌 공개 상태 변경 완료' };
 }
 
-module.exports = { list, detail, create, edit, remove, changeStatus };
+module.exports = { list, detail, create, edit, remove, changePublishStatus };

@@ -1,6 +1,6 @@
 const { Op } = require('sequelize');
 const { Course, Lecture, LectureAccess } = require('../../models');
-const { fail, id } = require('../../shared/helpers');
+const { fail, parsePositiveInteger } = require('../../shared/helpers');
 
 function accessWhere(userId) {
     const now = new Date();
@@ -22,7 +22,7 @@ function accessPeriod(body) {
 }
 
 async function getCourse(courseId, user) {
-    const course = await Course.findByPk(id(courseId));
+    const course = await Course.findByPk(parsePositiveInteger(courseId));
     if (!course) fail(404, '강좌가 없습니다.');
     if (!user.canManage) {
         const lecture = await Lecture.findOne({
@@ -42,7 +42,7 @@ async function getCourse(courseId, user) {
 async function getLecture(courseId, lectureId, user) {
     await getCourse(courseId, user);
     const lecture = await Lecture.findOne({
-        where: { id: id(lectureId), course_id: id(courseId) },
+        where: { id: parsePositiveInteger(lectureId), course_id: parsePositiveInteger(courseId) },
     });
     if (!lecture) fail(404, '해당 강좌의 강의가 아닙니다.');
     if (!user.canManage) {

@@ -1,9 +1,12 @@
 const { User, Role } = require('../../models');
-const { id } = require('../../shared/helpers');
+const { parsePositiveInteger } = require('../../shared/helpers');
 const { listFields, selectFields } = require('../user/member-fields.service');
 
 function findUser(userId, options = {}) {
-    return User.findByPk(id(userId), { include: { model: Role, as: 'roleRecord' }, ...options });
+    return User.findByPk(parsePositiveInteger(userId), {
+        include: { model: Role, as: 'roleRecord' },
+        ...options,
+    });
 }
 
 async function publicUser(user, fields) {

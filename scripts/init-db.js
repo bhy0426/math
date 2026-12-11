@@ -1,5 +1,5 @@
 const { sequelize, Role, User } = require('../src/models');
-const { text, email, username } = require('../src/shared/helpers');
+const { parseRequiredText, email, username } = require('../src/shared/helpers');
 const { hashPassword } = require('../src/modules/auth/password');
 const { migrate } = require('../database/migrate');
 const { ensureFieldDefaults } = require('../src/modules/user/member-fields.service');
@@ -25,7 +25,7 @@ async function createInitialAdmin() {
     if (!process.env.ADMIN_EMAIL || !process.env.ADMIN_PASSWORD || (await User.count())) return;
     const role = await Role.findOne({ where: { code: 'admin' } });
     await User.create({
-        nickname: text(process.env.ADMIN_NICKNAME || '관리자', '닉네임', 80),
+        nickname: parseRequiredText(process.env.ADMIN_NICKNAME || '관리자', '닉네임', 80),
         email: email(process.env.ADMIN_EMAIL),
         username: process.env.ADMIN_USERNAME ? username(process.env.ADMIN_USERNAME) : null,
         password_hash: await hashPassword(process.env.ADMIN_PASSWORD),

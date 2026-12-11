@@ -4,7 +4,7 @@ const health = require('./health');
 const { isConnectionLimit } = require('./database');
 const { currentUser, sameOrigin } = require('./middleware/session-user');
 const createSocialRouter = require('./modules/auth/social.routes');
-const socialServices = require('./modules/auth/social.services');
+const socialProviderServices = require('./modules/auth/social-provider-services');
 
 const app = express();
 app.set('json spaces', 2);
@@ -46,8 +46,8 @@ app.use(sameOrigin);
 app.get('/health', async (req, res) => res.json(await health.status(req.user)));
 
 // 소셜 로그인은 /auth/kakao, /auth/google 한 주소로만 받는다(카카오·구글 콘솔에 등록한 콜백 주소와 같음).
-app.use('/auth/kakao', createSocialRouter(socialServices.kakao));
-app.use('/auth/google', createSocialRouter(socialServices.google));
+app.use('/auth/kakao', createSocialRouter(socialProviderServices.kakao));
+app.use('/auth/google', createSocialRouter(socialProviderServices.google));
 app.use('/api/auth', require('./modules/auth/routes'));
 app.use('/api/user', require('./modules/user/routes'));
 app.use('/api/manager', require('./modules/manager/routes'));

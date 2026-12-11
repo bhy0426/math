@@ -1,10 +1,14 @@
 const { MemberField, User } = require('../../models');
 const { Op, Validator } = require('sequelize');
-const { fail, text, email, username } = require('../../shared/helpers');
+const { fail, parseRequiredText, email, username } = require('../../shared/helpers');
 
 const definitions = [
     { key: 'username', label: '아이디', validate: username },
-    { key: 'nickname', label: '닉네임', validate: (value) => text(value, '닉네임', 80) },
+    {
+        key: 'nickname',
+        label: '닉네임',
+        validate: (value) => parseRequiredText(value, '닉네임', 80),
+    },
     { key: 'email', label: '이메일', validate: memberEmail },
 ];
 

@@ -1,7 +1,7 @@
 const crypto = require('node:crypto');
 const { Op } = require('sequelize');
 const { sequelize, User, PasswordReset } = require('../../models');
-const { fail, text, id } = require('../../shared/helpers');
+const { fail, parseRequiredText, parsePositiveInteger } = require('../../shared/helpers');
 const { findUser, publicUser } = require('./account');
 const { hashPassword, verifyPassword, needsRehash } = require('./password');
 const { loginSession, regenerateSession } = require('./session');
@@ -91,7 +91,7 @@ async function requestAdminReset(userId) {
     const lockedPassword = await hashPassword(crypto.randomBytes(48).toString('hex'));
     await sequelize.transaction(async (transaction) => {
         await requireEmailFields({ transaction, lock: transaction.LOCK.UPDATE });
-        const account = await User.findByPk(id(userId), {
+        const account = await User.findByPk(parsePositiveInteger(userId), {
             transaction,
             lock: transaction.LOCK.UPDATE,
         });
@@ -169,7 +169,7 @@ async function reset(body, req) {
         return { message: '비밀번호 변경 완료. 다시 로그인하세요.' };
     }
     await requireEmailFields();
-    const token = text(body.token, '메일의 재설정 토큰', 128);
+    const token = parseRequiredText(body.token, '메일의 재설정 토큰', 128);
     const passwordHash = await hashPassword(body.password);
     const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
     const pending = await PasswordReset.findByPk(tokenHash);

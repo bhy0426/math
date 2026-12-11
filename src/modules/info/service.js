@@ -1,9 +1,14 @@
 const { Op } = require('sequelize');
 const { Question } = require('../../models');
-const { text, id, bool, fail } = require('../../shared/helpers');
+const {
+    parseRequiredText,
+    parsePositiveInteger,
+    parseBoolean,
+    fail,
+} = require('../../shared/helpers');
 
-async function getQuestion(value, user) {
-    const question = await Question.findByPk(id(value));
+async function getQuestion(questionId, user) {
+    const question = await Question.findByPk(parsePositiveInteger(questionId));
     if (!question) fail(404, '질문이 없습니다.');
     if (!user.canManage && question.is_private && question.user_id !== user.id)
         fail(403, '비공개 질문입니다.');
@@ -16,9 +21,9 @@ async function list(user) {
 async function create(body, user) {
     const question = await Question.create({
         user_id: user.id,
-        title: text(body.title, '질문 제목'),
-        content: text(body.content, '질문 내용', 10000),
-        is_private: body.isPrivate === undefined ? true : bool(body.isPrivate),
+        title: parseRequiredText(body.title, '질문 제목'),
+        content: parseRequiredText(body.content, '질문 내용', 10000),
+        is_private: body.isPrivate === undefined ? true : parseBoolean(body.isPrivate),
         answer: null,
     });
     return { message: '질문 등록 완료', question };
@@ -30,9 +35,10 @@ async function edit(questionId, body, user) {
     const question = await getQuestion(questionId, user);
     if (question.user_id !== user.id) fail(403, '작성자만 질문을 수정할 수 있습니다.');
     const changes = {};
-    if (body.title !== undefined) changes.title = text(body.title, '질문 제목');
-    if (body.content !== undefined) changes.content = text(body.content, '질문 내용', 10000);
-    if (body.isPrivate !== undefined) changes.is_private = bool(body.isPrivate);
+    if (body.title !== undefined) changes.title = parseRequiredText(body.title, '질문 제목');
+    if (body.content !== undefined)
+        changes.content = parseRequiredText(body.content, '질문 내용', 10000);
+    if (body.isPrivate !== undefined) changes.is_private = parseBoolean(body.isPrivate);
     await question.update(changes);
     return { message: '질문 수정 완료', question };
 }
@@ -43,7 +49,7 @@ async function remove(questionId, user) {
     await question.destroy();
     return { message: '질문 삭제 완료' };
 }
-// 답변은 관리자만 다룬다(routes.js의 requireAdmin). 등록·수정·삭제를 함수 하나씩 맡는다.
+// 답변은 관리자만 다룬다(routes.js의 requireManagementAccess). 등록·수정·삭제를 함수 하나씩 맡는다.
 
 // 수정·삭제는 이미 답변이 있는 질문에만 할 수 있다.
 async function getAnsweredQuestion(questionId, user) {
@@ -54,12 +60,18 @@ async function getAnsweredQuestion(questionId, user) {
 async function createAnswer(questionId, body, user) {
     const question = await getQuestion(questionId, user);
     if (question.answer !== null) fail(409, '이미 답변이 있습니다. 수정 API를 사용하세요.');
-    await question.update({ answer: text(body.answer, '답변', 10000), answered_by: user.id });
+    await question.update({
+        answer: parseRequiredText(body.answer, '답변', 10000),
+        answered_by: user.id,
+    });
     return { message: '답변 등록 완료', question };
 }
 async function editAnswer(questionId, body, user) {
     const question = await getAnsweredQuestion(questionId, user);
-    await question.update({ answer: text(body.answer, '답변', 10000), answered_by: user.id });
+    await question.update({
+        answer: parseRequiredText(body.answer, '답변', 10000),
+        answered_by: user.id,
+    });
     return { message: '답변 수정 완료', question };
 }
 async function removeAnswer(questionId, user) {

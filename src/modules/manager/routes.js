@@ -1,5 +1,5 @@
 const router = require('express').Router();
-const { requireAdmin } = require('../../shared/helpers');
+const { requireManagementAccess } = require('../../shared/helpers');
 const service = require('./service');
 const roles = require('./roles.service');
 const access = require('./lecture-access.service');
@@ -7,7 +7,7 @@ const { requestAdminReset } = require('../auth/service');
 const fields = require('../user/member-fields.service');
 const settings = require('./member-settings.service');
 
-router.use(requireAdmin);
+router.use(requireManagementAccess);
 router.use(['/mail', '/broadcasts'], async (_req, res, next) => {
     res.set('Cache-Control', 'no-store');
     await fields.requireEmailFields();

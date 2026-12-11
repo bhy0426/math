@@ -8,7 +8,7 @@ const {
     Lecture,
     LectureAccess,
 } = require('../../models');
-const { id, text, fail } = require('../../shared/helpers');
+const { parsePositiveInteger, parseRequiredText, fail } = require('../../shared/helpers');
 const { accessPeriod } = require('../courses/access');
 const { saveLectureGrants } = require('./lecture-access.service');
 
@@ -17,13 +17,13 @@ function ids(values) {
     const unique = new Set();
     for (const value of values) {
         if (!['string', 'number'].includes(typeof value)) fail(400, '잘못된 선택입니다.');
-        unique.add(id(value));
+        unique.add(parsePositiveInteger(value));
     }
     return [...unique].sort((a, b) => a - b);
 }
 
-async function getGroup(value, transaction) {
-    const group = await Group.findByPk(id(value), {
+async function getGroup(groupId, transaction) {
+    const group = await Group.findByPk(parsePositiveInteger(groupId), {
         transaction,
         lock: transaction?.LOCK.UPDATE,
     });
@@ -49,7 +49,7 @@ async function list() {
 }
 
 async function create(body) {
-    const group = await Group.create({ name: text(body.name, '그룹 이름', 80) });
+    const group = await Group.create({ name: parseRequiredText(body.name, '그룹 이름', 80) });
     return {
         message: '회원 그룹을 만들었습니다.',
         group: { id: group.id, name: group.name, memberIds: [] },
@@ -57,7 +57,7 @@ async function create(body) {
 }
 
 async function rename(groupId, body) {
-    const name = text(body.name, '그룹 이름', 80);
+    const name = parseRequiredText(body.name, '그룹 이름', 80);
     await sequelize.transaction(async (transaction) => {
         const group = await getGroup(groupId, transaction);
         await group.update({ name }, { transaction });
@@ -66,7 +66,8 @@ async function rename(groupId, body) {
 }
 
 async function remove(groupId) {
-    if (!(await Group.destroy({ where: { id: id(groupId) } }))) fail(404, '회원 그룹이 없습니다.');
+    if (!(await Group.destroy({ where: { id: parsePositiveInteger(groupId) } })))
+        fail(404, '회원 그룹이 없습니다.');
     return { message: '그룹을 삭제했습니다. 기존 회원과 시청 권한은 유지됩니다.' };
 }
 

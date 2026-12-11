@@ -1,12 +1,12 @@
 const { sequelize, Lecture, LectureAccess } = require('../../models');
-const { id, fail } = require('../../shared/helpers');
+const { parsePositiveInteger, fail } = require('../../shared/helpers');
 const { findUser } = require('../auth/account');
 const { accessPeriod } = require('../courses/access');
 
 async function listAccess(userId) {
     if (!(await findUser(userId))) fail(404, '회원이 없습니다.');
     const rows = await LectureAccess.findAll({
-        where: { user_id: id(userId) },
+        where: { user_id: parsePositiveInteger(userId) },
         include: { model: Lecture, as: 'lecture' },
         order: [['lecture_id', 'ASC']],
     });
@@ -38,8 +38,8 @@ function saveLectureGrants(lectureId, userIds, period, adminId, transaction) {
 }
 
 async function grantAccess(userId, body, adminId) {
-    const studentId = id(userId);
-    const lectureId = id(body.lectureId);
+    const studentId = parsePositiveInteger(userId);
+    const lectureId = parsePositiveInteger(body.lectureId);
     const period = accessPeriod(body);
     await sequelize.transaction(async (transaction) => {
         const lookup = { transaction, lock: transaction.LOCK.SHARE };
@@ -61,7 +61,10 @@ async function grantAccess(userId, body, adminId) {
 async function revokeAccess(userId, lectureId) {
     if (
         !(await LectureAccess.destroy({
-            where: { user_id: id(userId), lecture_id: id(lectureId) },
+            where: {
+                user_id: parsePositiveInteger(userId),
+                lecture_id: parsePositiveInteger(lectureId),
+            },
         }))
     )
         fail(404, '부여된 시청 권한이 없습니다.');
