@@ -10,11 +10,12 @@ process.env.TEST_PASSWORD = crypto.randomBytes(24).toString('hex');
 process.env.UPLOAD_DIR = path.resolve('.local/test-uploads');
 // 이 파일은 변환 전 원본 재생을 검사한다. HLS 변환이 먼저 끝나 학생 원본 요청이 막히지 않도록 FFmpeg를 끈다.
 process.env.FFMPEG_PATH = path.resolve('.local/test-no-ffmpeg');
-process.env.RESET_MAIL_DIR = path.resolve('.local/test-reset-mail');
+process.env.DB_CONNECTION_LIMIT = '3';
 process.env.SESSION_SECRET = crypto.randomBytes(32).toString('hex');
-const { sequelize, Course, Lecture } = require('../src/models');
+const { sequelize, Course, Lecture, ManagementPolicy, User, Role } = require('../src/models');
+const managerService = require('../src/modules/manager/service');
+const { initializeManagementPolicy } = require('../src/modules/manager/management-policy.service');
 const { resetData } = require('./reset-data');
-const { openMailbox, closeMailbox, registerByEmail } = require('./signup-mail');
 const app = require('../src/app');
 let server, base, admin, student, viewer, fixture;
 let adminId, studentId, viewerId, courseId, firstLecture, secondLecture;
@@ -32,7 +33,6 @@ async function login(request, address, password = process.env.TEST_PASSWORD) {
 
 describe('학원 사이트 API 통합 테스트', function () {
     before(async () => {
-        await openMailbox();
         await resetData();
         fixture = await fs.readFile(path.join(__dirname, 'fixtures/sample.mp4'));
         server = app.listen(0, '127.0.0.1');
@@ -57,23 +57,15 @@ describe('학원 사이트 API 통합 테스트', function () {
     });
 
     after(async () => {
-        await closeMailbox();
         await require('../src/modules/courses/video').waitForConversions();
         if (server) {
             server.closeAllConnections();
             await new Promise((resolve) => server.close(resolve));
         }
         await sequelize.close();
-        for (const directory of [process.env.UPLOAD_DIR, process.env.RESET_MAIL_DIR]) {
-            const resolved = path.resolve(directory);
-            assert.ok(
-                [
-                    path.resolve('.local/test-uploads'),
-                    path.resolve('.local/test-reset-mail'),
-                ].includes(resolved),
-            );
-            await fs.rm(resolved, { recursive: true, force: true });
-        }
+        const uploadPath = path.resolve('.local/test-uploads');
+        assert.equal(process.env.UPLOAD_DIR, uploadPath);
+        await fs.rm(uploadPath, { recursive: true, force: true });
     });
 
     it('React 화면의 직접 주소·새로고침과 빌드 자산 제공, API 404 분리', async () => {
@@ -110,6 +102,53 @@ describe('학원 사이트 API 통합 테스트', function () {
         assert.equal((await guest('GET', '/user')).json.user.role, 'student');
         await guest('POST', '/auth/logout');
         assert.equal((await guest('GET', '/user')).status, 401);
+    });
+
+    it('공지·회원 목록의 페이지와 기존 전체 목록 호출을 함께 지원한다', async () => {
+        const created = [];
+        try {
+            for (const title of ['페이지 시험 첫째', '페이지 시험 둘째']) {
+                const response = await admin('POST', '/boards', { title, content: '합성 공지' });
+                assert.equal(response.status, 201);
+                created.push(response.json.board.id);
+            }
+            const boardUrl = '/boards?q=' + encodeURIComponent('페이지 시험');
+            const legacy = await student('GET', boardUrl);
+            assert.deepEqual(
+                legacy.json.boards.map(({ id }) => id),
+                [...created].reverse(),
+            );
+            assert.equal(legacy.json.boards[0].content, '합성 공지');
+            for (const page of [1, 2]) {
+                const result = await student('GET', `${boardUrl}&page=${page}&limit=1`);
+                assert.equal(result.status, 200);
+                assert.deepEqual(
+                    result.json.boards.map(({ id }) => id),
+                    [created[2 - page]],
+                );
+                assert.equal(Object.hasOwn(result.json.boards[0], 'content'), false);
+                assert.deepEqual(result.json.pagination, {
+                    page,
+                    limit: 1,
+                    count: 1,
+                    hasNext: page === 1,
+                });
+            }
+            assert.equal((await student('GET', '/boards?page=0')).status, 400);
+            assert.equal((await admin('GET', '/manager/users?limit=101')).status, 400);
+            assert.equal((await student('GET', '/manager/users?page=1')).status, 403);
+            const users = (await admin('GET', '/manager/users')).json.users;
+            const page = (await admin('GET', '/manager/users?page=2&limit=1')).json;
+            assert.deepEqual(page.users, users.slice(1, 2));
+            assert.equal(page.pagination.hasNext, users.length > 2);
+            assert.equal(
+                (await admin('GET', '/auth/status')).json.user.nickname,
+                users[0].nickname,
+            );
+            assert.equal((await admin('GET', '/user')).json.user.id, adminId);
+        } finally {
+            for (const id of created) await admin('DELETE', '/boards/' + id);
+        }
     });
 
     it('강좌 목록 필터, 관리자 CRUD, 학생 수정 차단, MySQL 저장', async () => {
@@ -270,6 +309,46 @@ describe('학원 사이트 API 통합 테스트', function () {
         assert.equal((await admin('DELETE', `/boards/${boardId}`)).status, 200);
     });
 
+    it('강좌·강의·Q&A의 페이지 응답이 기존 목록과 권한 규칙을 유지한다', async () => {
+        for (const url of ['/courses', '/courses/' + courseId + '/lectures', '/info/qna']) {
+            const key = url.endsWith('/lectures')
+                ? 'lectures'
+                : url.endsWith('/qna')
+                  ? 'questions'
+                  : 'courses';
+            const full = (await student('GET', url)).json[key];
+            const page = await student('GET', url + '?page=1&limit=1');
+            assert.equal(page.status, 200);
+            assert.deepEqual(
+                page.json[key].map((item) => item.id),
+                full.slice(0, 1).map((item) => item.id),
+            );
+            assert.equal(page.json.pagination.hasNext, full.length > 1);
+            if (key === 'courses' && full.length)
+                assert.equal(page.json.courses[0].description, full[0].description);
+        }
+    });
+
+    it('같은 질문에 답변을 동시에 등록하면 하나만 성공하고 최초 저장값을 유지한다', async () => {
+        const created = await student('POST', '/info/qna', { title: '동시 답변', content: '시험' });
+        assert.equal(created.status, 201);
+        const path = '/info/qna/' + created.json.question.id;
+        try {
+            const otherAdminSession = client();
+            await login(otherAdminSession, 'admin@mathsite.local');
+            const results = await Promise.all([
+                admin('POST', path + '/answer', { answer: '첫 응답' }),
+                otherAdminSession('POST', path + '/answer', { answer: '둘째 응답' }),
+            ]);
+            assert.deepEqual(results.map((result) => result.status).sort(), [201, 409]);
+            const winningAnswer = results.find((result) => result.status === 201).json.question
+                .answer;
+            assert.equal((await student('GET', path)).json.question.answer, winningAnswer);
+        } finally {
+            await admin('DELETE', path);
+        }
+    });
+
     it('Q&A 비공개, 작성자 수정, 관리자 답변 등록·수정·삭제', async () => {
         const created = await student('POST', '/info/qna', {
             title: '비공개 질문',
@@ -322,48 +401,6 @@ describe('학원 사이트 API 통합 테스트', function () {
         );
         assert.equal((await admin('DELETE', `/info/qna/${questionId}/answer`)).status, 404);
         assert.equal((await student('DELETE', `/info/qna/${questionId}`)).status, 200);
-    });
-
-    it('회원가입은 승인 대기, 역할 위조 불가, 관리자 승인 후 로그인', async () => {
-        const fresh = client();
-        const password = crypto.randomBytes(16).toString('hex');
-        const registered = await registerByEmail(fresh, {
-            nickname: '신규 학생',
-            username: 'new_student',
-            email: 'new@mathsite.local',
-            password,
-            role: 'admin',
-        });
-        assert.equal(registered.status, 201);
-        const memberId = registered.json.user.id;
-        assert.equal(
-            (await fresh('POST', '/auth/login', { email: 'new@mathsite.local', password })).status,
-            403,
-        );
-        assert.equal(
-            (await admin('PATCH', `/manager/users/${memberId}/status`, { status: 'active' }))
-                .status,
-            200,
-        );
-        assert.equal((await login(fresh, 'new@mathsite.local', password)).role, 'student');
-        assert.equal((await fresh('PATCH', '/user', { role: 'admin' })).status, 400);
-        assert.equal(
-            (await fresh('PATCH', '/user', { nickname: '닉네임 변경' })).json.user.nickname,
-            '닉네임 변경',
-        );
-        assert.equal(
-            (
-                await client()('POST', '/auth/register/code', {
-                    nickname: '중복',
-                    username: 'duplicate_student',
-                    email: 'new@mathsite.local',
-                    password,
-                })
-            ).status,
-            409,
-        );
-        await admin('DELETE', `/manager/users/${memberId}`);
-        assert.equal((await fresh('GET', '/user')).status, 401);
     });
 
     it('같은 회원 상태·역할을 다시 저장해도 학생 로그인은 유지된다', async () => {
@@ -445,40 +482,96 @@ describe('학원 사이트 API 통합 테스트', function () {
         await login(viewer, 'viewer@mathsite.local');
     });
 
-    it('비밀번호 재설정 토큰 비노출·일회용, 변경 후 기존 세션 무효화', async () => {
-        const request = client();
-        await login(request, 'viewer@mathsite.local');
-        const response = await admin('POST', `/manager/users/${viewerId}/password-reset`);
-        assert.equal((await request('GET', '/user')).status, 401);
-        assert.equal(response.status, 200);
-        assert.equal('token' in response.json, false);
-        const files = await fs.readdir(process.env.RESET_MAIL_DIR);
-        const mail = JSON.parse(
-            await fs.readFile(
-                path.join(process.env.RESET_MAIL_DIR, files[files.length - 1]),
-                'utf8',
-            ),
-        );
-        const password = crypto.randomBytes(16).toString('hex');
-        assert.equal(
-            (await request('POST', '/auth/reset', { token: mail.token, password })).status,
-            200,
-        );
-        assert.equal((await request('GET', '/auth/status')).json.loggedIn, false);
-        assert.equal(
-            (await request('POST', '/auth/reset', { token: mail.token, password })).status,
-            400,
-        );
-        assert.equal(
-            (
-                await request('POST', '/auth/login', {
-                    email: 'viewer@mathsite.local',
-                    password: process.env.TEST_PASSWORD,
-                })
-            ).status,
-            401,
-        );
-        await login(request, 'viewer@mathsite.local', password);
+    it('마스터는 다른 관리자도 삭제·정지·승인 해제·권한 하향할 수 없다', async () => {
+        const managerRole = await Role.findOne({ where: { code: 'admin' } });
+        const studentRole = await Role.findOne({ where: { code: 'student' } });
+        const master = await User.create({
+            nickname: '테스트 마스터',
+            password_hash: 'unused-test-hash',
+            role_id: managerRole.id,
+            status: 'active',
+        });
+        try {
+            await assert.rejects(initializeManagementPolicy(String(studentId)), { status: 400 });
+            await initializeManagementPolicy(String(master.id));
+            await initializeManagementPolicy(String(master.id));
+            await initializeManagementPolicy('');
+            await assert.rejects(initializeManagementPolicy(String(adminId)), { status: 409 });
+            const policy = await ManagementPolicy.findByPk(1);
+            assert.equal(policy.master_user_id, master.id);
+
+            for (const [method, path, body] of [
+                ['DELETE', '/manager/users/' + master.id, undefined],
+                ['PATCH', '/manager/users/' + master.id + '/status', { status: 'suspended' }],
+                ['PATCH', '/manager/users/' + master.id + '/status', { status: 'pending' }],
+                ['PATCH', '/manager/users/' + master.id + '/role', { roleId: studentRole.id }],
+            ]) {
+                const blocked = await admin(method, path, body);
+                assert.equal(blocked.status, 409);
+                assert.match(blocked.json.message, /마스터/);
+            }
+            await assert.rejects(User.destroy({ where: { id: master.id } }), {
+                name: 'SequelizeForeignKeyConstraintError',
+            });
+            await master.reload();
+            assert.equal(master.status, 'active');
+            assert.equal(master.role_id, managerRole.id);
+        } finally {
+            await ManagementPolicy.update({ master_user_id: null }, { where: { id: 1 } });
+            await master.destroy();
+        }
+    });
+
+    it('관리자 두 명의 동시 정지에서 마지막 활성 관리자가 유지된다', async () => {
+        const original = await User.findByPk(adminId);
+        const backup = await User.create({
+            nickname: '테스트 관리자',
+            password_hash: 'unused-test-hash',
+            role_id: original.role_id,
+            status: 'active',
+        });
+        try {
+            const requests = await Promise.allSettled([
+                managerService.changeStatus(original.id, { status: 'suspended' }),
+                managerService.changeStatus(backup.id, { status: 'suspended' }),
+            ]);
+            assert.deepEqual(
+                requests
+                    .map((result) => (result.status === 'fulfilled' ? 200 : result.reason.status))
+                    .sort(),
+                [200, 409],
+            );
+            assert.equal(
+                await User.count({
+                    where: { id: [original.id, backup.id], status: 'active' },
+                }),
+                1,
+            );
+        } finally {
+            await User.update(
+                { status: 'active', session_version: original.session_version },
+                { where: { id: original.id } },
+            );
+            await backup.destroy();
+        }
+    });
+
+    it('관계없는 회원 행이 잠겨 있어도 다른 학생의 상태를 수정할 수 있다', async () => {
+        const student = await User.findByPk(studentId);
+        const transaction = await sequelize.transaction();
+        try {
+            await User.findByPk(viewerId, { transaction, lock: transaction.LOCK.UPDATE });
+            const result = await admin('PATCH', '/manager/users/' + studentId + '/status', {
+                status: 'suspended',
+            });
+            assert.equal(result.status, 200);
+        } finally {
+            await transaction.rollback();
+            await User.update(
+                { status: student.status, session_version: student.session_version },
+                { where: { id: studentId } },
+            );
+        }
     });
 
     it('다른 출처 변경 요청과 잘못된 입력을 거절', async () => {

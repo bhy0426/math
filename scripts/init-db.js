@@ -4,6 +4,7 @@ const { hashPassword } = require('../src/modules/auth/password');
 const { migrate } = require('../database/migrate');
 const { ensureFieldDefaults } = require('../src/modules/user/member-fields.service');
 const { ensureProviderDefaults } = require('../src/modules/auth/login-options.service');
+const { initializeManagementPolicy } = require('../src/modules/manager/management-policy.service');
 
 async function initialize() {
     const result = await migrate();
@@ -19,6 +20,7 @@ async function initialize() {
         where: { code: 'student' },
         defaults: { name: '학생', can_manage: false },
     });
+    await initializeManagementPolicy();
 }
 
 async function createInitialAdmin() {

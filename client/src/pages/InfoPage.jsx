@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../shared/auth';
 import { api } from '../shared/api';
-import { useAction, useResource } from '../shared/hooks';
-import { DeleteButton, Field, Form, Page } from '../shared/components';
+import { useAction, usePagedResource, useResource } from '../shared/hooks';
+import { DeleteButton, Field, Form, Page, Pagination } from '../shared/components';
 
 export default function InfoPage() {
     const { user } = useAuth();
@@ -29,7 +29,7 @@ function Questions({ user }) {
     const [selectedId, setSelectedId] = useState(null);
     const [draftKey, setDraftKey] = useState(0);
     const questionPath = selectedId ? '/info/qna/' + selectedId : '/info/qna';
-    const list = useResource('/info/qna');
+    const list = usePagedResource('/info/qna');
     const detail = useResource(selectedId ? questionPath : null);
     const selected = detail.data?.question;
     const editable = !selected || selected.user_id === user.id;
@@ -93,6 +93,7 @@ function Questions({ user }) {
                     </tbody>
                 </table>
             </div>
+            <Pagination list={list} />
             <button onClick={reset}>새 질문</button>
             {(!selectedId || selected) && (
                 <>

@@ -3,24 +3,15 @@ const { requireManagementAccess } = require('../../shared/helpers');
 const service = require('./service');
 const roles = require('./roles.service');
 const access = require('./lecture-access.service');
-const { requestAdminReset } = require('../auth/service');
-const fields = require('../user/member-fields.service');
 const settings = require('./member-settings.service');
 
 router.use(requireManagementAccess);
-router.use(['/mail', '/broadcasts'], async (_req, res, next) => {
-    res.set('Cache-Control', 'no-store');
-    await fields.requireEmailFields();
-    next();
-});
 router.use('/groups', require('./groups.routes'));
-router.use('/broadcasts', require('./broadcast.routes'));
-router.use('/mail', require('../mail/routes'));
 router.get('/member-fields', async (req, res) => res.json(await settings.readSettings()));
 router.patch('/member-fields', async (req, res) =>
     res.json(await settings.editFields(req.body, req.user.id)),
 );
-router.get('/users', async (req, res) => res.json(await service.listUsers()));
+router.get('/users', async (req, res) => res.json(await service.listUsers(req.query)));
 router.get('/users/:userId', async (req, res) =>
     res.json({ user: await service.getUser(req.params.userId) }),
 );
@@ -39,10 +30,6 @@ router.patch('/users/:userId/status', async (req, res) =>
 router.delete('/users/:userId', async (req, res) =>
     res.json(await service.removeUser(req.params.userId)),
 );
-router.post('/users/:userId/password-reset', async (req, res) =>
-    res.json(await requestAdminReset(req.params.userId)),
-);
-
 router.get('/', async (req, res) => res.json(await roles.listRoles()));
 router.post('/', async (req, res) => res.status(201).json(await roles.createRole(req.body)));
 router.patch('/', async (req, res) => res.json(await roles.editRole(req.body)));

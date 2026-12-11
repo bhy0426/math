@@ -1,14 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../../shared/api';
-import { DeleteButton, Field, Form } from '../../shared/components';
-import { useAction, useResource } from '../../shared/hooks';
+import { DeleteButton, Field, Form, Pagination } from '../../shared/components';
+import { useAction, usePagedResource } from '../../shared/hooks';
 import StudentChecklist from './StudentChecklist';
+import PagedAccessSelect, { useAccessOptions } from './PagedAccessSelect';
 
 export default function GroupAccess({ group, students, busy }) {
-    const courses = useResource('/courses');
-    const [courseId, setCourseId] = useState('');
+    const courses = useAccessOptions('/courses', 'courses');
+    const courseId = courses.selected?.id;
     const [userIds, setUserIds] = useState(() => students.map((student) => student.id));
-    const lectures = useResource(courseId ? `/courses/${courseId}/lectures` : null);
     const selectedUsers = students
         .filter((student) => userIds.includes(student.id))
         .map((student) => student.id);
@@ -28,27 +28,20 @@ export default function GroupAccess({ group, students, busy }) {
                 onChange={setUserIds}
                 disabled={disabled}
             />
-            <Field
+            <PagedAccessSelect
                 label="강좌 선택"
-                as="select"
-                value={courseId}
+                placeholder="강좌 선택"
+                paginationLabel="강좌 페이지"
+                options={courses}
                 disabled={disabled}
-                onChange={(event) => setCourseId(event.target.value)}
-            >
-                <option value="">강좌 선택</option>
-                {courses.data?.courses.map((course) => (
-                    <option key={course.id} value={course.id}>
-                        {course.title}
-                    </option>
-                ))}
-            </Field>
-            <p role="status">{courses.error || lectures.error || action.message}</p>
-            {lectures.data && (
+            />
+            <p role="status">{courses.list.error || action.message}</p>
+            {courseId && (
                 <LectureSelection
                     key={courseId}
+                    courseId={courseId}
                     groupId={group.id}
                     userIds={selectedUsers}
-                    lectures={lectures.data.lectures}
                     action={action}
                     disabled={disabled}
                 />
@@ -57,47 +50,80 @@ export default function GroupAccess({ group, students, busy }) {
     );
 }
 
-function LectureSelection({ groupId, userIds, lectures, action, disabled }) {
+async function loadLectureIds(path, signal) {
+    const ids = new Set();
+    let hasNext;
+    let page = 1;
+    do {
+        const result = await api('GET', path + '?page=' + page + '&limit=100', undefined, {
+            signal,
+        });
+        for (const lecture of result.lectures) ids.add(lecture.id);
+        hasNext = result.pagination.hasNext;
+        page += 1;
+    } while (hasNext);
+    return [...ids];
+}
+
+function LectureSelection({ courseId, groupId, userIds, action, disabled }) {
+    const path = '/courses/' + courseId + '/lectures';
+    const list = usePagedResource(path);
+    const lectures = list.data?.lectures ?? [];
     const [lectureIds, setLectureIds] = useState([]);
-    const selectedLectures = lectures
-        .filter((item) => lectureIds.includes(item.id))
-        .map((item) => item.id);
-    const canApply = userIds.length > 0 && selectedLectures.length > 0;
-    if (!lectures.length) return <p>이 강좌에 등록된 강의가 없습니다.</p>;
+    const [allIds, setAllIds] = useState(null);
+    const selected = new Set(lectureIds);
+    const completePage = list.page === 1 && list.data && !list.hasNext;
+    const knownIds = completePage ? lectures.map((lecture) => lecture.id) : allIds;
+    const allSelected = Boolean(knownIds?.length && knownIds.every((id) => selected.has(id)));
+    const canApply = userIds.length > 0 && lectureIds.length > 0;
+    const selection = useAction();
+    const pending = useRef(null);
+    useEffect(() => () => pending.current?.abort(), []);
+
+    function toggleAll() {
+        if (allSelected) {
+            setLectureIds([]);
+            return;
+        }
+        const controller = new AbortController();
+        pending.current = controller;
+        return selection.run(async () => {
+            const ids = completePage ? knownIds : await loadLectureIds(path, controller.signal);
+            setAllIds(ids);
+            setLectureIds(ids.length && ids.every((id) => selected.has(id)) ? [] : ids);
+        });
+    }
+
+    if (list.data && list.page === 1 && !lectures.length)
+        return <p>이 강좌에 등록된 강의가 없습니다.</p>;
+    if (list.error && !list.data) return <p role="status">{list.error}</p>;
 
     function apply(change, expiry) {
         return action.run(() =>
             api('POST', `/manager/groups/${groupId}/access`, {
                 action: change,
                 userIds,
-                lectureIds: selectedLectures,
+                lectureIds,
                 ...(expiry && { expiresAt: new Date(expiry).toISOString() }),
             }),
         );
     }
     return (
-        <Form busy={disabled} onSubmit={(form) => apply('grant', form.get('expiresAt'))}>
+        <Form
+            busy={disabled || selection.busy}
+            onSubmit={(form) => apply('grant', form.get('expiresAt'))}
+        >
             <fieldset>
                 <legend>권한을 바꿀 강의</legend>
-                <button
-                    type="button"
-                    onClick={() =>
-                        setLectureIds(
-                            selectedLectures.length === lectures.length
-                                ? []
-                                : lectures.map((item) => item.id),
-                        )
-                    }
-                >
-                    {selectedLectures.length === lectures.length
-                        ? '강의 전체 해제'
-                        : '강의 전체 선택'}
+                <p role="status">{selection.message || list.error}</p>
+                <button type="button" onClick={toggleAll} disabled={!list.data}>
+                    {allSelected ? '강의 전체 해제' : '강의 전체 선택'}
                 </button>
                 {lectures.map((item) => (
                     <label key={item.id}>
                         <input
                             type="checkbox"
-                            checked={lectureIds.includes(item.id)}
+                            checked={selected.has(item.id)}
                             onChange={(event) =>
                                 setLectureIds(
                                     event.target.checked
@@ -110,13 +136,14 @@ function LectureSelection({ groupId, userIds, lectures, action, disabled }) {
                     </label>
                 ))}
             </fieldset>
+            <Pagination list={list} label="강의 페이지" />
             <Field label="시청 만료일 (기본 30일)" name="expiresAt" type="datetime-local" />
             <p>
-                선택한 학생 {userIds.length}명 · 강의 {selectedLectures.length}개
+                선택한 학생 {userIds.length}명 · 강의 {lectureIds.length}개
             </p>
             <button disabled={!canApply}>시청 허용</button>
             <DeleteButton
-                key={userIds.join(',') + ':' + selectedLectures.join(',')}
+                key={userIds.join(',') + ':' + lectureIds.join(',')}
                 disabled={!canApply}
                 confirmLabel="확인 · 선택한 권한 회수"
                 onDelete={() => apply('revoke')}

@@ -2,7 +2,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const multer = require('multer');
-const { uploadDir, fail } = require('../../shared/helpers');
+const { fail } = require('../../shared/helpers');
+const { uploadDir } = require('../../shared/media-files');
 
 fs.mkdirSync(uploadDir, { recursive: true });
 const upload = multer({

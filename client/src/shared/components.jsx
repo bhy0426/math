@@ -104,6 +104,29 @@ export function Form({ onSubmit, busy, children, ...props }) {
     );
 }
 
+export function Pagination({ list, label = '목록 페이지', disabled = false }) {
+    if (list.page === 1 && !list.hasNext) return null;
+    return (
+        <nav aria-label={label} className="section-toolbar">
+            <button
+                type="button"
+                disabled={disabled || list.page === 1}
+                onClick={() => list.changePage(list.page - 1)}
+            >
+                이전
+            </button>
+            <span aria-current="page">{list.page}쪽</span>
+            <button
+                type="button"
+                disabled={disabled || !list.hasNext}
+                onClick={() => list.changePage(list.page + 1)}
+            >
+                다음
+            </button>
+        </nav>
+    );
+}
+
 export function DeleteButton({
     onDelete,
     children = '삭제',

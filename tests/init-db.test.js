@@ -53,6 +53,9 @@ async function runInitDb({ userCount = 0, env = {} } = {}) {
         '../database/migrate': { migrate: async () => ({ duplicateNicknames: false }) },
         '../src/modules/user/member-fields.service': { ensureFieldDefaults: async () => {} },
         '../src/modules/auth/login-options.service': { ensureProviderDefaults: async () => {} },
+        '../src/modules/manager/management-policy.service': {
+            initializeManagementPolicy: async () => {},
+        },
     };
 
     function requireFromTest(name) {

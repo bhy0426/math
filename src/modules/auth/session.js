@@ -1,5 +1,5 @@
 const { fail } = require('../../shared/helpers');
-const { findUser, publicUser } = require('./account');
+const { findUser, publicUser } = require('../user/account');
 
 function saveSession(req) {
     return new Promise((resolve, reject) =>
@@ -13,7 +13,7 @@ function regenerateSession(req) {
     );
 }
 
-// 이메일과 카카오는 동일한 DB 역할·정지 상태·세션 정책을 사용한다.
+// 모든 로그인은 같은 회원 역할·정지 상태·세션 정책을 사용한다.
 async function loginSession(req, userId, expectedVersion) {
     const account = await findUser(userId);
     if (!account || account.status !== 'active')
@@ -27,4 +27,8 @@ async function loginSession(req, userId, expectedVersion) {
     return publicUser(account);
 }
 
-module.exports = { loginSession, saveSession, regenerateSession };
+function clearLoginCookie(req, res) {
+    res.clearCookie('mathsite.sid', { httpOnly: true, sameSite: 'lax', secure: req.secure });
+}
+
+module.exports = { loginSession, saveSession, regenerateSession, clearLoginCookie };

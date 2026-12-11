@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api } from '../../shared/api';
-import { useAction, useResource } from '../../shared/hooks';
-import { DeleteButton, Field, Form } from '../../shared/components';
+import { useAction, usePagedResource, useResource } from '../../shared/hooks';
+import { DeleteButton, Field, Form, Pagination } from '../../shared/components';
 import { useAuth } from '../../shared/auth';
 import RoleManager from './RoleManager';
 import StudentAccess from './StudentAccess';
@@ -9,9 +9,12 @@ import MemberFields, { profileChanges } from '../../shared/MemberFields';
 import { memberLabel } from '../../shared/memberLabel.mjs';
 
 export default function MemberManager() {
-    const { user: currentUser, fields, fieldsReady, canRequestResetEmail, reloadAuth } = useAuth();
+    const { user: currentUser, fields, fieldsReady, reloadAuth } = useAuth();
     const [memberId, setMemberId] = useState('');
-    const membersList = useResource('/manager/users', fields?.map((field) => field.key).join(','));
+    const membersList = usePagedResource(
+        '/manager/users',
+        fields?.map((field) => field.key).join(','),
+    );
     const roleList = useResource('/manager');
     const members = membersList.data?.users || [];
     const roles = roleList.data?.roles || [];
@@ -41,13 +44,14 @@ export default function MemberManager() {
                     </option>
                 ))}
             </Field>
+            <Pagination list={membersList} />
             {member && (
                 <>
                     <p>
                         회원 번호: {member.id} · 역할: {member.roleName}
                     </p>
                     <Form
-                        key={`profile-${member.id}:${JSON.stringify(fields)}:${JSON.stringify([member.username, member.nickname, member.email])}`}
+                        key={`profile-${member.id}:${JSON.stringify(fields)}:${JSON.stringify([member.username, member.nickname])}`}
                         busy={action.busy || !fieldsReady}
                         onSubmit={(form) =>
                             action.run(async () => {
@@ -86,20 +90,6 @@ export default function MemberManager() {
                                 })
                             }
                         />
-                    )}
-                    {canRequestResetEmail && member.email && member.id !== currentUser.id && (
-                        <DeleteButton
-                            key={`reset-${member.id}`}
-                            disabled={action.busy}
-                            confirmLabel="다시 눌러 비밀번호 초기화"
-                            onDelete={() =>
-                                action.run(() =>
-                                    api('POST', `/manager/users/${member.id}/password-reset`),
-                                )
-                            }
-                        >
-                            비밀번호 초기화 메일 발송
-                        </DeleteButton>
                     )}
                     <DeleteButton
                         key={`delete-${member.id}`}

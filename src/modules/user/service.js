@@ -1,10 +1,10 @@
 const { fail } = require('../../shared/helpers');
 const { sequelize } = require('../../models');
-const { findUser, publicUser } = require('../auth/account');
+const { findUser, publicUser } = require('./account');
 const { listFields, validateFields } = require('./member-fields.service');
 
 async function edit(userId, body) {
-    if (Object.keys(body).some((key) => !['nickname', 'email', 'username'].includes(key)))
+    if (Object.keys(body).some((key) => !['nickname', 'username'].includes(key)))
         fail(400, '입력 항목을 확인하고 다시 제출하세요.');
     return sequelize.transaction(async (transaction) => {
         const fields = await listFields({ transaction, lock: transaction.LOCK.UPDATE });

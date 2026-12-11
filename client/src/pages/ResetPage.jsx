@@ -8,9 +8,8 @@ import SocialProviders, { useSocialProviders } from '../shared/SocialProviders';
 
 export default function ResetPage() {
     const [params, setParams] = useSearchParams();
-    const { emailEnabled, fieldsReady, canRequestResetEmail } = useAuth();
+    const { fieldsReady } = useAuth();
     const { providers, policyKey } = useSocialProviders();
-    const token = emailEnabled ? params.get('token') : null;
     const recovery = useResource(fieldsReady ? '/auth/reset/status' : null, policyKey);
     const verified = Boolean(
         fieldsReady &&
@@ -29,7 +28,7 @@ export default function ResetPage() {
         cancelled: '본인 인증을 취소했습니다.',
         unlinked: '미리 연결된 활성 회원 계정을 찾을 수 없습니다. 관리자에게 문의하세요.',
     };
-    if (fieldsReady && !emailEnabled && params.has('token')) {
+    if (params.has('token')) {
         const remaining = new URLSearchParams(params);
         remaining.delete('token');
         return <Navigate to={{ pathname: '/reset', search: remaining.toString() }} replace />;
@@ -41,7 +40,7 @@ export default function ResetPage() {
             message={action.message || recovery.error || messages[result]}
         >
             {!fieldsReady && <p role="status">로그인 설정 확인 중…</p>}
-            {fieldsReady && !token && !verified && !done && (
+            {fieldsReady && !verified && !done && (
                 <section>
                     {providers.some((provider) => provider.available) && (
                         <p>
@@ -49,24 +48,19 @@ export default function ResetPage() {
                         </p>
                     )}
                     <SocialProviders providers={providers} action="recover" />
-                    {canRequestResetEmail && (
-                        <p>관리자에게 비밀번호 초기화 메일을 요청할 수 있습니다.</p>
-                    )}
-                    {!canRequestResetEmail && !providers.some((provider) => provider.available) && (
+                    {!providers.some((provider) => provider.available) && (
                         <p>현재 사용할 수 있는 복구 수단이 없습니다. 학원 관리자에게 문의하세요.</p>
                     )}
                 </section>
             )}
-            {(token || verified) && !done && (
+            {verified && !done && (
                 <Form
-                    hidden={Boolean(token) && !fieldsReady}
-                    busy={action.busy || (Boolean(token) && !fieldsReady)}
+                    busy={action.busy}
                     onSubmit={(form) =>
                         action.run(async () => {
                             if (form.get('password') !== form.get('confirmPassword'))
                                 throw new Error('비밀번호가 일치하지 않습니다.');
                             const response = await api('POST', '/auth/reset', {
-                                ...(token ? { token } : {}),
                                 password: form.get('password'),
                             });
                             setDone(true);

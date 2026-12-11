@@ -7,13 +7,13 @@ export default function StudentChecklist({
     selectedIds,
     onChange,
     disabled,
-    showEmail = false,
+    toggleAll,
+    allSelected,
 }) {
-    const { fields, emailEnabled } = useAuth();
+    const { fields } = useAuth();
     const selected = new Set(selectedIds);
     const checkedCount = students.filter((student) => selected.has(student.id)).length;
-    const allChecked = checkedCount === students.length;
-    const emailVisible = showEmail && emailEnabled;
+    const allChecked = allSelected ?? checkedCount === students.length;
     return (
         <fieldset disabled={disabled}>
             <legend>
@@ -25,7 +25,9 @@ export default function StudentChecklist({
                 <button
                     type="button"
                     onClick={() =>
-                        onChange(allChecked ? [] : students.map((student) => student.id))
+                        toggleAll
+                            ? toggleAll()
+                            : onChange(allChecked ? [] : students.map((student) => student.id))
                     }
                 >
                     {allChecked ? '전체 해제' : '전체 선택'}
@@ -47,10 +49,6 @@ export default function StudentChecklist({
                             }
                         />{' '}
                         {name}
-                        {emailVisible &&
-                            student.email &&
-                            name !== student.email &&
-                            ' · ' + student.email}
                         {student.status === 'suspended' && ' · 정지'}
                         {student.status === 'pending' && ' · 승인 대기'}
                         {student.canManage && ' · 관리자'}

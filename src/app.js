@@ -5,25 +5,18 @@ const { isConnectionLimit } = require('./database');
 const { currentUser, sameOrigin } = require('./middleware/session-user');
 const createSocialRouter = require('./modules/auth/social.routes');
 const socialProviderServices = require('./modules/auth/social-provider-services');
+const { publicUser } = require('./modules/user/account');
+const { MySqlSessionStore, sessionMaxAge } = require('./modules/auth/session-store');
 
 const app = express();
 app.set('json spaces', 2);
 app.disable('x-powered-by');
+app.set('trust proxy', 'loopback');
 app.use(express.json({ limit: '1mb' }));
 app.use((req, res, next) => {
     req.body ||= {};
     next();
 });
-app.use(
-    session({
-        name: 'mathsite.sid',
-        secret: process.env.SESSION_SECRET,
-        resave: false,
-        saveUninitialized: false,
-        cookie: { httpOnly: true, sameSite: 'lax', secure: false, maxAge: 4 * 60 * 60 * 1000 },
-    }),
-);
-
 function dbBusy(
     res,
     seconds,
@@ -36,14 +29,28 @@ function dbBusy(
 }
 
 // DB 준비가 끝나기 전에는 보호된 요청을 처리하지 않는다. React 파일은 계속 제공한다.
-app.use(['/api', '/auth/kakao', '/auth/google', '/health'], (req, res, next) => {
-    if (app.locals.dbRetrySeconds)
-        return dbBusy(res, app.locals.dbRetrySeconds, app.locals.dbStartupMessage);
-    return currentUser(req, res, next);
-});
+app.use(
+    ['/api', '/auth/kakao', '/auth/google', '/health'],
+    (_req, res, next) => {
+        if (app.locals.dbRetrySeconds)
+            return dbBusy(res, app.locals.dbRetrySeconds, app.locals.dbStartupMessage);
+        next();
+    },
+    session({
+        name: 'mathsite.sid',
+        secret: process.env.SESSION_SECRET,
+        store: new MySqlSessionStore(),
+        resave: false,
+        saveUninitialized: false,
+        cookie: { httpOnly: true, sameSite: 'lax', secure: 'auto', maxAge: sessionMaxAge },
+    }),
+    currentUser,
+);
 app.use(sameOrigin);
 
-app.get('/health', async (req, res) => res.json(await health.status(req.user)));
+app.get('/health', async (req, res) =>
+    res.json(await health.status(req.account ? await publicUser(req.account) : null)),
+);
 
 // 소셜 로그인은 /auth/kakao, /auth/google 한 주소로만 받는다(카카오·구글 콘솔에 등록한 콜백 주소와 같음).
 app.use('/auth/kakao', createSocialRouter(socialProviderServices.kakao));

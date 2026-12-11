@@ -6,12 +6,13 @@ const {
     parseBoolean,
     parsePositiveInteger,
     fail,
-    removeVideo,
-    videoPath,
 } = require('../../../shared/helpers');
+const { removeVideo, videoPath } = require('../../../shared/media-files');
 const { getCourse, getLecture, publicLecture, accessWhere } = require('../access');
 const { checkVideo } = require('../upload');
 const { cancelConversion, queueConversion, hlsPath, removeHls, storedFile } = require('../video');
+
+const { listPage } = require('../../../shared/list-page');
 
 async function list(courseId, query, user) {
     const course = await getCourse(courseId, user);
@@ -33,7 +34,8 @@ async function list(courseId, query, user) {
             required: true,
         };
     }
-    return { course: course.title, lectures: (await Lecture.findAll(options)).map(publicLecture) };
+    const page = await listPage(Lecture, 'lectures', query, options);
+    return { ...page, course: course.title, lectures: page.lectures.map(publicLecture) };
 }
 
 async function create(courseId, body, file, user) {
@@ -173,26 +175,9 @@ async function original(courseId, lectureId, info, range, user) {
     const file = await storedFile(filename);
     if (!file) fail(404, '이 서버의 영상 저장소에 원본이 없습니다.');
     const size = file.size;
-    let start = 0,
-        end = size - 1;
-    if (range) {
-        const invalid = { status: 416, headers: { 'Content-Range': `bytes */${size}` } };
-        const match = /^bytes=(\d*)-(\d*)$/.exec(range);
-        if (!match || (!match[1] && !match[2])) return invalid;
-        if (!match[1]) start = Math.max(0, size - Number(match[2]));
-        else {
-            start = Number(match[1]);
-            if (match[2]) end = Math.min(Number(match[2]), size - 1);
-        }
-        if (
-            !Number.isSafeInteger(start) ||
-            !Number.isSafeInteger(end) ||
-            start < 0 ||
-            start > end ||
-            start >= size
-        )
-            return invalid;
-    }
+    const bounds = readByteRange(range, size);
+    if (!bounds) return { status: 416, headers: { 'Content-Range': 'bytes */' + size } };
+    const { start, end } = bounds;
     return {
         filename,
         start,
@@ -206,6 +191,16 @@ async function original(courseId, lectureId, info, range, user) {
             ...(range ? { 'Content-Range': `bytes ${start}-${end}/${size}` } : {}),
         },
     };
+}
+
+function readByteRange(range, size) {
+    if (!range) return { start: 0, end: size - 1 };
+    const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+    if (!match || (!match[1] && !match[2])) return null;
+    const start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
+    const end = match[1] && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start > end) return null;
+    return { start, end };
 }
 
 function openStream(result) {

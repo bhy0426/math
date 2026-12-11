@@ -1,10 +1,12 @@
 const { Op } = require('sequelize');
-const { sequelize, User, Role } = require('../../models');
+const { sequelize, User, Role, Group, GroupMember } = require('../../models');
 const { parsePositiveInteger, fail } = require('../../shared/helpers');
-const { findUser, publicUser } = require('../auth/account');
+const { findUser, publicUser } = require('../user/account');
 const { listFields } = require('../user/member-fields.service');
 const profile = require('../user/service');
 const { getRole } = require('./roles.service');
+const { listPage } = require('../../shared/list-page');
+const { lockManagementPolicy } = require('./management-policy.service');
 
 async function getUser(value) {
     const account = await findUser(value);
@@ -12,13 +14,46 @@ async function getUser(value) {
     return publicUser(account);
 }
 
-async function listUsers() {
-    const fields = await listFields();
-    const rows = await User.findAll({
+async function groupStudentScope(query) {
+    if (query.groupId === undefined) return undefined;
+    const groupId = parsePositiveInteger(query.groupId);
+    if (!(await Group.findByPk(groupId, { attributes: ['id'] })))
+        fail(404, '회원 그룹이 없습니다.');
+    const links = await GroupMember.findAll({
+        where: { group_id: groupId },
+        attributes: ['user_id'],
+    });
+    const assigned = { id: { [Op.in]: links.map((link) => link.user_id) } };
+    const activeStudent = { status: 'active', '$roleRecord.can_manage$': false };
+    return query.scope === 'active'
+        ? { ...assigned, ...activeStudent }
+        : { [Op.or]: [assigned, activeStudent] };
+}
+
+async function listUsers(query = {}) {
+    const where = await groupStudentScope(query);
+    const options = {
+        where,
         include: { model: Role, as: 'roleRecord' },
         order: [['id', 'ASC']],
+    };
+    if (where && query.idsOnly === '1') {
+        const users = await User.findAll({
+            ...options,
+            attributes: ['id'],
+            include: { ...options.include, attributes: [] },
+        });
+        return { userIds: users.map((user) => user.id) };
+    }
+    const fields = await listFields();
+    const page = await listPage(User, 'users', query, {
+        ...options,
+        attributes: ['id', 'nickname', 'username', 'role_id', 'status'],
     });
-    return { users: await Promise.all(rows.map((user) => publicUser(user, fields))) };
+    return {
+        ...page,
+        users: await Promise.all(page.users.map((user) => publicUser(user, fields))),
+    };
 }
 async function editUser(userId, body) {
     await getUser(userId);
@@ -29,36 +64,41 @@ async function userRole(value) {
     return { userId: user.id, roleId: user.roleId, role: user.role, roleName: user.roleName };
 }
 
+async function requireRemainingAdmin(account, changes, policy, transaction) {
+    const removesManagement =
+        changes.remove ||
+        (changes.status && changes.status !== 'active') ||
+        (changes.role && !changes.role.can_manage);
+    if (!removesManagement) return;
+    if (policy.master_user_id === account.id)
+        fail(409, '마스터 계정은 삭제·정지·승인 해제하거나 관리 권한을 회수할 수 없습니다.');
+    const role = await Role.findByPk(account.role_id, { transaction });
+    if (account.status !== 'active' || !role.can_manage) return;
+
+    const managedRoles = await Role.findAll({
+        attributes: ['id'],
+        where: { can_manage: true },
+        transaction,
+    });
+    const admins = await User.count({
+        where: { status: 'active', role_id: { [Op.in]: managedRoles.map((item) => item.id) } },
+        transaction,
+    });
+    if (admins <= 1) fail(409, '마지막 관리자는 삭제·정지·역할 변경할 수 없습니다.');
+}
+
 async function changeUser(value, changes) {
+    const userId = parsePositiveInteger(value);
     await sequelize.transaction(async (transaction) => {
-        await User.findAll({
-            attributes: ['id'],
-            order: [['id', 'ASC']],
+        // Lock the shared policy first, then only the account being changed.
+        const policy = await lockManagementPolicy(transaction);
+        const account = await User.findByPk(userId, {
             transaction,
             lock: transaction.LOCK.UPDATE,
         });
-        const account = await User.findByPk(parsePositiveInteger(value), {
-            include: { model: Role, as: 'roleRecord' },
-            transaction,
-        });
         if (!account) fail(404, '회원이 없습니다.');
         if (changes.role?.id === account.role_id || changes.status === account.status) return;
-        const managedRoles = await Role.findAll({ where: { can_manage: true }, transaction });
-        const admins = await User.count({
-            where: { status: 'active', role_id: { [Op.in]: managedRoles.map((role) => role.id) } },
-            transaction,
-        });
-        const removesAdmin =
-            changes.remove ||
-            (changes.status && changes.status !== 'active') ||
-            (changes.role && !changes.role.can_manage);
-        if (
-            account.roleRecord.can_manage &&
-            account.status === 'active' &&
-            removesAdmin &&
-            admins <= 1
-        )
-            fail(409, '마지막 관리자는 삭제·정지·역할 변경할 수 없습니다.');
+        await requireRemainingAdmin(account, changes, policy, transaction);
         if (changes.remove) await account.destroy({ transaction });
         else
             await account.update(

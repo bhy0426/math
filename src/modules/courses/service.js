@@ -1,8 +1,11 @@
-const { Op } = require('sequelize');
+const { Op, col } = require('sequelize');
 const { Course, Lecture, LectureAccess } = require('../../models');
-const { parseRequiredText, parseBoolean, removeVideo } = require('../../shared/helpers');
+const { parseRequiredText, parseBoolean } = require('../../shared/helpers');
+const { removeVideo } = require('../../shared/media-files');
 const { getCourse, accessWhere } = require('./access');
 const { cancelConversion, removeHls } = require('./video');
+
+const { listPage } = require('../../shared/list-page');
 
 async function list(query, user) {
     const search = typeof query.q === 'string' ? query.q.slice(0, 160) : '';
@@ -10,17 +13,26 @@ async function list(query, user) {
     if (!user.canManage) {
         const grants = await LectureAccess.findAll({
             where: accessWhere(user.id),
+            attributes: [[col('lecture.course_id'), 'courseId']],
             include: {
                 model: Lecture,
                 as: 'lecture',
                 where: { is_published: true },
-                required: true,
+                attributes: [],
             },
+            group: [col('lecture.course_id')],
+            raw: true,
         });
-        where.id = { [Op.in]: [...new Set(grants.map((grant) => grant.lecture.course_id))] };
+        where.id = { [Op.in]: grants.map(({ courseId }) => courseId) };
         where.is_published = true;
     }
-    return { courses: await Course.findAll({ where, order: [['id', 'DESC']] }) };
+    return listPage(Course, 'courses', query, { where, order: [['id', 'DESC']] }, [
+        'id',
+        'title',
+        'description',
+        'teacher',
+        'is_published',
+    ]);
 }
 async function detail(courseId, user) {
     return { course: await getCourse(courseId, user) };

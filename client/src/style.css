@@ -255,7 +255,7 @@ h4 {
     margin: 0;
 }
 
-/* 관리 항목·이메일 조건은 기존 navigation.js 정의를 메뉴에서 공유한다. */
+/* 관리 메뉴 항목은 navigation.js에서 관리한다. */
 .manager-menu {
     position: relative;
 }

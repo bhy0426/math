@@ -46,13 +46,17 @@ export PATH=/home/hayeon/MathSite/runtime/bin:$PATH
 node -v        # v24.x 가 나오면 프로젝트 Node.js를 쓰는 중
 ```
 
-| 하고 싶은 일              | 명령                                      | 언제 반영되나                             |
-| ------------------------- | ----------------------------------------- | ----------------------------------------- |
-| 화면(`client/`) 수정 반영 | `npm run build`                           | **빌드가 끝나는 즉시** 운영 화면이 바뀐다 |
-| 서버(`src/`) 수정 반영    | `systemctl --user restart mathsite-app`   | 재시작 후. 로그인 세션이 모두 풀린다      |
-| 서버 상태 확인            | `curl -s http://127.0.0.1:4010/health`    | —                                         |
-| 서버 로그 보기            | `journalctl --user -u mathsite-app -n 50` | —                                         |
-| 형식 검사                 | `npm run format:check`                    | —                                         |
+| 하고 싶은 일              | 명령                                      | 언제 반영되나                                                  |
+| ------------------------- | ----------------------------------------- | -------------------------------------------------------------- |
+| 화면(`client/`) 수정 반영 | `npm run build`                           | **빌드가 끝나는 즉시** 운영 화면이 바뀐다                      |
+| 서버(`src/`) 수정 반영    | `systemctl --user restart mathsite-app`   | 재시작 후. 같은 DB와 세션 비밀값을 유지하면 유효한 로그인 유지 |
+| 서버 상태 확인            | `curl -s http://127.0.0.1:4010/health`    | —                                                              |
+| 서버 로그 보기            | `journalctl --user -u mathsite-app -n 50` | —                                                              |
+| 형식 검사                 | `npm run format:check`                    | —                                                              |
+
+운영 Caddy는 공개 HTTPS 요청의 프로토콜을 Express에 전달한다. Express는 루프백 프록시를 신뢰하고 HTTPS 세션에 `Secure`를 적용한다. 로컬 HTTP 개발 환경에서도 로그인이 가능하다.
+
+MySQL 세션으로 처음 전환할 때 서버가 `web_sessions`를 준비한다. 이전 메모리 세션으로 접속한 회원은 한 번 다시 로그인한다.
 
 빌드는 운영 화면을 바로 덮어쓴다. 작업 중인 화면 코드가 있으면 다른 사람의 미완성 화면까지 함께 반영될 수 있으니 `git status`로 먼저 확인한다.
 

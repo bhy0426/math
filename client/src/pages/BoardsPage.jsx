@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import { useAuth } from '../shared/auth';
 import { api } from '../shared/api';
-import { useAction, useResource } from '../shared/hooks';
-import { DeleteButton, Field, Form, Page } from '../shared/components';
+import { useAction, usePagedResource, useResource } from '../shared/hooks';
+import { DeleteButton, Field, Form, Page, Pagination } from '../shared/components';
 
 export default function BoardsPage() {
     const { user } = useAuth();
     const [selectedId, setSelectedId] = useState(null);
     const [draftKey, setDraftKey] = useState(0);
     const boardPath = selectedId ? '/boards/' + selectedId : '/boards';
-    const list = useResource('/boards');
+    const list = usePagedResource('/boards');
     const detail = useResource(selectedId ? boardPath : null);
     const selected = detail.data?.board;
     const action = useAction();
@@ -65,6 +65,7 @@ export default function BoardsPage() {
                             ))}
                         </tbody>
                     </table>
+                    <Pagination list={list} />
                 </div>
                 <div className="board-detail">
                     {selected && (

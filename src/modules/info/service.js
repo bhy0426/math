@@ -1,5 +1,5 @@
 const { Op } = require('sequelize');
-const { Question } = require('../../models');
+const { sequelize, Question } = require('../../models');
 const {
     parseRequiredText,
     parsePositiveInteger,
@@ -7,16 +7,21 @@ const {
     fail,
 } = require('../../shared/helpers');
 
-async function getQuestion(questionId, user) {
-    const question = await Question.findByPk(parsePositiveInteger(questionId));
+const { listPage } = require('../../shared/list-page');
+
+async function getQuestion(questionId, user, transaction) {
+    const question = await Question.findByPk(parsePositiveInteger(questionId), { transaction });
     if (!question) fail(404, '질문이 없습니다.');
     if (!user.canManage && question.is_private && question.user_id !== user.id)
         fail(403, '비공개 질문입니다.');
     return question;
 }
-async function list(user) {
+async function list(user, query = {}) {
     const where = user.canManage ? {} : { [Op.or]: [{ is_private: false }, { user_id: user.id }] };
-    return { questions: await Question.findAll({ where, order: [['id', 'DESC']] }) };
+    return listPage(Question, 'questions', query, { where, order: [['id', 'DESC']] }, [
+        'id',
+        'title',
+    ]);
 }
 async function create(body, user) {
     const question = await Question.create({
@@ -58,11 +63,16 @@ async function getAnsweredQuestion(questionId, user) {
     return question;
 }
 async function createAnswer(questionId, body, user) {
-    const question = await getQuestion(questionId, user);
-    if (question.answer !== null) fail(409, '이미 답변이 있습니다. 수정 API를 사용하세요.');
-    await question.update({
-        answer: parseRequiredText(body.answer, '답변', 10000),
-        answered_by: user.id,
+    const id = parsePositiveInteger(questionId);
+    const answer = parseRequiredText(body.answer, '답변', 10000);
+    const question = await sequelize.transaction(async (transaction) => {
+        const [saved] = await Question.update(
+            { answer, answered_by: user.id },
+            { where: { id, answer: null }, transaction },
+        );
+        const current = await getQuestion(id, user, transaction);
+        if (!saved) fail(409, '이미 답변이 있습니다. 수정 API를 사용하세요.');
+        return current;
     });
     return { message: '답변 등록 완료', question };
 }

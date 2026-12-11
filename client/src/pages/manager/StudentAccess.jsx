@@ -1,17 +1,17 @@
-import { useState } from 'react';
 import { api } from '../../shared/api';
 import { Field, Form } from '../../shared/components';
 import { useAction, useResource } from '../../shared/hooks';
+import PagedAccessSelect, { useAccessOptions } from './PagedAccessSelect';
 
 export default function StudentAccess({ student }) {
-    const [courseId, setCourseId] = useState('');
-    const [lectureId, setLectureId] = useState('');
-    const courses = useResource('/courses');
-    const rows = courses.data?.courses || [];
-    const course = rows.find((row) => String(row.id) === courseId) || rows[0];
-    const list = useResource(course ? `/courses/${course.id}/lectures` : null);
-    const lectures = list.data?.lectures || [];
-    const lecture = lectures.find((row) => String(row.id) === lectureId) || lectures[0];
+    const courses = useAccessOptions('/courses', 'courses', true);
+    const course = courses.selected;
+    const lectures = useAccessOptions(
+        course ? '/courses/' + course.id + '/lectures' : null,
+        'lectures',
+        true,
+    );
+    const lecture = lectures.selected;
     const grants = useResource(`/manager/users/${student.id}/lectures`);
     const action = useAction();
     function access(grant, targetId = lecture?.id, expiresAt) {
@@ -28,31 +28,21 @@ export default function StudentAccess({ student }) {
     return (
         <section>
             <h3>선택한 학생의 시청 권한</h3>
-            <p role="status">{action.message || courses.error || list.error || grants.error}</p>
-            <Field
+            <p role="status">
+                {action.message || courses.list.error || lectures.list.error || grants.error}
+            </p>
+            <PagedAccessSelect
                 label="시청 권한 관리 대상 강좌"
-                as="select"
-                value={course?.id || ''}
-                onChange={(event) => setCourseId(event.target.value)}
-            >
-                {rows.map((row) => (
-                    <option key={row.id} value={row.id}>
-                        {row.title}
-                    </option>
-                ))}
-            </Field>
-            <Field
+                paginationLabel="강좌 페이지"
+                options={courses}
+                disabled={action.busy}
+            />
+            <PagedAccessSelect
                 label="강의"
-                as="select"
-                value={lecture?.id || ''}
-                onChange={(event) => setLectureId(event.target.value)}
-            >
-                {lectures.map((row) => (
-                    <option key={row.id} value={row.id}>
-                        {row.title}
-                    </option>
-                ))}
-            </Field>
+                paginationLabel="강의 페이지"
+                options={lectures}
+                disabled={action.busy}
+            />
             <button disabled={action.busy || !lecture} onClick={() => access(true)}>
                 30일 시청 허용
             </button>

@@ -8,7 +8,6 @@ const { execFileSync } = require('node:child_process');
 const { DataTypes } = require('sequelize');
 require('./database-env');
 process.env.UPLOAD_DIR = path.resolve('.local/features-uploads');
-process.env.RESET_MAIL_DIR = path.resolve('.local/features-mail');
 process.env.SESSION_SECRET = crypto.randomBytes(32).toString('hex');
 process.env.TEST_PASSWORD = crypto.randomBytes(24).toString('hex');
 process.env.NGINX_RUNTIME_DIR = path.resolve('.local/nginx-features');
@@ -17,30 +16,19 @@ const {
     User,
     Course,
     Lecture,
-    PasswordReset,
+    Role,
     MemberField,
     SignupCode,
+    LectureAccess,
+    Board,
 } = require('../src/models');
 const { resetData } = require('./reset-data');
-const { openMailbox, closeMailbox, registerByEmail, requestCode } = require('./signup-mail');
 const { migrate } = require('../database/migrate');
 const { hlsRoot, resumeConversions, waitForConversions } = require('../src/modules/courses/video');
-const { writeSender } = require('../src/modules/mail/sender.store');
 const { client } = require('./http-client');
 const app = require('../src/app');
 let server, base, admin, student, viewer, courseId, studentId, lectureId, mediaUrl;
 let nginxRunning = false;
-
-function useTestSender() {
-    process.env.MAIL_TRANSPORT = 'smtp';
-    process.env.MAIL_SETTINGS_FILE = path.join(process.env.SIGNUP_MAIL_DIR, 'sender.json');
-    process.env.APP_URL = 'https://mathsite.invalid';
-    writeSender({
-        email: 'academy.example@gmail.com',
-        appPassword: 'abcdabcdabcdabcd',
-        verifiedAt: new Date().toISOString(),
-    });
-}
 
 async function login(request, email) {
     const response = await request('POST', '/auth/login', {
@@ -61,7 +49,6 @@ async function freePort() {
 
 describe('추가 기능과 FFmpeg·Nginx 통합', () => {
     before(async () => {
-        await openMailbox();
         await resetData();
         server = app.listen(0, '127.0.0.1');
         await new Promise((resolve) => server.once('listening', resolve));
@@ -78,7 +65,6 @@ describe('추가 기능과 FFmpeg·Nginx 통합', () => {
     });
 
     after(async () => {
-        await closeMailbox();
         if (nginxRunning)
             execFileSync(process.execPath, ['scripts/nginx.js', 'stop'], {
                 env: process.env,
@@ -90,11 +76,50 @@ describe('추가 기능과 FFmpeg·Nginx 통합', () => {
             await new Promise((resolve) => server.close(resolve));
         }
         await sequelize.close();
-        for (const name of ['features-uploads', 'features-mail']) {
+        for (const name of ['features-uploads']) {
             const target = path.resolve('.local', name);
             assert.equal(path.dirname(target), path.resolve('.local'));
             await fs.rm(target, { recursive: true, force: true });
         }
+    });
+
+    it('기간 제약과 공지 정렬 인덱스를 재실행해도 유지하며 잘못된 기간을 차단한다', async () => {
+        const lecture = await Lecture.findOne();
+        const now = new Date();
+        await migrate();
+        await migrate();
+        const indexes = await sequelize.getQueryInterface().showIndex(Board.getTableName());
+        const ordering = indexes.find(({ name }) => name === 'boards_pinned_order');
+        assert.deepEqual(
+            ordering.fields.map(({ attribute }) => attribute),
+            ['is_pinned', 'id', 'title'],
+        );
+        await assert.rejects(
+            LectureAccess.update(
+                { starts_at: now, expires_at: now },
+                { where: { lecture_id: lecture.id } },
+            ),
+            (error) => error.original?.code === 'ER_CHECK_CONSTRAINT_VIOLATED',
+        );
+    });
+
+    it('영상 상태 제약과 강좌별 강의 순서 인덱스를 설치한다', async () => {
+        const table = { tableName: 'lectures', schema: sequelize.config.database };
+        const mapping = sequelize.getQueryInterface();
+        const constraints = await mapping.showConstraint(table, 'lectures_valid_video_status');
+        assert.equal(constraints.length, 1);
+        const ordering = (await mapping.showIndex('lectures')).find(
+            (item) => item.name === 'lectures_course_position',
+        );
+        assert.deepEqual(
+            ordering.fields.map((field) => field.attribute),
+            ['course_id', 'position', 'id'],
+        );
+        const lecture = await Lecture.findOne();
+        await assert.rejects(
+            Lecture.update({ video_status: 'UNSUPPORTED' }, { where: { id: lecture.id } }),
+            (error) => error.original?.code === 'ER_CHECK_CONSTRAINT_VIOLATED',
+        );
     });
 
     it('마이그레이션 반복 시 기존 회원·강좌 유지', async () => {
@@ -111,23 +136,25 @@ describe('추가 기능과 FFmpeg·Nginx 통합', () => {
         );
     });
 
-    it('구형 발송 시각 열을 수정해 기존 인증코드를 보존하고 첫 가입 메일을 발송한다', async () => {
+    it('구형 발송 시각 열을 수정해 기존 인증 이력을 보존한다', async () => {
         const mapping = sequelize.getQueryInterface();
         const table = SignupCode.getTableName();
-        const existingEmail = 'existing-code@example.test';
-        const newEmail = 'first-code@example.test';
-        const request = client(() => base);
-        await requestCode(request, { email: existingEmail });
-        const existing = await SignupCode.findByPk(existingEmail, { raw: true });
+        const email = 'existing-code@example.test';
+        await SignupCode.create({
+            email,
+            session_hash: 'a'.repeat(64),
+            code_hash: 'b'.repeat(64),
+            attempts: 0,
+            expires_at: new Date(Date.now() + 60000),
+            sent_at: new Date(),
+        });
+        const existing = await SignupCode.findByPk(email, { raw: true });
         await mapping.changeColumn(table, 'sent_at', { type: DataTypes.DATE(3), allowNull: false });
-
         try {
             await migrate();
             await migrate();
             assert.equal((await mapping.describeTable(table)).sent_at.allowNull, true);
-            assert.deepEqual(await SignupCode.findByPk(existingEmail, { raw: true }), existing);
-            await requestCode(request, { email: newEmail });
-            assert.equal(await User.count({ where: { email: newEmail } }), 0);
+            assert.deepEqual(await SignupCode.findByPk(email, { raw: true }), existing);
         } finally {
             if (!(await mapping.describeTable(table)).sent_at.allowNull)
                 await mapping.changeColumn(table, 'sent_at', {
@@ -158,11 +185,9 @@ describe('추가 기능과 FFmpeg·Nginx 통합', () => {
             );
             assert.equal(
                 (
-                    await client(() => base)('POST', '/auth/register/code', {
-                        username: 'duplicate_test',
-                        nickname: duplicate,
-                        email: 'duplicate@mathsite.local',
-                        password: process.env.TEST_PASSWORD,
+                    await client(() => base)('POST', '/auth/register/check', {
+                        field: 'nickname',
+                        value: duplicate,
                     })
                 ).status,
                 409,
@@ -178,138 +203,6 @@ describe('추가 기능과 FFmpeg·Nginx 통합', () => {
         );
     });
 
-    it('문자열 아이디 가입·중복 거절·승인 후 아이디/이메일 로그인', async () => {
-        const fresh = client(() => base);
-        const body = {
-            username: 'math_student',
-            nickname: '신규 학생',
-            email: 'id@mathsite.local',
-            password: process.env.TEST_PASSWORD,
-            role: 'admin',
-        };
-        const created = await registerByEmail(fresh, body);
-        assert.equal(created.status, 201);
-        assert.equal(
-            (
-                await fresh('POST', '/auth/login', {
-                    identifier: body.username,
-                    password: body.password,
-                })
-            ).status,
-            403,
-        );
-        assert.equal(
-            (await fresh('POST', '/auth/register/code', { ...body, email: 'other@mathsite.local' }))
-                .status,
-            409,
-        );
-        await admin('PATCH', `/manager/users/${created.json.user.id}/status`, { status: 'active' });
-        const logged = await fresh('POST', '/auth/login', {
-            identifier: body.username,
-            password: body.password,
-        });
-        assert.equal(logged.status, 200);
-        assert.equal(logged.json.user.canManage, false);
-        assert.equal(
-            (
-                await fresh('POST', '/auth/login', {
-                    identifier: body.email,
-                    password: body.password,
-                })
-            ).status,
-            200,
-        );
-        assert.equal((await fresh('PATCH', '/user', { username: 'new_student' })).status, 200);
-        assert.equal((await fresh('PATCH', '/user', { username: 'bad@id' })).status, 400);
-    });
-
-    it('인증 전에는 계정 미생성, 다른 브라우저·다른 이메일로 사용 불가, 성공한 코드 재사용 거부', async () => {
-        const request = client(() => base);
-        const body = {
-            username: 'verify_session',
-            nickname: '인증 세션',
-            email: 'verify-session@example.test',
-            password: process.env.TEST_PASSWORD,
-        };
-        const submit = (client, fields) => client('POST', '/auth/register', fields);
-        const count = () => User.count({ where: { email: body.email } });
-        assert.equal((await submit(request, body)).status, 400);
-        const code = await requestCode(request, body);
-        assert.equal(await count(), 0);
-        assert.equal(
-            (
-                await submit(
-                    client(() => base),
-                    { ...body, code },
-                )
-            ).status,
-            400,
-        );
-        assert.equal(
-            (await submit(request, { ...body, email: 'elsewhere@example.test', code })).status,
-            400,
-        );
-        assert.equal(await count(), 0);
-        const simultaneous = await Promise.all([
-            submit(request, { ...body, code }),
-            submit(request, { ...body, code }),
-        ]);
-        assert.equal(simultaneous.filter((result) => result.status === 201).length, 1);
-        assert.ok(simultaneous.some((result) => [400, 409].includes(result.status)));
-        const created = simultaneous.find((result) => result.status === 201);
-        assert.equal(created.json.user.status, 'pending');
-        assert.equal((await request('GET', '/auth/status')).json.loggedIn, false);
-        assert.equal((await submit(request, { ...body, code })).status, 409);
-        assert.equal(await count(), 1);
-    });
-
-    it('재전송 대기·기한 만료·오답 제한을 적용하고 새 코드만 승인한다', async () => {
-        const request = client(() => base);
-        const body = {
-            username: 'verify_limits',
-            nickname: '인증 제한',
-            email: 'verify-limit@example.test',
-            password: process.env.TEST_PASSWORD,
-        };
-        const verify = (code) => request('POST', '/auth/register', { ...body, code });
-        const updateTimes = (dates) => SignupCode.update(dates, { where: { email: body.email } });
-        const oldCode = await requestCode(request, body);
-        assert.equal((await request('POST', '/auth/register/code', body)).status, 429);
-        await updateTimes({ expires_at: new Date(Date.now() - 1000) });
-        assert.equal((await verify(oldCode)).status, 400);
-        await updateTimes({ sent_at: new Date(Date.now() - 61000) });
-        const code = await requestCode(request, body);
-        // 이전 코드와 새 코드가 우연히 같더라도 반드시 틀린 값을 사용한다.
-        const wrong = oldCode !== code ? oldCode : code === '000000' ? '000001' : '000000';
-        for (let attempt = 1; attempt <= 5; attempt++) {
-            assert.equal((await verify(wrong)).status, attempt < 5 ? 400 : 429);
-        }
-        assert.equal((await verify(code)).status, 429);
-        assert.equal(await User.count({ where: { email: body.email } }), 0);
-        await updateTimes({ sent_at: new Date(Date.now() - 61000) });
-        assert.equal((await verify(await requestCode(request, body))).status, 201);
-    });
-
-    it('인증 메일을 보낼 수 없으면 가입이나 코드 발급이 완료되지 않는다', async () => {
-        const request = client(() => base);
-        const email = 'unsent-signup@example.test';
-        const mode = process.env.MAIL_TRANSPORT;
-        try {
-            process.env.MAIL_TRANSPORT = 'smtp';
-            const result = await request('POST', '/auth/register/code', {
-                email,
-                username: 'unsent_signup',
-                nickname: '미발송 가입',
-            });
-            assert.equal(result.status, 503);
-            assert.match(result.json.message, /회원가입 인증 메일/);
-            assert.equal(await User.count({ where: { email } }), 0);
-            assert.equal(await SignupCode.count({ where: { email } }), 0);
-        } finally {
-            process.env.MAIL_TRANSPORT = mode;
-        }
-    });
-
     it('회원 상세·역할 CRUD·회원 삭제는 관리자만 가능', async () => {
         const created = await admin('POST', '/manager', { code: 'trial', name: '체험 학생' });
         assert.equal(created.status, 201);
@@ -318,16 +211,15 @@ describe('추가 기능과 FFmpeg·Nginx 통합', () => {
             (await admin('PATCH', '/manager', { roleId, name: '수정한 역할' })).status,
             200,
         );
-        const account = await registerByEmail(
-            client(() => base),
-            {
-                nickname: '삭제 대상',
-                username: 'delete_student',
-                email: 'remove@mathsite.local',
-                password: process.env.TEST_PASSWORD,
-            },
-        );
-        const id = account.json.user.id;
+        const studentRole = await Role.findOne({ where: { code: 'student' } });
+        const account = await User.create({
+            nickname: '삭제 대상',
+            password_hash: 'synthetic-test-hash',
+            password_login_enabled: false,
+            role_id: studentRole.id,
+            status: 'pending',
+        });
+        const id = account.id;
         assert.equal((await admin('PATCH', `/manager/users/${id}/role`, { roleId })).status, 200);
         assert.equal(
             (await admin('GET', `/manager/users/${id}`)).json.user.roleName,
@@ -357,164 +249,38 @@ describe('추가 기능과 FFmpeg·Nginx 통합', () => {
         assert.equal((await student('GET', '/boards/popup')).json.board, null);
     });
 
-    it('공식 채팅 설정과 일반 사용자 재설정 발송은 제거', async () => {
+    it('공식 채팅과 발송·가입 인증·관리자 메일 재설정 API를 제공하지 않는다', async () => {
         assert.equal((await admin('GET', '/info/settings')).status, 404);
         assert.equal((await admin('PATCH', '/info/settings', { channelUrl: '' })).status, 404);
-        assert.equal(
-            (await viewer('POST', '/auth/reset', { email: 'viewer@mathsite.local' })).status,
-            400,
-        );
-        assert.equal(
-            (await student('POST', `/manager/users/${studentId}/password-reset`)).status,
-            403,
-        );
-    });
-
-    it('관리자 초기화만 메일 발송·기존 비밀번호와 세션 무효화', async () => {
-        const target = await User.findOne({ where: { email: 'viewer@mathsite.local' } });
-        const before = target.password_hash;
-        const oldMode = process.env.MAIL_TRANSPORT;
-        process.env.MAIL_TRANSPORT = 'smtp';
-        assert.equal((await admin('GET', '/auth/fields')).json.canRequestResetEmail, false);
-        assert.equal(
-            (await admin('POST', `/manager/users/${target.id}/password-reset`)).status,
-            503,
-        );
-        assert.equal((await User.findByPk(target.id)).password_hash, before);
-        process.env.MAIL_TRANSPORT = oldMode;
-        const result = await admin('POST', `/manager/users/${target.id}/password-reset`);
-        assert.equal(result.status, 200);
-        assert.equal((await viewer('GET', '/user')).status, 401);
-        assert.equal(
-            (
-                await viewer('POST', '/auth/login', {
-                    email: target.email,
-                    password: process.env.TEST_PASSWORD,
-                })
-            ).status,
-            401,
-        );
-        const files = await fs.readdir(process.env.RESET_MAIL_DIR);
-        const mails = await Promise.all(
-            files.map((file) =>
-                fs.readFile(path.join(process.env.RESET_MAIL_DIR, file), 'utf8').then(JSON.parse),
-            ),
-        );
-        const pending = await PasswordReset.findOne({
-            where: { user_id: target.id, used_at: null },
-        });
-        const mail = mails.find(
-            (mail) =>
-                crypto.createHash('sha256').update(mail.token).digest('hex') === pending.token_hash,
-        );
-        assert.ok(mail.url.includes('/reset?token='));
-        assert.ok(!JSON.stringify(result.json).includes(mail.token));
-        assert.equal(
-            (
-                await viewer('POST', '/auth/reset', {
-                    token: mail.token,
-                    password: process.env.TEST_PASSWORD,
-                })
-            ).status,
-            200,
-        );
-        assert.equal(
-            (
-                await viewer('POST', '/auth/reset', {
-                    token: mail.token,
-                    password: process.env.TEST_PASSWORD,
-                })
-            ).status,
-            400,
-        );
-        await login(viewer, 'viewer@mathsite.local');
-    });
-
-    it('SMTP 발송 함수의 TLS·메일 내용·수신자 구성 (외부 발송 없이)', async () => {
-        const nodemailer = require('nodemailer');
-        const original = nodemailer.createTransport;
-        const previous = { ...process.env };
-        let options, sent;
-        nodemailer.createTransport = (config) => {
-            options = config;
-            return {
-                sendMail: async (message) => {
-                    sent = message;
-                },
-                close() {},
-            };
-        };
-        try {
-            useTestSender();
-            await require('../src/modules/mail/transport').sendReset(
-                'student@mathsite.local',
-                'synthetic-reset-token',
-            );
-            assert.equal(options.requireTLS, true);
-            assert.equal(options.auth.user, 'academy.example@gmail.com');
-            assert.equal(sent.from, options.auth.user);
-            assert.equal(sent.to, 'student@mathsite.local');
-            assert.ok(
-                sent.text.includes('https://mathsite.invalid/reset?token=synthetic-reset-token'),
-            );
-            await require('../src/modules/mail/transport').sendSignupCode(
-                'new@example.test',
-                '012345',
-            );
-            assert.equal(sent.to, 'new@example.test');
-            assert.match(sent.subject, /회원가입/);
-            assert.match(sent.text, /012345/);
-        } finally {
-            nodemailer.createTransport = original;
-            for (const key of Object.keys(process.env))
-                if (!(key in previous)) delete process.env[key];
-            Object.assign(process.env, previous);
+        const before = await User.findByPk(studentId, { raw: true });
+        for (const [method, endpoint] of [
+            ['POST', '/auth/register/code'],
+            ['POST', '/auth/register'],
+            ['GET', '/manager/mail'],
+            ['POST', '/manager/mail/verification'],
+            ['GET', '/manager/broadcasts/recipients'],
+            ['POST', '/manager/broadcasts'],
+            ['POST', '/manager/users/' + studentId + '/password-reset'],
+        ]) {
+            assert.equal((await admin(method, endpoint)).status, 404, endpoint);
         }
+        assert.equal((await viewer('POST', '/auth/reset', { token: 'old' })).status, 404);
+        assert.deepEqual(await User.findByPk(studentId, { raw: true }), before);
     });
 
-    it('아이디·닉네임은 가입과 프로필 수정에서 각각 중복 거절', async () => {
-        const fresh = client(() => base);
-        const body = {
-            username: 'unique_member',
-            nickname: '고유 닉네임',
-            email: 'unique@mathsite.local',
-            password: process.env.TEST_PASSWORD,
-        };
-        const created = await registerByEmail(fresh, body);
-        assert.equal(created.status, 201);
+    it('프로필 수정은 중복된 닉네임과 아이디를 거절하고 이메일을 수정하지 않는다', async () => {
+        const before = await User.findByPk(studentId);
         assert.equal(
-            (
-                await fresh('POST', '/auth/register/code', {
-                    ...body,
-                    username: 'another_member',
-                    email: 'other-nick@mathsite.local',
-                })
-            ).status,
+            (await student('PATCH', '/user', { nickname: '시청 미허용 학생' })).status,
             409,
         );
+        assert.equal((await student('PATCH', '/user', { username: 'viewer' })).status, 409);
         assert.equal(
-            (
-                await fresh('POST', '/auth/register/code', {
-                    ...body,
-                    nickname: '다른 닉네임',
-                    email: 'other-id@mathsite.local',
-                })
-            ).status,
-            409,
+            (await student('PATCH', '/user', { email: 'cannot-change@example.test' })).status,
+            400,
         );
-        await admin('PATCH', `/manager/users/${created.json.user.id}/status`, { status: 'active' });
-        assert.equal(
-            (
-                await fresh('POST', '/auth/login', {
-                    identifier: body.username,
-                    password: body.password,
-                })
-            ).status,
-            200,
-        );
-        assert.equal((await fresh('PATCH', '/user', { nickname: '시청 허용 학생' })).status, 409);
-        assert.equal((await fresh('PATCH', '/user', { username: 'student' })).status, 409);
-        assert.equal((await fresh('GET', '/user')).json.user.nickname, body.nickname);
+        assert.equal((await User.findByPk(studentId)).email, before.email);
+        assert.equal('email' in (await student('GET', '/user')).json.user, false);
     });
 
     it('반복 PBKDF2·개별 salt·이전 scrypt 로그인 시 해시 갱신', async () => {
@@ -566,53 +332,6 @@ describe('추가 기능과 FFmpeg·Nginx 통합', () => {
         await assert.rejects(loginSession({}, account.id, account.session_version + 1), {
             status: 401,
         });
-    });
-
-    it('실제 SMTP 전달 실패 시 관리자 강제 초기화 전체 롤백', async () => {
-        const nodemailer = require('nodemailer');
-        const original = nodemailer.createTransport;
-        const previous = { ...process.env };
-        const account = await User.findByPk(studentId);
-        const before = {
-            hash: account.password_hash,
-            version: account.session_version,
-            tokens: await PasswordReset.count({ where: { user_id: studentId } }),
-        };
-        nodemailer.createTransport = () => ({
-            sendMail: async () => {
-                throw new Error('synthetic SMTP failure');
-            },
-            close() {},
-        });
-        try {
-            useTestSender();
-            assert.equal(
-                (await admin('POST', `/manager/users/${studentId}/password-reset`)).status,
-                502,
-            );
-            const signupEmail = 'failed-send@example.test';
-            const send = await client(() => base)('POST', '/auth/register/code', {
-                username: 'failed_send',
-                nickname: '메일 실패',
-                email: signupEmail,
-            });
-            assert.equal(send.status, 502);
-            assert.match(send.json.message, /메일 발송/);
-            assert.equal(await SignupCode.count({ where: { email: signupEmail } }), 0);
-            const after = await User.findByPk(studentId);
-            assert.equal(after.password_hash, before.hash);
-            assert.equal(after.session_version, before.version);
-            assert.equal(
-                await PasswordReset.count({ where: { user_id: studentId } }),
-                before.tokens,
-            );
-            assert.equal((await student('GET', '/user')).status, 200);
-        } finally {
-            nodemailer.createTransport = original;
-            for (const key of Object.keys(process.env))
-                if (!(key in previous)) delete process.env[key];
-            Object.assign(process.env, previous);
-        }
     });
 
     it('서버·마이그레이션·스크립트는 ORM을 사용하고 API 라우터는 DB를 직접 호출하지 않음', async () => {
@@ -794,7 +513,20 @@ describe('추가 기능과 FFmpeg·Nginx 통합', () => {
             .toString()
             .split('\n')
             .find((line) => /^segment-/.test(line));
-        assert.equal((await student('GET', mediaUrl.replace('index.m3u8', segment))).status, 200);
+        let reads = 0;
+        const counter = 'audit-hls-query-count';
+        sequelize.addHook('beforeQuery', counter, (options) => {
+            if (options.type === 'SELECT') reads += 1;
+        });
+        try {
+            assert.equal(
+                (await student('GET', mediaUrl.replace('index.m3u8', segment))).status,
+                200,
+            );
+        } finally {
+            sequelize.removeHook('beforeQuery', counter);
+        }
+        assert.equal(reads, 3, '세션 확인, 회원 확인, 강좌·강의·권한 조인을 각 한 번 조회한다.');
         assert.equal(
             (await student('GET', mediaUrl.replace('index.m3u8', 'private.txt'))).status,
             400,

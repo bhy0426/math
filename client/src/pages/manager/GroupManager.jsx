@@ -1,15 +1,13 @@
 import { useState } from 'react';
 import { api } from '../../shared/api';
 import { useAuth } from '../../shared/auth';
-import { DeleteButton, Field, Form } from '../../shared/components';
-import { useAction, useResource } from '../../shared/hooks';
+import { DeleteButton, Field, Form, Pagination } from '../../shared/components';
+import { useAction, usePagedResource, useResource } from '../../shared/hooks';
 import GroupAccess from './GroupAccess';
 import StudentChecklist from './StudentChecklist';
 
 export default function GroupManager() {
-    const { fields } = useAuth();
     const groups = useResource('/manager/groups');
-    const members = useResource('/manager/users', fields?.map((field) => field.key).join(','));
     const [groupId, setGroupId] = useState('');
     const selectedGroup = groups.data?.groups.find((group) => String(group.id) === groupId);
     const action = useAction();
@@ -41,7 +39,7 @@ export default function GroupManager() {
     return (
         <section>
             <h3>그룹 생성·배정</h3>
-            <p role="status">{action.message || groups.error || members.error}</p>
+            <p role="status">{action.message || groups.error}</p>
             <Form
                 busy={action.busy}
                 onSubmit={(form, element) => action.run(() => createGroup(form, element))}
@@ -87,54 +85,74 @@ export default function GroupManager() {
                             그룹 삭제
                         </DeleteButton>
                     </Form>
-                    {members.data && (
-                        <GroupStudents
-                            key={selectedGroup.id + ':' + selectedGroup.memberIds.join(',')}
-                            group={selectedGroup}
-                            users={members.data.users}
-                            onSave={saveMembers}
-                            busy={action.busy}
-                        />
-                    )}
+                    <GroupStudents
+                        key={selectedGroup.id + ':' + selectedGroup.memberIds.join(',')}
+                        group={selectedGroup}
+                        onSave={saveMembers}
+                        busy={action.busy}
+                    />
                 </>
             )}
         </section>
     );
 }
 
-function GroupStudents({ group, users, onSave, busy }) {
+function GroupStudents({ group, onSave, busy }) {
+    const { fields } = useAuth();
+    const fieldKeys = fields?.map((field) => field.key).join(',');
+    const path = '/manager/users?groupId=' + group.id;
+    const members = usePagedResource(path, fieldKeys);
+    const currentGroup = useResource(path + '&scope=active', fieldKeys);
+    const selection = useAction();
     const assigned = new Set(group.memberIds);
-    const active = users.filter((user) => user.status === 'active' && !user.canManage);
-    const candidates = users.filter(
-        (user) => assigned.has(user.id) || (user.status === 'active' && !user.canManage),
-    );
     const [selectedIds, setSelectedIds] = useState(group.memberIds);
+    const [knownIds, setKnownIds] = useState(null);
+    const candidates = members.data?.users || [];
+    const allIds =
+        members.page === 1 && members.data && !members.hasNext
+            ? candidates.map((user) => user.id)
+            : knownIds;
+    const allSelected = Boolean(allIds?.length && allIds.every((id) => selectedIds.includes(id)));
+    const disabled = busy || selection.busy;
+
+    function toggleAll() {
+        return selection.run(async () => {
+            const { userIds } = await api('GET', path + '&idsOnly=1');
+            setKnownIds(userIds);
+            setSelectedIds((previous) =>
+                userIds.every((id) => previous.includes(id)) ? [] : userIds,
+            );
+        });
+    }
     const addUserIds = selectedIds.filter((id) => !assigned.has(id));
     const removeUserIds = group.memberIds.filter((id) => !selectedIds.includes(id));
     return (
         <>
             <section>
                 <h4>학생 배정</h4>
+                <p role="status">{selection.message || members.error || currentGroup.error}</p>
+                <p>선택한 학생 {selectedIds.length}명</p>
                 <StudentChecklist
                     label={group.name + ' 소속 학생'}
                     students={candidates}
                     selectedIds={selectedIds}
                     onChange={setSelectedIds}
-                    disabled={busy}
+                    disabled={disabled}
+                    toggleAll={toggleAll}
+                    allSelected={allSelected}
                 />
+                <Pagination list={members} />
                 <button
                     type="button"
-                    disabled={busy || (!addUserIds.length && !removeUserIds.length)}
+                    disabled={disabled || (!addUserIds.length && !removeUserIds.length)}
                     onClick={() => onSave({ addUserIds, removeUserIds })}
                 >
                     학생 배정 저장
                 </button>
             </section>
-            <GroupAccess
-                group={group}
-                students={active.filter((student) => assigned.has(student.id))}
-                busy={busy}
-            />
+            {currentGroup.data && (
+                <GroupAccess group={group} students={currentGroup.data.users} busy={busy} />
+            )}
         </>
     );
 }

@@ -7,6 +7,8 @@ const {
     fail,
 } = require('../../shared/helpers');
 
+const { listPage } = require('../../shared/list-page');
+
 async function getBoard(boardId) {
     const board = await Board.findByPk(parsePositiveInteger(boardId));
     if (!board) fail(404, '공지가 없습니다.');
@@ -14,15 +16,19 @@ async function getBoard(boardId) {
 }
 async function list(query) {
     const search = typeof query.q === 'string' ? query.q.slice(0, 160) : '';
-    return {
-        boards: await Board.findAll({
-            where: { title: { [Op.like]: `%${search}%` } },
+    return listPage(
+        Board,
+        'boards',
+        query,
+        {
+            ...(search && { where: { title: { [Op.like]: `%${search}%` } } }),
             order: [
                 ['is_pinned', 'DESC'],
                 ['id', 'DESC'],
             ],
-        }),
-    };
+        },
+        ['id', 'title', 'is_pinned'],
+    );
 }
 async function popup() {
     return {

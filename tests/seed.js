@@ -11,7 +11,7 @@ const {
     Question,
 } = require('../src/models');
 const { hashPassword } = require('../src/modules/auth/password');
-const { uploadDir } = require('../src/shared/helpers');
+const { uploadDir } = require('../src/shared/media-files');
 const { initialize: schema } = require('../scripts/init-db');
 
 async function initialize() {

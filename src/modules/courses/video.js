@@ -3,7 +3,8 @@ const fs = require('node:fs/promises');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { Lecture } = require('../../models');
-const { fail, uploadDir, videoPath } = require('../../shared/helpers');
+const { fail } = require('../../shared/helpers');
+const { uploadDir, videoPath } = require('../../shared/media-files');
 
 const hlsRoot = path.resolve(process.env.HLS_DIR || path.join(uploadDir, 'hls'));
 let queue = Promise.resolve();

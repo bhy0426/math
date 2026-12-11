@@ -1,13 +1,15 @@
 const { currentAccount } = require('../modules/auth/service');
-const { regenerateSession } = require('../modules/auth/session');
+const { regenerateSession, clearLoginCookie } = require('../modules/auth/session');
 
 async function currentUser(req, res, next) {
     if (req.session.userId) {
         const user = await currentAccount(req);
-        if (user) req.user = user;
-        else {
+        if (user) {
+            req.account = user;
+            req.user = { id: user.id, canManage: Boolean(user.roleRecord.can_manage) };
+        } else {
             await regenerateSession(req);
-            res.clearCookie('mathsite.sid');
+            clearLoginCookie(req, res);
         }
     }
     next();

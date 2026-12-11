@@ -17,5 +17,6 @@ process.env.MAIL_SETTINGS_FILE = path.join(
     require('node:os').tmpdir(),
     'mathsite-mail-test-' + require('node:crypto').randomUUID() + '.json',
 );
+delete process.env.MASTER_USER_ID;
 delete process.env.HLS_DIR;
 delete process.env.DB_SSL_CA;

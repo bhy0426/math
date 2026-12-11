@@ -39,6 +39,25 @@ export function useResource(url, scope = '') {
     };
 }
 
+export function usePagedResource(url, scope = '') {
+    const [location, setLocation] = useState({ url, page: 1 });
+    const page = location.url === url ? location.page : 1;
+    const resource = useResource(
+        url ? `${url}${url.includes('?') ? '&' : '?'}page=${page}` : null,
+        scope,
+    );
+    const empty = resource.data?.pagination?.count === 0;
+    useEffect(() => {
+        if (empty && page > 1) setLocation({ url, page: page - 1 });
+    }, [url, page, empty]);
+    return {
+        ...resource,
+        page,
+        hasNext: resource.data?.pagination?.hasNext,
+        changePage: (next) => setLocation({ url, page: next }),
+    };
+}
+
 // 저장·삭제 요청의 처리 중 상태와 결과 문구를 공통으로 관리한다.
 export function useAction() {
     const [message, setMessage] = useState('');

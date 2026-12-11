@@ -2,6 +2,8 @@ const assert = require('node:assert/strict');
 const {
     sequelize,
     SocialAccount,
+    WebSession,
+    ManagementPolicy,
     MemberField,
     Group,
     GroupMember,
@@ -23,7 +25,9 @@ async function resetData() {
     assert.equal(sequelize.config.database, 'mathsite_test');
     assert.ok(['localhost', '127.0.0.1'].includes(sequelize.config.host));
     await initialize();
+    await ManagementPolicy.update({ master_user_id: null }, { where: { id: 1 } });
     for (const model of [
+        WebSession,
         SocialAccount,
         MemberField,
         GroupMember,

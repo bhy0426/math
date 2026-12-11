@@ -79,6 +79,37 @@ describe('회원 그룹과 강의 시청 권한 일괄 관리', () => {
             }
         }
     });
+    it('그룹 배정 후보를 페이지로 나누고 전체 선택과 활성 소속을 보존한다', async () => {
+        const url = await newGroup('페이지 배정반', [member.id]);
+        const id = url.split('/').pop();
+        const members = '/manager/users?groupId=' + id;
+        try {
+            await member.update({ status: 'suspended' });
+            const second = await admin('GET', members + '&page=2&limit=1');
+            const first = await admin('GET', members + '&page=1&limit=1');
+            assert.equal(first.status, 200);
+            assert.equal(second.status, 200);
+            const eligible = (await admin('GET', members + '&idsOnly=1')).json.userIds;
+            assert.ok(eligible.includes(member.id));
+            assert.ok(eligible.includes(other.id));
+            assert.ok(!eligible.includes(owner.id));
+            assert.deepEqual(
+                [...first.json.users, ...second.json.users].map((row) => row.id),
+                eligible.slice(0, 2),
+            );
+            assert.deepEqual((await admin('GET', members + '&scope=active')).json.users, []);
+            await member.update({ status: 'active' });
+            assert.ok(
+                (await admin('GET', members + '&scope=active')).json.users.some(
+                    (row) => row.id === member.id,
+                ),
+            );
+            assert.equal((await student('GET', members + '&idsOnly=1')).status, 403);
+        } finally {
+            await member.update({ status: 'active' });
+            await admin('DELETE', url);
+        }
+    });
     it('그룹 생성·이름 변경·중복 거절·삭제를 처리한다', async () => {
         assert.equal((await admin('POST', path, { name: '   ' })).status, 400);
         const url = await newGroup('초급반');

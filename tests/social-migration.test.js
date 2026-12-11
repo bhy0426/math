@@ -16,6 +16,7 @@ process.env.TEST_PASSWORD = crypto.randomBytes(24).toString('hex');
 const { sequelize, SocialAccount, User } = require('../src/models');
 const { resetData } = require('./reset-data');
 const { migrateSocialAccounts } = require('../database/migrate-social-accounts');
+const { migrate } = require('../database/migrate');
 const { createSocialRepository } = require('../src/modules/auth/social.repository');
 const mapping = sequelize.getQueryInterface();
 const legacyTables = [
@@ -98,6 +99,22 @@ describe('소셜 계정 테이블 이관과 기존 연결 규칙', () => {
             assert.ok(path.basename(testDirectory).startsWith('mathsite-social-migration-'));
             await fs.rm(testDirectory, { recursive: true, force: true });
         }
+    });
+
+    it('기존 소셜 ID를 보존하면서 대소문자를 구분하도록 재실행 가능하게 이관한다', async () => {
+        await mapping.changeColumn('social_accounts', 'provider_user_id', {
+            type: DataTypes.STRING(255),
+            allowNull: false,
+        });
+        const google = createSocialRepository('google');
+        await google.createLink(scopeA, 'CaseSensitive', studentId);
+        assert.equal((await google.findAccount(scopeA, 'casesensitive')).id, studentId);
+        await migrate();
+        await migrate();
+        assert.equal((await google.findAccount(scopeA, 'CaseSensitive')).id, studentId);
+        assert.equal(await google.findAccount(scopeA, 'casesensitive'), undefined);
+        await google.createLink(scopeA, 'casesensitive', viewerId);
+        assert.equal((await google.findAccount(scopeA, 'casesensitive')).id, viewerId);
     });
 
     it('구형 테이블이 없는 DB에서는 회원과 소셜 연결을 변경하지 않는다', async () => {

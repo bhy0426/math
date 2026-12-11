@@ -1,6 +1,6 @@
 const { sequelize, Lecture, LectureAccess } = require('../../models');
 const { parsePositiveInteger, fail } = require('../../shared/helpers');
-const { findUser } = require('../auth/account');
+const { findUser } = require('../user/account');
 const { accessPeriod } = require('../courses/access');
 
 async function listAccess(userId) {

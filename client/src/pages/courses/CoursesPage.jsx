@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../../shared/auth';
-import { Field, Form, Page } from '../../shared/components';
-import { useResource } from '../../shared/hooks';
+import { Field, Form, Page, Pagination } from '../../shared/components';
+import { usePagedResource, useResource } from '../../shared/hooks';
 import CourseEditor from './CourseEditor';
 import LectureEditor from './LectureEditor';
 
@@ -40,7 +40,7 @@ function SearchForm({ label, onSearch }) {
 
 function CourseList({ editing, editToggle }) {
     const [search, setSearch] = useState('');
-    const courses = useResource('/courses?q=' + encodeURIComponent(search));
+    const courses = usePagedResource('/courses?q=' + encodeURIComponent(search));
     return (
         <Page title="강좌 목록" slug="courses" message={courses.error}>
             <div className="section-toolbar">
@@ -83,6 +83,7 @@ function CourseList({ editing, editToggle }) {
                     </tbody>
                 </table>
             </div>
+            <Pagination list={courses} />
             {courses.data?.courses.length === 0 && (
                 <p>{search ? '검색 결과가 없습니다.' : '볼 수 있는 강좌가 없습니다.'}</p>
             )}
@@ -94,7 +95,7 @@ function CourseDetail({ courseId, editing, editToggle }) {
     const [search, setSearch] = useState('');
     const base = `/courses/${courseId}`;
     const course = useResource(base);
-    const lectures = useResource(
+    const lectures = usePagedResource(
         course.data ? `${base}/lectures?q=${encodeURIComponent(search)}` : null,
     );
     const processing =
@@ -142,6 +143,7 @@ function CourseDetail({ courseId, editing, editToggle }) {
                                 </li>
                             ))}
                         </ul>
+                        <Pagination list={lectures} />
                         {lectures.data?.lectures.length === 0 && (
                             <p>{search ? '검색 결과가 없습니다.' : '표시할 강의가 없습니다.'}</p>
                         )}

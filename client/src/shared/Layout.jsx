@@ -10,7 +10,7 @@ import { currentPage, mainNavigation } from './site-navigation';
 
 // 사이트 전체의 배치와 메뉴만 구성한다. 공용 입력/페이지 컴포넌트에서는 이 파일을 참조하지 않는다.
 export default function Layout({ children }) {
-    const { user, changeSession, fields, error, emailEnabled } = useAuth();
+    const { user, changeSession, fields, error } = useAuth();
     const viewer = user ? `${user.id}:${user.canManage}` : 'guest';
     const action = useAction();
     const navigate = useNavigate();
@@ -18,7 +18,7 @@ export default function Layout({ children }) {
     const [params] = useSearchParams();
     const page = currentPage(location.pathname);
     const managing = page.to === '/manager' && user?.canManage;
-    const manager = managerNavigation(emailEnabled, params.get('tab') || undefined);
+    const manager = managerNavigation(params.get('tab') || undefined);
     const breadcrumb = managing ? manager.active?.label || page.label : page.breadcrumb;
 
     return (

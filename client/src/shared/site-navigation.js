@@ -15,9 +15,7 @@ export const mainNavigation = pages.filter((page) => page.main);
 
 export function currentPage(pathname) {
     const path = pathname.replace(/\/+$/, '') || '/';
-    const page = pages.find(
-        ({ to }) => path === to || (to !== '/' && path.startsWith(to + '/')),
-    );
+    const page = pages.find(({ to }) => path === to || (to !== '/' && path.startsWith(to + '/')));
     let breadcrumb = page?.label || '페이지';
     if (page?.to === '/courses' && path !== page.to) {
         breadcrumb = path.includes('/lectures/') ? '강의 시청' : '강좌 상세';

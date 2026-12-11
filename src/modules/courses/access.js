@@ -40,18 +40,34 @@ async function getCourse(courseId, user) {
 }
 
 async function getLecture(courseId, lectureId, user) {
-    await getCourse(courseId, user);
-    const lecture = await Lecture.findOne({
-        where: { id: parsePositiveInteger(lectureId), course_id: parsePositiveInteger(courseId) },
-    });
-    if (!lecture) fail(404, '해당 강좌의 강의가 아닙니다.');
-    if (!user.canManage) {
-        const grant = await LectureAccess.findOne({
-            where: { ...accessWhere(user.id), lecture_id: lecture.id },
+    const course = parsePositiveInteger(courseId);
+    const id = parsePositiveInteger(lectureId);
+    const scope = { id, course_id: course };
+    if (user.canManage) {
+        const lecture = await Lecture.findOne({ where: scope });
+        if (lecture) return lecture;
+    } else {
+        const lecture = await Lecture.findOne({
+            where: { ...scope, is_published: true },
+            include: [
+                { model: Course, as: 'course', where: { is_published: true }, attributes: [] },
+                {
+                    model: LectureAccess,
+                    as: 'access',
+                    where: accessWhere(user.id),
+                    attributes: [],
+                },
+            ],
+            subQuery: false,
         });
-        if (!lecture.is_published || !grant) fail(403, '이 강의의 시청 권한이 없습니다.');
+        if (lecture) return lecture;
     }
-    return lecture;
+
+    // Keep the previous 404/403 distinction when the fast authorized lookup misses.
+    await getCourse(course, user);
+    if (!user.canManage && (await Lecture.count({ where: scope })))
+        fail(403, '이 강의의 시청 권한이 없습니다.');
+    fail(404, '해당 강좌의 강의가 아닙니다.');
 }
 
 function publicLecture(lecture) {

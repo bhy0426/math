@@ -7,7 +7,11 @@ module.exports = class SocialAccount extends Model {
             {
                 provider: { type: DataTypes.ENUM('kakao', 'google'), primaryKey: true },
                 app_key_hash: { type: DataTypes.CHAR(64), primaryKey: true },
-                provider_user_id: { type: DataTypes.STRING(255), primaryKey: true },
+                provider_user_id: {
+                    type: DataTypes.STRING(255).BINARY,
+                    primaryKey: true,
+                    comment: 'Case-sensitive provider identifier',
+                },
                 user_id: required(DataTypes.INTEGER.UNSIGNED),
                 // 카카오는 앱별로, 구글은 모든 앱을 통틀어 회원당 한 계정만 연결한다.
                 user_scope: required(DataTypes.STRING(64)),

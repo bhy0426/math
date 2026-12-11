@@ -1,6 +1,8 @@
 const { Model, DataTypes } = require('sequelize');
 const { primaryId, required, createdAt } = require('./attributes');
 
+const videoStatuses = ['NO_VIDEO', 'ORIGINAL', 'PROCESSING', 'READY', 'FAILED'];
+
 module.exports = class Lecture extends Model {
     static init(sequelize) {
         return super.init(
@@ -23,6 +25,9 @@ module.exports = class Lecture extends Model {
                 tableName: 'lectures',
                 timestamps: false,
                 freezeTableName: true,
+                indexes: [
+                    { name: 'lectures_course_position', fields: ['course_id', 'position', 'id'] },
+                ],
             },
         );
     }
@@ -36,3 +41,5 @@ module.exports = class Lecture extends Model {
         });
     }
 };
+
+module.exports.videoStatuses = videoStatuses;

@@ -2,7 +2,7 @@ const crypto = require('node:crypto');
 const { fail, parseRequiredText } = require('../../shared/helpers');
 const { sequelize, Role, User } = require('../../models');
 const { hashPassword } = require('./password');
-const { findUser, publicUser } = require('./account');
+const { findUser, publicUser } = require('../user/account');
 const { saveSession, regenerateSession, loginSession } = require('./session');
 const { listFields, validateFields } = require('../user/member-fields.service');
 const {
@@ -11,10 +11,6 @@ const {
     requireProviderProof,
     proofMatches,
 } = require('./login-options.service');
-
-function usesEmailSignup(fields) {
-    return fields.some((field) => field.key === 'email' && field.enabled);
-}
 
 // 공급자별 통신·저장소를 받아 공통 인증 흐름을 만든다.
 function createSocialService(name, getConfig, client, accounts) {
@@ -32,9 +28,7 @@ function createSocialService(name, getConfig, client, accounts) {
             configured,
             available,
             revision,
-            registrationRequired: Boolean(
-                available && validPending(req, provider) && !usesEmailSignup(await listFields()),
-            ),
+            registrationRequired: Boolean(available && validPending(req, provider)),
             linked: Boolean(
                 available &&
                 req.user &&
@@ -94,7 +88,7 @@ function createSocialService(name, getConfig, client, accounts) {
         );
         const result = await sequelize.transaction(async (transaction) => {
             const options = { transaction, lock: transaction.LOCK.UPDATE };
-            const fields = await listFields(options);
+            await listFields(options);
             const current = await requireProviderProof(name, flow, options);
             if (flow.mode === 'link') {
                 const account = await findUser(flow.userId, options);
@@ -133,7 +127,6 @@ function createSocialService(name, getConfig, client, accounts) {
                 if (account.status !== 'active') return { redirect: `/login?${name}=approval` };
                 return { login: account, redirect: '/courses' };
             }
-            if (usesEmailSignup(fields)) return { registration: null, redirect: '/register' };
             return {
                 registration: {
                     appKeyHash: current.config.appKeyHash,
@@ -158,10 +151,14 @@ function createSocialService(name, getConfig, client, accounts) {
             const options = { transaction, lock: transaction.LOCK.UPDATE };
             const fields = await listFields(options);
             const provider = await requireProvider(name, options);
-            if (usesEmailSignup(fields)) fail(404, '등록되지 않은 API입니다.');
             const pending = validPending(req, provider);
             if (!pending || req.user) fail(400, '소셜 인증 후 10분 안에 가입 정보를 입력하세요.');
-            const values = await validateFields(body, { fields, transaction });
+            if (Object.keys(body).length !== 1 || !Object.hasOwn(body, 'nickname'))
+                fail(400, '닉네임만 입력해 주세요.');
+            const values = await validateFields(body, {
+                fields: fields.filter((field) => field.key === 'nickname'),
+                transaction,
+            });
             const role = await Role.findOne({ where: { code: 'student' }, transaction });
             const account = await User.create(
                 {

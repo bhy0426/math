@@ -19,6 +19,7 @@ module.exports = class Board extends Model {
                 tableName: 'boards',
                 timestamps: false,
                 freezeTableName: true,
+                indexes: [{ name: 'boards_pinned_order', fields: ['is_pinned', 'id', 'title'] }],
             },
         );
     }

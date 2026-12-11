@@ -1,23 +1,17 @@
 const { Op } = require('sequelize');
-const {
-    sequelize,
-    MemberField,
-    User,
-    Role,
-    SocialAccount,
-    SignupCode,
-    PasswordReset,
-} = require('../../models');
+const { sequelize, MemberField, User, Role, SocialAccount } = require('../../models');
 const { fail } = require('../../shared/helpers');
-const { listFields, validateFieldSettings } = require('../user/member-fields.service');
+const {
+    listFields,
+    validateFieldSettings,
+    legacyEmailLoginEnabled,
+} = require('../user/member-fields.service');
 const {
     listProviderOptions,
     publicProviders,
     validateProviderSettings,
     canUsePassword,
 } = require('../auth/login-options.service');
-const { canSendResetEmail } = require('../mail/transport');
-const { cancelVerification } = require('../mail/sender.service');
 
 async function readSettings() {
     return sequelize.transaction(async (transaction) => ({
@@ -36,31 +30,18 @@ async function checkRemainingLogin(current, next, transaction, actorId) {
         lock: transaction.LOCK.UPDATE,
     });
     const links = await SocialAccount.findAll({ transaction });
-    const resets = await PasswordReset.findAll({
-        where: { used_at: null, expires_at: { [Op.gt]: new Date() } },
-        attributes: ['user_id'],
-        transaction,
-    });
+    const allowsLegacyLogin = await legacyEmailLoginEnabled({ transaction });
     const actor = users.find((account) => account.id === actorId);
     if (actorId && (!actor || actor.status !== 'active' || !actor.roleRecord.can_manage))
         fail(403, '관리자만 변경할 수 있습니다.');
     function canLogin(account, settings) {
         const accounts = links.filter((link) => link.user_id === account.id);
-        if (
-            account.email &&
-            resets.some((reset) => reset.user_id === account.id) &&
-            settings.fields.some((field) => field.key === 'email' && field.enabled)
-        )
-            return true;
         const password = canUsePassword(account, accounts.length > 0) && account.password_hash;
         if (
             password &&
-            settings.fields.some(
-                (field) =>
-                    ['username', 'email'].includes(field.key) &&
-                    field.enabled &&
-                    account[field.key],
-            )
+            ((allowsLegacyLogin && account.email) ||
+                (account.username &&
+                    settings.fields.some((field) => field.key === 'username' && field.enabled)))
         )
             return true;
         return settings.providers.some(
@@ -118,13 +99,10 @@ async function editFields(body, actorId) {
             };
         });
         if (
-            !fields.find((field) => field.key === 'email').enabled &&
+            currentProviders.some((provider) => provider.available) &&
             !nextProviders.some((provider) => provider.available)
         )
-            fail(
-                409,
-                '이메일을 끄려면 연결 설정을 완료한 카카오 또는 구글 로그인 하나를 켜 두세요.',
-            );
+            fail(409, '신규 가입에 사용할 카카오 또는 구글 로그인 하나를 켜 두세요.');
         await checkRemainingLogin(
             { fields: currentFields, providers: currentProviders },
             { fields, providers: nextProviders },
@@ -144,20 +122,12 @@ async function editFields(body, actorId) {
             })),
             { updateOnDuplicate: ['enabled', 'revision'], transaction },
         );
-        if (!fields.find((field) => field.key === 'email').enabled) {
-            // 껐다 켜도 이전 메일 인증이 부활하지 않는다. 회원 정보는 변경하지 않는다.
-            await SignupCode.destroy({ where: {}, transaction });
-            await PasswordReset.destroy({ where: { used_at: null }, transaction });
-        }
         return publicProviders(nextProviders);
     });
-    if (!fields.find((field) => field.key === 'email').enabled) cancelVerification();
     return {
         message: '가입·로그인 설정 저장 완료',
         fields,
         providers,
-        canRequestResetEmail:
-            fields.some((field) => field.key === 'email' && field.enabled) && canSendResetEmail(),
     };
 }
 

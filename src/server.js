@@ -6,6 +6,7 @@ const { sequelize, isConnectionLimit } = require('./database');
 const { configureFrontend } = require('./frontend');
 const { resumeConversions } = require('./modules/courses/video');
 const { initialize } = require('../scripts/init-db');
+const { removeExpiredSessions } = require('./modules/auth/session-store');
 const port = Number(process.env.PORT) || 3000;
 const server = http.createServer(app);
 
@@ -45,6 +46,15 @@ async function start() {
     app.locals.dbRetrySeconds = 0;
     app.locals.dbStartupMessage = undefined;
     if (!server.listening) await serve();
+    const cleanup = setInterval(
+        () => {
+            removeExpiredSessions().catch((error) =>
+                console.error('만료 세션 정리 실패:', error.original?.code || error.name),
+            );
+        },
+        15 * 60 * 1000,
+    ).unref();
+    server.once('close', () => clearInterval(cleanup));
     console.log(`MathSite: http://localhost:${port} (MySQL 연결 완료)`);
 }
 

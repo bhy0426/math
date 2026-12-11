@@ -3,7 +3,7 @@ const { requireLogin, requireManagementAccess } = require('../../shared/helpers'
 const service = require('./service');
 
 router.use(requireLogin);
-router.get('/qna', async (req, res) => res.json(await service.list(req.user)));
+router.get('/qna', async (req, res) => res.json(await service.list(req.user, req.query)));
 router.post('/qna', async (req, res) =>
     res.status(201).json(await service.create(req.body, req.user)),
 );

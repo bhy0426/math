@@ -22,16 +22,6 @@ function client() {
     return httpClient(() => base);
 }
 
-async function configureEmail(enabled) {
-    const response = await admin('PATCH', '/manager/member-fields', {
-        fields: ['username', 'nickname', 'email'].map((key) => ({
-            key,
-            enabled: key !== 'email' || enabled,
-        })),
-    });
-    assert.equal(response.status, 200);
-}
-
 async function passwordLogin(request, email) {
     const result = await request('POST', '/auth/login', {
         email,
@@ -107,9 +97,7 @@ describe('카카오 로그인 통합 테스트', function () {
         )[0].id;
     });
 
-    afterEach(async () => {
-        await configureEmail(true);
-    });
+    afterEach(async () => {});
 
     after(async () => {
         globalThis.fetch = nativeFetch;
@@ -193,14 +181,12 @@ describe('카카오 로그인 통합 테스트', function () {
         assert.equal((await request('GET', '/auth/status')).json.loggedIn, false);
     });
 
-    it('이메일 OFF: 최초 카카오 인증 → 아이디·닉네임 → 승인 대기, 권한 위조 금지', async () => {
-        await configureEmail(false);
+    it('최초 카카오 인증 → 닉네임 → 승인 대기, 추가 가입 항목 거절', async () => {
         const request = client();
         assert.equal(
             (
                 await request('POST', '/auth/kakao/register', {
                     nickname: '불가',
-                    username: 'kakao_student',
                 })
             ).status,
             400,
@@ -211,21 +197,23 @@ describe('카카오 로그인 통합 테스트', function () {
         assert.equal(
             (
                 await request('POST', '/auth/kakao/register', {
-                    nickname: '사칭',
-                    username: 'admin',
+                    nickname: '시청 허용 학생',
                 })
             ).status,
             409,
         );
         assert.equal(await SocialAccount.count({ where: { provider: 'kakao' } }), 0);
-        const created = await request('POST', '/auth/kakao/register', {
+        const rejected = await request('POST', '/auth/kakao/register', {
             nickname: '카카오 학생',
-            username: 'kakao_student',
             role: 'admin',
             kakaoId: 'forged',
         });
+        assert.equal(rejected.status, 400);
+        const created = await request('POST', '/auth/kakao/register', { nickname: '카카오 학생' });
         assert.equal(created.status, 201);
-        assert.equal((await User.findByPk(created.json.user.id)).email, null);
+        const stored = await User.findByPk(created.json.user.id);
+        assert.equal(stored.email, null);
+        assert.equal(stored.username, null);
         assert.equal(created.json.user.status, 'pending');
         assert.equal((await request('GET', '/auth/status')).json.loggedIn, false);
         assert.equal(
@@ -269,7 +257,7 @@ describe('카카오 로그인 통합 테스트', function () {
         );
     });
 
-    it('관리자는 이메일 인증 후 연결, 카카오 재로그인에도 기존 관리자 유지', async () => {
+    it('기존 관리자는 비밀번호 로그인 후 연결, 카카오 재로그인에도 기존 관리자 유지', async () => {
         const request = client();
         assert.equal((await request('GET', '/auth/kakao/link')).status, 401);
         await passwordLogin(request, 'admin@mathsite.local');
@@ -294,7 +282,10 @@ describe('카카오 로그인 통합 테스트', function () {
         process.env.KAKAO_REST_API_KEY = 'different-synthetic-app';
         try {
             const request = client();
-            assert.equal((await authorize(request, 200001)).headers.get('location'), '/register');
+            assert.equal(
+                (await authorize(request, 200001)).headers.get('location'),
+                '/register?kakao=register',
+            );
             assert.equal((await request('GET', '/auth/status')).json.loggedIn, false);
         } finally {
             process.env.KAKAO_REST_API_KEY = key;
@@ -313,7 +304,6 @@ describe('카카오 로그인 통합 테스트', function () {
     });
 
     it('Long 회원번호를 반올림하지 않고 저장하고 완료 callback 재사용을 차단', async () => {
-        await configureEmail(false);
         const request = client();
         const state = await start(request);
         const code = crypto.randomUUID();
@@ -327,7 +317,6 @@ describe('카카오 로그인 통합 테스트', function () {
             (
                 await request('POST', '/auth/kakao/register', {
                     nickname: '큰 ID 학생',
-                    username: 'kakao_large',
                 })
             ).status,
             201,

@@ -1,14 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { useAuth } from '../../shared/auth';
 import { managerNavigation, managerTabPath } from './navigation';
 
 // 링크는 기존 주소를 사용한다. React Router의 미저장 편집 확인도 그대로 거친다.
 export default function ManagerMenu() {
-    const { emailEnabled } = useAuth();
     const location = useLocation();
     const [params] = useSearchParams();
-    const { items, active } = managerNavigation(emailEnabled, params.get('tab') || undefined);
+    const { items, active } = managerNavigation(params.get('tab') || undefined);
     const [open, setOpen] = useState(false);
     const root = useRef(null);
     const trigger = useRef(null);

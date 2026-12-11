@@ -203,12 +203,9 @@ export function AuthProvider({ children }) {
                 reloadAuth,
                 fields: configuration?.fields,
                 providers: configuration?.providers || [],
-                emailEnabled:
-                    configuration?.fields.some((field) => field.key === 'email' && field.enabled) ??
-                    false,
                 fieldsReady: !checkingFields && Boolean(configuration),
-                canRequestResetEmail:
-                    !checkingFields && configuration?.canRequestResetEmail === true,
+                passwordLoginEnabled:
+                    !checkingFields && configuration?.passwordLoginEnabled === true,
             }}
         >
             {children}

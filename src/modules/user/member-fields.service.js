@@ -1,6 +1,6 @@
 const { MemberField, User } = require('../../models');
-const { Op, Validator } = require('sequelize');
-const { fail, parseRequiredText, email, username } = require('../../shared/helpers');
+const { Op } = require('sequelize');
+const { fail, parseRequiredText, username } = require('../../shared/helpers');
 
 const definitions = [
     { key: 'username', label: '아이디', validate: username },
@@ -9,29 +9,20 @@ const definitions = [
         label: '닉네임',
         validate: (value) => parseRequiredText(value, '닉네임', 80),
     },
-    { key: 'email', label: '이메일', validate: memberEmail },
 ];
-
-function memberEmail(value) {
-    const address = email(value);
-    if (!Validator.isEmail(address)) fail(400, '이메일 형식을 확인하세요.');
-    return address;
-}
 
 async function listFields(options = {}) {
     const saved = await MemberField.findAll({ ...options, order: [['key', 'ASC']] });
     return definitions.map(({ key, label }) => ({
         key,
         label,
-        enabled: saved.find((row) => row.key === key)?.enabled ?? true,
+        enabled: key === 'nickname' || (saved.find((row) => row.key === key)?.enabled ?? true),
     }));
 }
 
-async function requireEmailFields(options = {}) {
-    const fields = await listFields(options);
-    if (!fields.some((field) => field.key === 'email' && field.enabled))
-        fail(404, '등록되지 않은 API입니다.');
-    return fields;
+// 이미 저장된 이메일을 로그인 정보로 쓰던 계정의 호환 경로다.
+async function legacyEmailLoginEnabled(options = {}) {
+    return (await MemberField.findByPk('email', options))?.enabled ?? true;
 }
 
 async function ensureFieldDefaults() {
@@ -52,7 +43,7 @@ function validateFieldSettings(body) {
         !Array.isArray(body.fields) ||
         body.fields.length !== definitions.length
     )
-        fail(400, '아이디·닉네임·이메일 설정을 모두 보내세요.');
+        fail(400, '아이디·닉네임 설정을 모두 보내세요.');
     const keys = new Set();
     for (const field of body.fields) {
         if (
@@ -65,8 +56,8 @@ function validateFieldSettings(body) {
             fail(400, '올바르지 않은 회원 항목 설정입니다.');
         keys.add(field.key);
     }
-    if (!body.fields.some((field) => ['username', 'email'].includes(field.key) && field.enabled))
-        fail(400, '비밀번호 로그인에 사용할 아이디 또는 이메일 하나는 켜 두세요.');
+    if (!body.fields.some((field) => field.key === 'nickname' && field.enabled))
+        fail(400, '신규 가입에 사용하는 닉네임은 끌 수 없습니다.');
     const fields = definitions.map(({ key, label }) => ({
         key,
         label,
@@ -79,22 +70,31 @@ async function validateFields(body, { partial = false, currentUser, fields, tran
     fields ??= await listFields({ transaction });
     const values = {};
     for (const field of fields) {
-        if (!field.enabled) {
-            if (body[field.key] !== undefined) fail(400, '입력 항목을 확인하고 다시 제출하세요.');
-            continue;
-        }
-        if (partial && body[field.key] === undefined) continue;
-        const key = field.key;
-        const value = definitions.find((row) => row.key === key).validate(body[key]);
-        if (value !== currentUser?.[key]) {
-            const where = { [key]: value };
-            if (currentUser) where.id = { [Op.ne]: currentUser.id };
-            if (await User.count({ where, transaction }))
-                fail(409, `이미 사용 중인 ${field.label}입니다.`);
-        }
-        values[key] = value;
+        const value = readMemberField(body, field, partial);
+        if (value === undefined) continue;
+        await requireUniqueField(field, value, currentUser, transaction);
+        values[field.key] = value;
     }
     return values;
+}
+
+function readMemberField(body, field, partial) {
+    const value = body[field.key];
+    if (!field.enabled) {
+        if (value !== undefined) fail(400, '입력 항목을 확인하고 다시 제출하세요.');
+        return;
+    }
+    if (partial && value === undefined) return;
+    const rule = definitions.find(({ key }) => key === field.key);
+    return rule.validate(value);
+}
+
+async function requireUniqueField(field, value, currentUser, transaction) {
+    if (value === currentUser?.[field.key]) return;
+    const where = { [field.key]: value };
+    if (currentUser) where.id = { [Op.ne]: currentUser.id };
+    if (await User.findOne({ attributes: ['id'], where, transaction }))
+        fail(409, `이미 사용 중인 ${field.label}입니다.`);
 }
 
 function selectFields(value, fields) {
@@ -106,7 +106,7 @@ function selectFields(value, fields) {
 module.exports = {
     ensureFieldDefaults,
     listFields,
-    requireEmailFields,
+    legacyEmailLoginEnabled,
     validateFieldSettings,
     validateFields,
     selectFields,

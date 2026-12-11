@@ -1,7 +1,9 @@
 const { sequelize } = require('../database');
 const Role = require('./role');
 const User = require('./user');
+const ManagementPolicy = require('./management-policy');
 const SocialAccount = require('./social-account');
+const WebSession = require('./web-session');
 const MemberField = require('./member-field');
 const Group = require('./group');
 const GroupMember = require('./group-member');
@@ -19,7 +21,9 @@ const SignupCode = require('./signup-code');
 const models = {
     Role,
     User,
+    ManagementPolicy,
     SocialAccount,
+    WebSession,
     MemberField,
     Group,
     GroupMember,

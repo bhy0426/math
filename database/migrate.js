@@ -1,5 +1,6 @@
 const { DataTypes, Op, fn, col, where } = require('sequelize');
-const { sequelize, User, Lecture } = require('../src/models');
+const { sequelize, User, Lecture, LectureAccess, SocialAccount } = require('../src/models');
+const { videoStatuses } = require('../src/models/lecture');
 const { migrateSocialAccounts } = require('./migrate-social-accounts');
 
 async function migrate() {
@@ -66,6 +67,9 @@ async function migrate() {
         if (model === User && tables.includes('users')) continue;
         await model.sync();
     }
+    await ensureAccessPeriodConstraint(mapping);
+    await ensureVideoStatusConstraint(mapping);
+    await ensureSocialIdentifierType(mapping);
     const socialAccounts = await migrateSocialAccounts();
     if (tables.includes('users') && !duplicateNicknames) {
         const indexes = await mapping.showIndex('users');
@@ -80,6 +84,69 @@ async function migrate() {
         { where: { video_file: { [Op.ne]: null }, video_status: 'NO_VIDEO' } },
     );
     return { duplicateNicknames, socialAccounts };
+}
+
+async function ensureAccessPeriodConstraint(mapping) {
+    const name = 'lecture_access_valid_period';
+    const table = { tableName: 'lecture_access', schema: sequelize.config.database };
+    const installed = async () => (await mapping.showConstraint(table, name)).length > 0;
+    if (await installed()) return;
+    if (
+        await LectureAccess.findOne({
+            attributes: ['user_id'],
+            where: { expires_at: { [Op.lte]: col('starts_at') } },
+        })
+    ) {
+        const error = new Error('만료일이 시작일보다 이르거나 같은 기존 시청 권한을 확인하세요.');
+        error.code = 'INVALID_EXISTING_LECTURE_ACCESS_PERIOD';
+        throw error;
+    }
+    try {
+        await mapping.addConstraint('lecture_access', {
+            fields: ['expires_at', 'starts_at'],
+            type: 'check',
+            name,
+            where: { expires_at: { [Op.gt]: col('starts_at') } },
+        });
+    } catch (error) {
+        if (!(await installed())) throw error;
+    }
+}
+
+async function ensureVideoStatusConstraint(mapping) {
+    const name = 'lectures_valid_video_status';
+    const table = { tableName: 'lectures', schema: sequelize.config.database };
+    const installed = async () => (await mapping.showConstraint(table, name)).length > 0;
+    if (await installed()) return;
+    if (await Lecture.count({ where: { video_status: { [Op.notIn]: videoStatuses } } })) {
+        const error = new Error('기존 강의의 영상 상태를 확인하세요.');
+        error.code = 'INVALID_EXISTING_VIDEO_STATUS';
+        throw error;
+    }
+    try {
+        await mapping.addConstraint('lectures', {
+            fields: ['video_status'],
+            type: 'check',
+            name,
+            where: { video_status: { [Op.in]: videoStatuses } },
+        });
+    } catch (error) {
+        if (!(await installed())) throw error;
+    }
+}
+
+// Sequelize describeTable does not return each MySQL column's collation.
+// The column comment records that this one-time BINARY conversion was applied.
+async function ensureSocialIdentifierType(mapping) {
+    const name = 'provider_user_id';
+    const expected = SocialAccount.getAttributes()[name];
+    const columns = await mapping.describeTable('social_accounts');
+    if (columns[name].comment === expected.comment) return;
+    await mapping.changeColumn('social_accounts', name, {
+        type: expected.type,
+        allowNull: false,
+        comment: expected.comment,
+    });
 }
 
 module.exports = { migrate };

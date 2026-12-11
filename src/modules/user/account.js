@@ -1,6 +1,6 @@
 const { User, Role } = require('../../models');
 const { parsePositiveInteger } = require('../../shared/helpers');
-const { listFields, selectFields } = require('../user/member-fields.service');
+const { listFields, selectFields } = require('./member-fields.service');
 
 function findUser(userId, options = {}) {
     return User.findByPk(parsePositiveInteger(userId), {

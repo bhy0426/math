@@ -10,22 +10,18 @@ DB 모델은 `src/models/` 안에서 테이블마다 파일 하나로 나뉜다.
 
 1. [화면과 API 구조 지도](docs/code-map.md)에서 수정할 기능을 고른다. 화면은 `client/src`, 서버는 `src`에 있다.
 2. [강좌 페이지](client/src/pages/courses/CoursesPage.jsx)에서 학생과 원장님이 같은 강좌를 여는 흐름을 본다. 원장님이 편집 모드를 켜면 강좌와 영상 편집 도구가 나타난다.
-3. [관리자 화면](client/src/pages/manager/ManagerPage.jsx)에서 회원 관리, 회원 그룹, 가입·로그인 설정, 메일 관리, 메일 발송 탭을 연결한다.
+3. [관리자 화면](client/src/pages/manager/ManagerPage.jsx)에서 회원 관리, 회원 그룹, 가입·로그인 설정 탭을 연결한다.
 4. [API 목록](docs/API.md)과 [파일·함수 안내](docs/functions.md)에서 해당 요청의 서버 코드와 Mocha 테스트를 찾는다.
 
-공통 회원 항목 규칙은 `src/modules/user`, 관리자 설정 저장은 `src/modules/manager`, 발신 계정 등록·메일 전송은 `src/modules/mail`에서 읽는다. 카카오·구글 계정 연결은 `social_accounts` 테이블과 `auth/social.repository.js`를 공유한다. 기존 DB를 새 코드로 실행할 때는 [소셜 계정 이관 절차](docs/HANDOFF.md#소셜-계정-테이블-이관)를 따른다.
+공통 회원 항목 규칙은 `src/modules/user`, 관리자 설정 저장은 `src/modules/manager`에서 읽는다. 카카오·구글 계정 연결은 `social_accounts` 테이블과 `auth/social.repository.js`를 공유한다. 기존 DB를 새 코드로 실행할 때는 [소셜 계정 이관 절차](docs/HANDOFF.md#소셜-계정-테이블-이관)를 따른다.
 
 하연이가 영상 모듈을 연결할 곳은 [영상 입력 폼](client/src/pages/courses/LectureEditor.jsx)과 [재생 컴포넌트](client/src/pages/courses/VideoPlayer.jsx)다. 서버는 [강의 라우터](src/modules/courses/lectures/routes.js)에서 요청을 받아 강좌 소속과 시청 권한을 검사한다.
 
-## 회원과 발신 메일
+## 회원가입과 승인
 
-- **회원 관리**에서 학생을 선택해 가입을 승인하거나 정지하고 회원 정보·역할·강의별 시청 기간을 수정한다.
-- **회원 그룹**에서 반을 만들고 학생을 배정한다. 그룹을 선택한 뒤 일부 학생을 제외하고 선택한 강의의 시청 권한을 일괄 부여·회수할 수 있다.
-- **가입·로그인 설정**에서 아이디·닉네임·이메일과 카카오·구글 로그인의 사용 여부를 함께 저장한다. 회원가입은 켜 둔 항목마다 중복을 확인한다. 이메일이 켜져 있으면 메일 인증, 꺼져 있으면 켜 둔 소셜 계정을 사용한다. 기존 회원의 마지막 로그인 수단을 없애는 설정은 거절한다. [설정 조합·코드 읽는 순서](docs/social-login.md)
-- **메일 관리**와 **메일 발송** 탭은 이메일 사용을 켜면 나타난다. 메일 관리에서 Gmail 또는 네이버 주소와 앱 비밀번호를 입력하고 그 주소에서 받은 코드로 등록한다. 등록한 뒤 탭을 열면 메일 서버 연결을 자동으로 검사한다. [등록·연결 상태 확인](docs/HANDOFF.md)
-- **메일 발송**에서 등록된 발신 주소로 학생 안내를 보낸다. 그룹을 고르고 받지 않을 학생의 체크를 해제한 뒤 제목·본문·최종 수신자를 확인한다. 학생마다 별도 메일을 보낸다.
+카카오 또는 구글 인증을 마친 신규 사용자가 닉네임을 입력하고 중복 확인 후 가입을 신청한다. 관리자가 회원 관리에서 승인하면 로그인할 수 있다. 기존 회원의 비밀번호 로그인과 소셜 계정 연결은 계속 사용할 수 있다. 예전에 로그인에 쓰던 이메일은 기존 계정 인증에만 사용한다.
 
-[인수인계서](docs/HANDOFF.md) · [기말 평가 항목](docs/requirements-status.md) · [카카오·구글 설정](docs/social-login.md)
+학원 관리에는 회원 관리, 회원 그룹, 가입·로그인 설정이 있다. 그룹과 강의 시청 권한은 기존대로 관리할 수 있다. 소셜 공급자 설정과 복구 절차는 [카카오·구글 로그인 안내](docs/social-login.md)에 있다.
 
 ## 현재 페이지에서 내용 편집하기
 
@@ -55,7 +51,7 @@ npm.cmd test
 npm.cmd run format:check
 ```
 
-Mocha 통합 테스트에는 회원 중복 확인과 관리자 발신 계정 교체 검사도 포함된다. Nginx가 설치되지 않은 환경에서는 실제 Nginx 시험 1개가 pending(건너뜀)으로 표시된다. 테스트는 localhost의 `mathsite_test` 자료만 재생성하며 가입 코드는 테스트 편지함에서 확인한다.
+Mocha 통합 테스트에는 닉네임 중복 확인과 소셜 가입·복구 검사도 포함된다. Nginx가 설치되지 않은 환경에서는 실제 Nginx 시험 1개가 pending(건너뜀)으로 표시된다. 테스트는 localhost의 `mathsite_test` 자료만 재생성하며 소셜 인증은 공급자 모의 응답으로 검사한다.
 
 ## 공유
 
