@@ -1,5 +1,5 @@
 const router = require('express').Router();
-const { requireManagementAccess } = require('../../shared/helpers');
+const { requireManagementAccess } = require('../../middleware/authorize');
 const service = require('./service');
 const roles = require('./roles.service');
 const access = require('./lecture-access.service');

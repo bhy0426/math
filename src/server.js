@@ -7,6 +7,7 @@ const { configureFrontend } = require('./frontend');
 const { resumeConversions } = require('./modules/courses/video');
 const { initialize } = require('../scripts/init-db');
 const { removeExpiredSessions } = require('./modules/auth/session-store');
+const { removeExpiredLoginAttempts } = require('./modules/auth/login-limit');
 const port = Number(process.env.PORT) || 3000;
 const server = http.createServer(app);
 
@@ -48,9 +49,14 @@ async function start() {
     if (!server.listening) await serve();
     const cleanup = setInterval(
         () => {
-            removeExpiredSessions().catch((error) =>
-                console.error('만료 세션 정리 실패:', error.original?.code || error.name),
-            );
+            for (const removeExpired of [removeExpiredSessions, removeExpiredLoginAttempts]) {
+                removeExpired().catch((error) =>
+                    console.error(
+                        '만료 인증 데이터 정리 실패:',
+                        error.original?.code || error.name,
+                    ),
+                );
+            }
         },
         15 * 60 * 1000,
     ).unref();

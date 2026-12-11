@@ -7,6 +7,7 @@ const profile = require('../user/service');
 const { getRole } = require('./roles.service');
 const { listPage } = require('../../shared/list-page');
 const { lockManagementPolicy } = require('./management-policy.service');
+const { canLogin, loginLinks, readLoginSettings } = require('../auth/login-options.service');
 
 async function getUser(value) {
     const account = await findUser(value);
@@ -64,7 +65,7 @@ async function userRole(value) {
     return { userId: user.id, roleId: user.roleId, role: user.role, roleName: user.roleName };
 }
 
-async function requireRemainingAdmin(account, changes, policy, transaction) {
+async function requireRemainingAdmin(account, changes, policy, settings, transaction) {
     const removesManagement =
         changes.remove ||
         (changes.status && changes.status !== 'active') ||
@@ -80,17 +81,27 @@ async function requireRemainingAdmin(account, changes, policy, transaction) {
         where: { can_manage: true },
         transaction,
     });
-    const admins = await User.count({
-        where: { status: 'active', role_id: { [Op.in]: managedRoles.map((item) => item.id) } },
+    const admins = await User.findAll({
+        where: {
+            id: { [Op.ne]: account.id },
+            status: 'active',
+            role_id: { [Op.in]: managedRoles.map((item) => item.id) },
+        },
         transaction,
     });
-    if (admins <= 1) fail(409, '마지막 관리자는 삭제·정지·역할 변경할 수 없습니다.');
+    const links = await loginLinks(
+        admins.map((admin) => admin.id),
+        { transaction },
+    );
+    if (!admins.some((admin) => canLogin(admin, links.get(admin.id) || [], settings)))
+        fail(409, '마지막 관리자는 삭제·정지·역할 변경할 수 없습니다.');
 }
 
 async function changeUser(value, changes) {
     const userId = parsePositiveInteger(value);
     await sequelize.transaction(async (transaction) => {
-        // Lock the shared policy first, then only the account being changed.
+        // 로그인 설정을 먼저 읽고 관리자 변경은 정책 행에서 직렬화한다.
+        const settings = await readLoginSettings({ transaction, lock: transaction.LOCK.SHARE });
         const policy = await lockManagementPolicy(transaction);
         const account = await User.findByPk(userId, {
             transaction,
@@ -98,7 +109,7 @@ async function changeUser(value, changes) {
         });
         if (!account) fail(404, '회원이 없습니다.');
         if (changes.role?.id === account.role_id || changes.status === account.status) return;
-        await requireRemainingAdmin(account, changes, policy, transaction);
+        await requireRemainingAdmin(account, changes, policy, settings, transaction);
         if (changes.remove) await account.destroy({ transaction });
         else
             await account.update(

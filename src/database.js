@@ -38,4 +38,11 @@ function isConnectionLimit(error) {
     );
 }
 
-module.exports = { sequelize, isConnectionLimit };
+function isTemporaryDatabaseError(error) {
+    return (
+        ['ER_LOCK_DEADLOCK', 'ER_LOCK_WAIT_TIMEOUT'].includes((error.original || error).code) ||
+        error.name === 'SequelizeConnectionAcquireTimeoutError'
+    );
+}
+
+module.exports = { sequelize, isConnectionLimit, isTemporaryDatabaseError };

@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useAuth } from '../shared/auth';
 import { api } from '../shared/api';
-import { useAction, usePagedResource, useResource } from '../shared/hooks';
+import { useAction, useResource } from '../shared/hooks';
+import useBoardList from './boards/useBoardList';
 import { DeleteButton, Field, Form, Page, Pagination } from '../shared/components';
 
 export default function BoardsPage() {
@@ -9,11 +10,13 @@ export default function BoardsPage() {
     const [selectedId, setSelectedId] = useState(null);
     const [draftKey, setDraftKey] = useState(0);
     const boardPath = selectedId ? '/boards/' + selectedId : '/boards';
-    const list = usePagedResource('/boards');
+    const list = useBoardList();
     const detail = useResource(selectedId ? boardPath : null);
     const selected = detail.data?.board;
     const action = useAction();
+    const draftSubmission = useRef(null);
     function reset() {
+        draftSubmission.current = null;
         setSelectedId(null);
         setDraftKey((value) => value + 1);
         list.reload();
@@ -26,7 +29,12 @@ export default function BoardsPage() {
             popupEnabled: form.has('popupEnabled'),
             isPinned: form.has('isPinned'),
         };
-        return action.run(() => api(method, boardPath, body), reset);
+        if (method === 'PATCH') return action.run(() => api(method, boardPath, body), reset);
+        const draft = JSON.stringify(body);
+        if (draftSubmission.current?.draft !== draft)
+            draftSubmission.current = { draft, key: crypto.randomUUID() };
+        const idempotencyKey = draftSubmission.current.key;
+        return action.run(() => api('POST', boardPath, body, { idempotencyKey }), reset);
     }
     function deleteBoard() {
         return action.run(() => api('DELETE', boardPath), reset);

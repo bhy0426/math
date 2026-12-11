@@ -1,9 +1,9 @@
 const { sequelize, User } = require('../../models');
 const { fail } = require('../../shared/helpers');
-const { findUser, publicUser } = require('../user/account');
+const { findUser } = require('../user/account');
 const { hashPassword, verifyPassword, needsRehash } = require('./password');
 const { loginSession, regenerateSession } = require('./session');
-const { loginIdentifier } = require('./login-limit');
+const { reserveLoginAttempt, finishLoginAttempt } = require('./login-limit');
 const { listFields, legacyEmailLoginEnabled } = require('../user/member-fields.service');
 const {
     listProviderOptions,
@@ -35,7 +35,8 @@ async function passwordIdentifierEnabled(key, options) {
 }
 
 async function login(req, body) {
-    const identifier = loginIdentifier(body);
+    const value = body.identifier ?? body.email;
+    const identifier = typeof value === 'string' ? value.trim().toLowerCase() : '';
     const key = identifier.includes('@') ? 'email' : 'username';
     const invalidLogin = '로그인 정보가 일치하지 않습니다.';
     if (!identifier || identifier.length > (key === 'email' ? 254 : 40)) fail(401, invalidLogin);
@@ -43,6 +44,22 @@ async function login(req, body) {
     const account = await User.findOne({
         where: { [key]: identifier },
     });
+    const attempt = await reserveLoginAttempt(account?.id, identifier);
+    const finish = (succeeded) =>
+        finishLoginAttempt(attempt, succeeded).catch((error) =>
+            console.error('로그인 시도 정리 실패:', error.name),
+        );
+    try {
+        const result = await authenticate(req, body, account, key, identifier, invalidLogin);
+        await finish(true);
+        return result;
+    } catch (error) {
+        if (!error.status || error.status >= 500) await finish(false);
+        throw error;
+    }
+}
+
+async function authenticate(req, body, account, key, identifier, invalidLogin) {
     if (
         !account ||
         account.password_login_enabled === false ||

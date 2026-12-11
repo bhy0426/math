@@ -1,5 +1,6 @@
 const { sequelize, ManagementPolicy, Role, User } = require('../../models');
 const { fail, parsePositiveInteger } = require('../../shared/helpers');
+const { canLogin, loginLinks, readLoginSettings } = require('../auth/login-options.service');
 
 const policyId = 1;
 
@@ -17,6 +18,7 @@ async function initializeManagementPolicy(value = process.env.MASTER_USER_ID) {
     if (!value?.trim()) return;
     const id = parsePositiveInteger(value);
     await sequelize.transaction(async (transaction) => {
+        const settings = await readLoginSettings({ transaction, lock: transaction.LOCK.SHARE });
         const policy = await lockManagementPolicy(transaction);
         if (policy.master_user_id === id) return;
         if (policy.master_user_id !== null)
@@ -26,7 +28,12 @@ async function initializeManagementPolicy(value = process.env.MASTER_USER_ID) {
             lock: transaction.LOCK.UPDATE,
         });
         const role = account && (await Role.findByPk(account.role_id, { transaction }));
-        if (account?.status !== 'active' || !role?.can_manage)
+        const links = await loginLinks([id], { transaction });
+        if (
+            account?.status !== 'active' ||
+            !role?.can_manage ||
+            !canLogin(account, links.get(id) || [], settings)
+        )
             fail(400, 'MASTER_USER_ID에는 로그인 가능한 활성 관리자 번호를 입력하세요.');
         await policy.update({ master_user_id: id }, { transaction });
     });

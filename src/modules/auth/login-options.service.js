@@ -1,7 +1,9 @@
 const { Op } = require('sequelize');
-const { MemberField } = require('../../models');
+const { MemberField, SocialAccount } = require('../../models');
 const { fail } = require('../../shared/helpers');
 const { kakaoConfig, googleConfig } = require('./social.config');
+const { hasPasswordDigest } = require('./password');
+const { listFields, legacyEmailLoginEnabled } = require('../user/member-fields.service');
 
 const definitions = [
     { key: 'kakao', label: '카카오', config: kakaoConfig },
@@ -94,6 +96,48 @@ function canUsePassword(account, hasSocialConnection) {
     );
 }
 
+function canLogin(account, links, settings) {
+    const password =
+        canUsePassword(account, links.length > 0) && hasPasswordDigest(account.password_hash);
+    if (
+        password &&
+        ((settings.legacyEmail && account.email) ||
+            (account.username &&
+                settings.fields.some((field) => field.key === 'username' && field.enabled)))
+    )
+        return true;
+    return settings.providers.some(
+        (provider) =>
+            provider.available &&
+            links.some(
+                (link) =>
+                    link.provider === provider.key &&
+                    link.app_key_hash === provider.config.appKeyHash,
+            ),
+    );
+}
+
+async function readLoginSettings(options) {
+    return {
+        fields: await listFields(options),
+        providers: await listProviderOptions(options),
+        legacyEmail: await legacyEmailLoginEnabled(options),
+    };
+}
+
+async function loginLinks(userIds, options) {
+    const links = await SocialAccount.findAll({
+        ...options,
+        where: { user_id: { [Op.in]: userIds } },
+    });
+    const byUser = new Map();
+    for (const link of links) {
+        if (!byUser.has(link.user_id)) byUser.set(link.user_id, []);
+        byUser.get(link.user_id).push(link);
+    }
+    return byUser;
+}
+
 module.exports = {
     ensureProviderDefaults,
     listProviderOptions,
@@ -103,4 +147,7 @@ module.exports = {
     requireProviderProof,
     proofMatches,
     canUsePassword,
+    canLogin,
+    readLoginSettings,
+    loginLinks,
 };

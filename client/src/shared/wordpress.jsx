@@ -1,3 +1,4 @@
+import { publicWordPressMedia } from './wordpress-media.mjs';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -15,10 +16,7 @@ async function fetchPage(slug) {
     if (!page) return null;
     return {
         title: decodeHtml(page.title.rendered),
-        html: page.content.rendered.replaceAll(
-            'http://127.0.0.1:4001/wp-content/uploads/',
-            '/wp-content/uploads/',
-        ),
+        html: publicWordPressMedia(page.content.rendered),
     };
 }
 

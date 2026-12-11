@@ -1,3 +1,4 @@
+import { publicWordPressMedia } from '../wordpress-media.mjs';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useBlocker } from 'react-router-dom';
 import { RichText } from '@wordpress/block-editor';
@@ -288,10 +289,7 @@ function PageEditing({ session, onClose, onSaved }) {
                             if (event.target.closest('a')) event.preventDefault();
                         }}
                         dangerouslySetInnerHTML={{
-                            __html: raw.replaceAll(
-                                'http://127.0.0.1:4001/wp-content/uploads/',
-                                '/wp-content/uploads/',
-                            ),
+                            __html: publicWordPressMedia(raw),
                         }}
                     />
                     {tools()}

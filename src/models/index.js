@@ -4,6 +4,7 @@ const User = require('./user');
 const ManagementPolicy = require('./management-policy');
 const SocialAccount = require('./social-account');
 const WebSession = require('./web-session');
+const LoginAttempt = require('./login-attempt');
 const MemberField = require('./member-field');
 const Group = require('./group');
 const GroupMember = require('./group-member');
@@ -13,6 +14,7 @@ const Course = require('./course');
 const Lecture = require('./lecture');
 const LectureAccess = require('./lecture-access');
 const Board = require('./board');
+const BoardSubmission = require('./board-submission');
 const Question = require('./question');
 const PasswordReset = require('./password-reset');
 const SignupCode = require('./signup-code');
@@ -24,6 +26,7 @@ const models = {
     ManagementPolicy,
     SocialAccount,
     WebSession,
+    LoginAttempt,
     MemberField,
     Group,
     GroupMember,
@@ -33,6 +36,7 @@ const models = {
     Lecture,
     LectureAccess,
     Board,
+    BoardSubmission,
     Question,
     PasswordReset,
     SignupCode,

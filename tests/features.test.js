@@ -313,6 +313,34 @@ describe('추가 기능과 FFmpeg·Nginx 통합', () => {
         assert.ok(updated.password_hash.startsWith('pbkdf2$sha256$600000$'));
     });
 
+    it('해시 반복값을 바꿔도 기존 비밀번호를 검증하고 더 강한 해시는 낮추지 않는다', async () => {
+        const { execFileSync } = require('node:child_process');
+        const {
+            hashPassword,
+            verifyPassword,
+            needsRehash,
+        } = require('../src/modules/auth/password');
+        const original = await hashPassword('synthetic-test-password');
+        const output = execFileSync(
+            process.execPath,
+            [
+                '-e',
+                `const { hashPassword, verifyPassword, needsRehash } = require('./src/modules/auth/password');
+            (async () => {
+                const existing = process.argv[1];
+                if (!needsRehash(existing) || !(await verifyPassword('synthetic-test-password', existing)))
+                    process.exit(1);
+                console.log(await hashPassword('synthetic-test-password'));
+            })().catch(() => process.exit(1));`,
+                original,
+            ],
+            { env: { ...process.env, PASSWORD_PBKDF2_ITERATIONS: '610000' }, encoding: 'utf8' },
+        ).trim();
+        assert.match(output, /^pbkdf2\$sha256\$610000\$/);
+        assert.equal(await verifyPassword('synthetic-test-password', output), true);
+        assert.equal(needsRehash(output), false);
+    });
+
     it('기존 짧은 비밀번호도 로그인 후 반복 해시로 이전, 신규 짧은 암호는 거절', async () => {
         const short = 'old1';
         const salt = crypto.randomBytes(16).toString('hex');

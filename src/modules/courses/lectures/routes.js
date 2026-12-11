@@ -1,5 +1,5 @@
 const router = require('express').Router({ mergeParams: true });
-const { requireManagementAccess } = require('../../../shared/helpers');
+const { requireManagementAccess } = require('../../../middleware/authorize');
 const { upload } = require('../upload');
 const service = require('./service');
 

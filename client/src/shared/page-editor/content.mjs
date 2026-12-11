@@ -1,3 +1,4 @@
+import { publicWordPressMedia } from '../wordpress-media.mjs';
 import { createBlock, parse, serialize } from '@wordpress/blocks';
 
 // 페이지 본문만 편집한다. 로그인·회원·강좌 기능은 기존 React/API가 담당한다.
@@ -105,10 +106,7 @@ function normalizeImage(block) {
     if (block.name === 'core/image' && typeof block.attributes.url === 'string')
         block.attributes = {
             ...block.attributes,
-            url: block.attributes.url.replace(
-                'http://127.0.0.1:4001/wp-content/uploads/',
-                '/wp-content/uploads/',
-            ),
+            url: publicWordPressMedia(block.attributes.url),
         };
     (block.innerBlocks || []).forEach(normalizeImage);
 }

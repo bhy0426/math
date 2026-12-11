@@ -1,7 +1,7 @@
 const express = require('express');
 const session = require('express-session');
 const health = require('./health');
-const { isConnectionLimit } = require('./database');
+const { isConnectionLimit, isTemporaryDatabaseError } = require('./database');
 const { currentUser, sameOrigin } = require('./middleware/session-user');
 const createSocialRouter = require('./modules/auth/social.routes');
 const socialProviderServices = require('./modules/auth/social-provider-services');
@@ -71,6 +71,10 @@ app.use((req, res) => res.status(404).json({ message: '등록되지 않은 API�
 app.use((error, req, res, next) => {
     if (res.headersSent) return next(error);
     if (isConnectionLimit(error)) return dbBusy(res, 10);
+    if (isTemporaryDatabaseError(error))
+        return dbBusy(res, 2, 'DB에서 다른 작업을 처리 중입니다. 잠시 후 다시 시도하세요.');
+    if (error.status === 429 && Number.isInteger(error.retryAfterSeconds))
+        res.set('Retry-After', String(error.retryAfterSeconds));
     if (error.name === 'SequelizeUniqueConstraintError')
         return res.status(409).json({ message: '이미 사용 중인 값입니다.' });
     if (error.name === 'SequelizeForeignKeyConstraintError')

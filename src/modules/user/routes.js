@@ -1,5 +1,5 @@
 const router = require('express').Router();
-const { requireLogin } = require('../../shared/helpers');
+const { requireLogin } = require('../../middleware/authorize');
 const service = require('./service');
 const { publicUser } = require('./account');
 

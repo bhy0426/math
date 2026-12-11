@@ -15,7 +15,7 @@
         "media:start": "node scripts/nginx.js start",
         "media:stop": "node scripts/nginx.js stop",
         "media:check": "node scripts/nginx.js check",
-        "test": "npm run test:init-db && npm run test:migration && npm run test:api && npm run test:kakao && npm run test:features && npm run test:social && npm run test:registration && npm run test:groups && npm run test:session-store && npm run test:page-editor",
+        "test": "npm run test:init-db && npm run test:migration && npm run test:api && npm run test:kakao && npm run test:features && npm run test:social && npm run test:registration && npm run test:groups && npm run test:board-qa && npm run test:session-store && npm run test:page-editor",
         "format": "prettier --write .",
         "format:check": "prettier --check .",
         "test:init-db": "mocha tests/init-db.test.js",
@@ -27,6 +27,7 @@
         "test:registration": "mocha --timeout 15000 tests/registration-checks.test.js",
         "test:groups": "mocha --timeout 15000 tests/groups.test.js",
         "pretest": "npm run build",
+        "test:board-qa": "mocha --timeout 15000 tests/board-qa.test.js",
         "test:session-store": "mocha --timeout 30000 tests/session-persistence.test.js",
         "test:page-editor": "mocha tests/page-editor.test.js"
     },

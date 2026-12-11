@@ -1,7 +1,6 @@
 const router = require('express').Router();
 const service = require('./service');
 const signup = require('./register.service');
-const { limitPasswordLogin } = require('./login-limit');
 const { clearLoginCookie } = require('./session');
 const { publicUser } = require('../user/account');
 
@@ -17,9 +16,7 @@ router.get('/fields', async (req, res) => res.json(await service.publicConfigura
 router.post('/register/check', async (req, res) =>
     res.json(await signup.checkAvailability(req.body)),
 );
-router.post('/login', limitPasswordLogin, async (req, res) =>
-    res.json(await service.login(req, req.body)),
-);
+router.post('/login', async (req, res) => res.json(await service.login(req, req.body)));
 router.post('/logout', async (req, res) => {
     const result = await service.logout(req);
     clearLoginCookie(req, res);

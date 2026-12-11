@@ -1,5 +1,5 @@
 const { Op } = require('sequelize');
-const { sequelize, MemberField, User, Role, SocialAccount } = require('../../models');
+const { sequelize, MemberField, User, Role } = require('../../models');
 const { fail } = require('../../shared/helpers');
 const {
     listFields,
@@ -10,7 +10,8 @@ const {
     listProviderOptions,
     publicProviders,
     validateProviderSettings,
-    canUsePassword,
+    canLogin,
+    loginLinks,
 } = require('../auth/login-options.service');
 
 async function readSettings() {
@@ -29,34 +30,21 @@ async function checkRemainingLogin(current, next, transaction, actorId) {
         transaction,
         lock: transaction.LOCK.UPDATE,
     });
-    const links = await SocialAccount.findAll({ transaction });
-    const allowsLegacyLogin = await legacyEmailLoginEnabled({ transaction });
+    const links = await loginLinks(
+        users.map((account) => account.id),
+        { transaction },
+    );
+    const legacyEmail = await legacyEmailLoginEnabled({ transaction });
     const actor = users.find((account) => account.id === actorId);
     if (actorId && (!actor || actor.status !== 'active' || !actor.roleRecord.can_manage))
         fail(403, '관리자만 변경할 수 있습니다.');
-    function canLogin(account, settings) {
-        const accounts = links.filter((link) => link.user_id === account.id);
-        const password = canUsePassword(account, accounts.length > 0) && account.password_hash;
-        if (
-            password &&
-            ((allowsLegacyLogin && account.email) ||
-                (account.username &&
-                    settings.fields.some((field) => field.key === 'username' && field.enabled)))
-        )
-            return true;
-        return settings.providers.some(
-            (provider) =>
-                provider.available &&
-                accounts.some(
-                    (link) =>
-                        link.provider === provider.key &&
-                        link.app_key_hash === provider.config.appKeyHash,
-                ),
+    const blocked = users.filter((account) => {
+        const accounts = links.get(account.id) || [];
+        return (
+            canLogin(account, accounts, { ...current, legacyEmail }) &&
+            !canLogin(account, accounts, { ...next, legacyEmail })
         );
-    }
-    const blocked = users.filter(
-        (account) => canLogin(account, current) && !canLogin(account, next),
-    );
+    });
     if (blocked.some((account) => account.id === actorId))
         fail(
             409,

@@ -56,6 +56,8 @@ node -v        # v24.x 가 나오면 프로젝트 Node.js를 쓰는 중
 
 운영 Caddy는 공개 HTTPS 요청의 프로토콜을 Express에 전달한다. Express는 루프백 프록시를 신뢰하고 HTTPS 세션에 `Secure`를 적용한다. 로컬 HTTP 개발 환경에서도 로그인이 가능하다.
 
+WordPress와 Express를 다른 포트로 연결할 때는 WordPress 서비스에도 `MATHSITE_APP_PORT`를 설정한다. WordPress 편집기의 로그인 복귀 주소는 WordPress 홈 주소 설정을 사용한다.
+
 MySQL 세션으로 처음 전환할 때 서버가 `web_sessions`를 준비한다. 이전 메모리 세션으로 접속한 회원은 한 번 다시 로그인한다.
 
 빌드는 운영 화면을 바로 덮어쓴다. 작업 중인 화면 코드가 있으면 다른 사람의 미완성 화면까지 함께 반영될 수 있으니 `git status`로 먼저 확인한다.

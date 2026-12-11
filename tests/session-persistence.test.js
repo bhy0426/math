@@ -177,6 +177,30 @@ describe('MySQL 로그인 세션', function () {
         }
     });
 
+    it('한 회원의 아이디와 이메일이 제한을 공유하고 서버 재시작 뒤에도 유지된다', async () => {
+        await startServer();
+        const guest = client(() => baseUrl);
+        for (let count = 0; count < 8; count++) {
+            const result = await guest('POST', '/auth/login', {
+                identifier: count % 2 ? 'student' : 'student@mathsite.local',
+                password: 'invalid-password',
+            });
+            assert.equal(result.status, 401);
+        }
+        await stopServer();
+        await startServer();
+        for (const identifier of ['student', 'student@mathsite.local']) {
+            const result = await guest('POST', '/auth/login', {
+                identifier,
+                password: process.env.TEST_PASSWORD,
+            });
+            assert.equal(result.status, 429);
+            assert.ok(Number(result.headers.get('retry-after')) > 0);
+        }
+        await login('viewer@mathsite.local');
+        await stopServer();
+    });
+
     it('로그아웃 뒤 늦게 끝난 저장이 폐기한 세션을 복구하지 않는다', async () => {
         const store = new MySqlSessionStore();
         const set = promisify(store.set).bind(store);

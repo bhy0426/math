@@ -1,8 +1,6 @@
+import { publicWordPressMedia } from '../wordpress-media.mjs';
 import apiFetch from '@wordpress/api-fetch';
 import { wordpressRequest } from '../wordpress';
-
-const publicUrl = (url) =>
-    url.replace('http://127.0.0.1:4001/wp-content/uploads/', '/wp-content/uploads/');
 
 // WordPress 기본 사진 도구가 기존 REST API를 사용하도록 연결한다. nonce는 같은 사이트에만 보낸다.
 export function configurePageMedia(session) {
@@ -48,7 +46,7 @@ export async function listPageImages(page, signal) {
 function toEditorMedia(media) {
     return {
         ...media,
-        url: publicUrl(media.source_url),
+        url: publicWordPressMedia(media.source_url),
         alt: media.alt_text || '',
         caption: media.caption?.raw || media.caption?.rendered || '',
         title: media.title?.raw || media.title?.rendered || '',
@@ -57,7 +55,7 @@ function toEditorMedia(media) {
         sizes: Object.fromEntries(
             Object.entries(media.media_details?.sizes || {}).map(([key, value]) => [
                 key,
-                { ...value, url: publicUrl(value.source_url || media.source_url) },
+                { ...value, url: publicWordPressMedia(value.source_url || media.source_url) },
             ]),
         ),
     };

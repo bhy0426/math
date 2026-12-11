@@ -9,6 +9,20 @@ describe('WordPress 기본 편집 도구: 글·사진 저장과 기존 기능 �
     const paragraph = '<!-- wp:paragraph --><p>기존 문단 &amp; 안내</p><!-- /wp:paragraph -->';
     const unknown = '<!-- wp:plugin/special {"id":23} /-->';
 
+    it('WordPress 내부 포트가 달라도 사진 주소를 같은 공개 경로로 연다', async () => {
+        const { publicWordPressMedia } = await import('../client/src/shared/wordpress-media.mjs');
+        assert.equal(
+            publicWordPressMedia(
+                '<img src="http://127.0.0.1:4001/wp-content/uploads/a.jpg"><img src="https://localhost:5444/wp-content/uploads/b.jpg">',
+            ),
+            '<img src="/wp-content/uploads/a.jpg"><img src="/wp-content/uploads/b.jpg">',
+        );
+        assert.equal(
+            publicWordPressMedia('https://images.example.test/wp-content/uploads/a.jpg'),
+            'https://images.example.test/wp-content/uploads/a.jpg',
+        );
+    });
+
     before(async function () {
         // 기본 블록 패키지의 최초 로드도 검사한다. 느린 PC의 준비 시간은 개별 검사와 분리한다.
         this.timeout(60000);

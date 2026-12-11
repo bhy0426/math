@@ -487,7 +487,8 @@ describe('학원 사이트 API 통합 테스트', function () {
         const studentRole = await Role.findOne({ where: { code: 'student' } });
         const master = await User.create({
             nickname: '테스트 마스터',
-            password_hash: 'unused-test-hash',
+            username: 'master_test',
+            password_hash: (await User.findByPk(adminId)).password_hash,
             role_id: managerRole.id,
             status: 'active',
         });
@@ -526,7 +527,8 @@ describe('학원 사이트 API 통합 테스트', function () {
         const original = await User.findByPk(adminId);
         const backup = await User.create({
             nickname: '테스트 관리자',
-            password_hash: 'unused-test-hash',
+            username: 'backup_admin',
+            password_hash: original.password_hash,
             role_id: original.role_id,
             status: 'active',
         });
@@ -553,6 +555,30 @@ describe('학원 사이트 API 통합 테스트', function () {
                 { where: { id: original.id } },
             );
             await backup.destroy();
+        }
+    });
+
+    it('로그인 가능한 수단이 없는 관리자는 마지막 관리자 보호 조건을 충족하지 않는다', async () => {
+        const original = await User.findByPk(adminId);
+        const unavailable = await User.create({
+            nickname: '로그인 수단 없는 관리자',
+            username: 'inactive_credentials',
+            password_hash: 'unused-test-hash',
+            password_login_enabled: true,
+            role_id: original.role_id,
+            status: 'active',
+        });
+        try {
+            await assert.rejects(initializeManagementPolicy(String(unavailable.id)), {
+                status: 400,
+            });
+            const response = await admin('PATCH', '/manager/users/' + adminId + '/status', {
+                status: 'suspended',
+            });
+            assert.equal(response.status, 409);
+            assert.equal((await original.reload()).status, 'active');
+        } finally {
+            await unavailable.destroy();
         }
     });
 

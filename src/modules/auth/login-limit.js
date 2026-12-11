@@ -1,46 +1,56 @@
-const attempts = new Map();
-const attemptLimit = 8;
-const windowMs = 60_000;
-const maxIdentifiers = 4_000;
-let nextCleanup = 0;
+const { createHash } = require('node:crypto');
+const { Op } = require('sequelize');
+const { sequelize, LoginAttempt } = require('../../models');
 
-function loginIdentifier(body) {
-    const value = body.identifier ?? body.email;
-    return typeof value === 'string' ? value.trim().toLowerCase() : '';
+function positiveSetting(value, fallback) {
+    const number = Number(value);
+    return Number.isSafeInteger(number) && number > 0 && number <= 86_400 ? number : fallback;
 }
 
-function limitPasswordLogin(req, res, next) {
-    const now = Date.now();
-    if (now >= nextCleanup) {
-        for (const [key, attempt] of attempts) {
-            if (attempt.expiresAt <= now) attempts.delete(key);
+const attemptLimit = positiveSetting(process.env.LOGIN_ATTEMPT_LIMIT, 8);
+const windowMs = 1000 * positiveSetting(process.env.LOGIN_ATTEMPT_WINDOW_SECONDS, 60);
+
+function reserveLoginAttempt(userId, identifier) {
+    const hash = (text) => createHash('sha256').update(text).digest('hex');
+    // 미등록 식별자는 4,096개 주소로 제한한다. 기존 회원의 제한과는 분리한다.
+    const keyHash =
+        userId == null ? hash('unknown:' + hash(identifier).slice(0, 3)) : hash('user:' + userId);
+    return sequelize.transaction(async (transaction) => {
+        const expiresAt = new Date(Date.now() + windowMs);
+        await LoginAttempt.bulkCreate([{ key_hash: keyHash, count: 0, expires_at: expiresAt }], {
+            updateOnDuplicate: ['key_hash'],
+            transaction,
+        });
+        const attempt = await LoginAttempt.findByPk(keyHash, { transaction });
+        if (attempt.expires_at.getTime() <= Date.now()) {
+            attempt.expires_at = new Date(Date.now() + windowMs);
+            attempt.count = 0;
         }
-        nextCleanup = now + windowMs;
-    }
-    const identifier = loginIdentifier(req.body);
-    const key = identifier.slice(0, 254);
-    let attempt = attempts.get(key);
-    if (!attempt || attempt.expiresAt <= now) {
-        if (!attempt && attempts.size >= maxIdentifiers)
-            return tooManyAttempts(res, nextCleanup - now);
-        attempt = { count: 0, expiresAt: now + windowMs };
-        attempts.set(key, attempt);
-    }
-    if (attempt.count >= attemptLimit) return tooManyAttempts(res, attempt.expiresAt - now);
-    attempt.count++;
-    res.once('finish', () => {
-        if (attempts.get(key) !== attempt) return;
-        if (res.statusCode < 300) attempts.delete(key);
-        else if (res.statusCode >= 500) attempt.count--;
+        if (attempt.count >= attemptLimit) {
+            const error = new Error('로그인 시도가 많습니다. 잠시 후 다시 시도하세요.');
+            error.status = 429;
+            error.retryAfterSeconds = Math.max(
+                1,
+                Math.ceil((attempt.expires_at - Date.now()) / 1000),
+            );
+            throw error;
+        }
+        attempt.count++;
+        await attempt.save({ transaction });
+        return { key_hash: keyHash, expires_at: attempt.expires_at, count: attempt.count };
     });
-    next();
 }
 
-function tooManyAttempts(res, remainingMs) {
-    return res
-        .set('Retry-After', String(Math.max(1, Math.ceil(remainingMs / 1000))))
-        .status(429)
-        .json({ message: '로그인 시도가 많습니다. 잠시 후 다시 시도하세요.' });
+function finishLoginAttempt(attempt, succeeded) {
+    if (succeeded) return LoginAttempt.destroy({ where: attempt });
+    const { key_hash, expires_at } = attempt;
+    return LoginAttempt.decrement('count', {
+        where: { key_hash, expires_at, count: { [Op.gt]: 0 } },
+    });
 }
 
-module.exports = { limitPasswordLogin, loginIdentifier };
+function removeExpiredLoginAttempts() {
+    return LoginAttempt.destroy({ where: { expires_at: { [Op.lte]: new Date() } } });
+}
+
+module.exports = { reserveLoginAttempt, finishLoginAttempt, removeExpiredLoginAttempts };

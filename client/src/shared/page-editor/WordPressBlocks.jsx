@@ -1,3 +1,4 @@
+import { publicWordPressMedia } from '../wordpress-media.mjs';
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import {
     BlockEditorProvider,
@@ -70,12 +71,7 @@ addFilter(
                     className="page-editor-preserved"
                     aria-label="기존 내용 · 읽기 전용"
                     dangerouslySetInnerHTML={{
-                        __html: preserved
-                            .get(props.clientId)
-                            .replaceAll(
-                                'http://127.0.0.1:4001/wp-content/uploads/',
-                                '/wp-content/uploads/',
-                            ),
+                        __html: publicWordPressMedia(preserved.get(props.clientId)),
                     }}
                 />
             );

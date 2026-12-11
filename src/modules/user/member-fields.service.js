@@ -1,9 +1,9 @@
 const { MemberField, User } = require('../../models');
 const { Op } = require('sequelize');
-const { fail, parseRequiredText, username } = require('../../shared/helpers');
+const { fail, parseRequiredText, parseUsername } = require('../../shared/helpers');
 
 const definitions = [
-    { key: 'username', label: '아이디', validate: username },
+    { key: 'username', label: '아이디', validate: parseUsername },
     {
         key: 'nickname',
         label: '닉네임',

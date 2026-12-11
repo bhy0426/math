@@ -3,6 +3,7 @@ const {
     sequelize,
     SocialAccount,
     WebSession,
+    LoginAttempt,
     ManagementPolicy,
     MemberField,
     Group,
@@ -14,6 +15,7 @@ const {
     LectureAccess,
     Question,
     Board,
+    BoardSubmission,
     Lecture,
     Course,
     User,
@@ -28,6 +30,7 @@ async function resetData() {
     await ManagementPolicy.update({ master_user_id: null }, { where: { id: 1 } });
     for (const model of [
         WebSession,
+        LoginAttempt,
         SocialAccount,
         MemberField,
         GroupMember,
@@ -38,6 +41,7 @@ async function resetData() {
         SignupCode,
         LectureAccess,
         Question,
+        BoardSubmission,
         Board,
         Lecture,
         Course,

@@ -39,6 +39,8 @@ npm.cmd run db:init
 npm.cmd run dev
 ```
 
+`LOGIN_ATTEMPT_LIMIT`과 `LOGIN_ATTEMPT_WINDOW_SECONDS`의 기본값은 계정당 60초에 8회다. 로그인 시도는 MySQL에서 관리한다. `PASSWORD_PBKDF2_ITERATIONS`는 600,000~2,000,000 사이에서 지정할 수 있다. 값을 높이면 다음 로그인에서 기존 해시를 검증한 뒤 갱신한다.
+
 기본 주소는 `http://127.0.0.1:3000/`. `npm.cmd start`는 React를 빌드한 뒤 실행한다. 서버 시작 때 필요한 테이블을 확인·준비한다. 중복 회원을 삭제하거나 자동으로 이름을 바꾸는 초기화 코드는 없다.
 
 ## 검사
