@@ -1,10 +1,13 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import {
+    appearanceDefaults,
     canvasWidth,
     canvasHeight,
     maxTextLength,
     maxButtonLength,
 } from '../../../../shared/banner-layout.mjs';
+
+import { rotationHandle } from './bannerGeometry.mjs';
 
 const fonts = {
     sans: 'inherit',
@@ -51,6 +54,13 @@ function TextBox({ box, index, controls, scale }) {
     const picked = controls?.selected.includes(index);
     const writing = controls?.writing === index;
     const button = box.kind === 'button';
+    const { rotation, borderStyle, borderColor, borderWidth, fillOpacity } = {
+        ...appearanceDefaults,
+        ...box,
+    };
+    const alpha = Math.round((fillOpacity * 255) / 100)
+        .toString(16)
+        .padStart(2, '0');
     const style = {
         left: box.x,
         top: box.y,
@@ -62,7 +72,11 @@ function TextBox({ box, index, controls, scale }) {
         textDecoration: box.underline ? 'underline' : 'none',
         textAlign: box.align,
         color: box.color,
-        backgroundColor: box.highlight,
+        transform: rotation ? 'rotate(' + rotation + 'deg)' : undefined,
+        borderStyle,
+        borderWidth,
+        borderColor,
+        backgroundColor: box.highlight === 'transparent' ? 'transparent' : box.highlight + alpha,
     };
 
     // 지정한 크기로 들어가지 않는 긴 문구는 상자 안에 맞춰 표시한다.
@@ -78,7 +92,18 @@ function TextBox({ box, index, controls, scale }) {
             size = Math.max(6, Math.floor(size * 0.9));
             node.style.fontSize = size + 'px';
         }
-    }, [box.size, box.width, box.height, box.text, box.font, box.bold, box.italic, writing]);
+    }, [
+        box.size,
+        box.width,
+        box.height,
+        box.text,
+        box.font,
+        box.bold,
+        box.italic,
+        borderStyle,
+        borderWidth,
+        writing,
+    ]);
 
     return (
         <div
@@ -119,12 +144,32 @@ function TextBox({ box, index, controls, scale }) {
                 </span>
             )}
             {picked && !writing && controls.selected.length === 1 && (
-                <span
-                    className="box-resize"
-                    title="크기 조절"
-                    style={{ transform: 'scale(' + 1 / scale + ')' }}
-                />
+                <>
+                    <RotationHandle box={box} scale={scale} />
+                    <span
+                        className="box-resize"
+                        title="크기 조절"
+                        style={{ transform: 'scale(' + 1 / scale + ')' }}
+                    />
+                </>
             )}
         </div>
+    );
+}
+
+function RotationHandle({ box, scale }) {
+    const { dx, dy, flip } = rotationHandle(box, scale);
+    return (
+        <span
+            className="box-rotate"
+            title="끌어서 회전 · Shift를 누르면 15°씩 회전"
+            style={{
+                transform: `translate(-50%, -50%) translate(${dx}px, ${dy}px) scale(${1 / scale}) rotate(${flip ? 180 : 0}deg)`,
+            }}
+            onDoubleClick={(event) => event.stopPropagation()}
+            aria-hidden="true"
+        >
+            ↻
+        </span>
     );
 }

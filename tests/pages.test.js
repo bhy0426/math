@@ -19,7 +19,12 @@ const {
     textLimits,
     bannerDestination,
 } = require('../shared/home-sections.mjs');
-const { validateBoxes } = require('../shared/banner-layout.mjs');
+const {
+    appearanceDefaults,
+    boxBounds,
+    fitsCanvas,
+    validateBoxes,
+} = require('../shared/banner-layout.mjs');
 
 const png = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8zwAAAgEBAM+X2XkAAAAASUVORK5CYII=',
@@ -407,6 +412,89 @@ describe('같은 학원 화면에서 안내문·사진 편집', function () {
             assert.deepEqual((await student('GET', url)).json.sections, defaultSections);
         });
 
+        it('기존 상자에는 속성을 추가하지 않고 회전·테두리·채우기 설정만 보존한다', async () => {
+            assert.deepEqual(appearanceDefaults, {
+                rotation: 0,
+                borderStyle: 'none',
+                borderWidth: 2,
+                borderColor: '#163966',
+                fillOpacity: 100,
+            });
+            const sections = structuredClone(defaultSections);
+            const tilted = {
+                ...headline,
+                x: 200,
+                y: 100,
+                rotation: -10,
+                borderStyle: 'dashed',
+                borderWidth: 6,
+                borderColor: '#0aB193',
+                highlight: '#FFE788',
+                fillOpacity: 35,
+            };
+            sections.banners[0].boxes = [headline, tilted, { ...cta, borderStyle: 'dotted' }];
+            const saved = await save(sections);
+            assert.equal(saved.status, 200);
+            assert.deepEqual(JSON.parse(saved.json.content), sections);
+            assert.deepEqual((await guest('GET', url)).json, { sections, revision: 1 });
+        });
+
+        it('원본 좌표가 음수여도 회전 후 보이는 상자 전체가 배너 안에 있으면 허용한다', () => {
+            const left = { ...headline, x: -60, y: 60, width: 180, height: 60, rotation: 90 };
+            const top = { ...headline, x: 60, y: -60, width: 60, height: 180, rotation: -90 };
+            const bottomRight = { ...left, x: 1060, y: 301, rotation: 270 };
+            assert.deepEqual(boxBounds(left), { x: 0, y: 0, width: 60, height: 180 });
+            assert.deepEqual(boxBounds(top), { x: 0, y: 0, width: 180, height: 60 });
+            assert.deepEqual(boxBounds(bottomRight), { x: 1120, y: 241, width: 60, height: 180 });
+            for (const box of [left, top, bottomRight]) {
+                assert.ok(fitsCanvas(box));
+                assert.deepEqual(validateBoxes([box, cta], cta.text), [box, cta]);
+            }
+            for (const box of [
+                { ...left, x: -61 },
+                { ...top, y: -61 },
+                { ...bottomRight, x: 1061 },
+                { ...bottomRight, y: 302 },
+            ]) {
+                assert.equal(fitsCanvas(box), false);
+                assert.throws(() => validateBoxes([box, cta], cta.text));
+            }
+            const diagonal = boxBounds({ x: 150, y: 145, width: 100, height: 60, rotation: 45 });
+            assert.ok(Math.abs(diagonal.width - 80 * Math.SQRT2) < 1e-9);
+            assert.ok(Math.abs(diagonal.height - diagonal.width) < 1e-9);
+            assert.equal(diagonal.x + diagonal.width / 2, 200);
+            assert.equal(diagonal.y + diagonal.height / 2, 175);
+        });
+
+        it('회전·선 굵기·불투명도의 양 끝값을 허용하고 잘못된 속성은 거절한다', () => {
+            for (const style of [
+                { rotation: -360, borderWidth: 1, fillOpacity: 0, borderStyle: 'solid' },
+                { rotation: 360, borderWidth: 6, fillOpacity: 100, borderStyle: 'none' },
+            ]) {
+                const boxes = [{ ...cta, ...style }];
+                assert.deepEqual(validateBoxes(boxes, cta.text), boxes);
+            }
+            for (const style of [
+                { rotation: -361 },
+                { rotation: 361 },
+                { rotation: 0.1 },
+                { rotation: '0' },
+                { borderStyle: 'double' },
+                { borderColor: '#abc' },
+                { borderColor: 'transparent' },
+                { borderWidth: 0 },
+                { borderWidth: 7 },
+                { borderWidth: 1.5 },
+                { fillOpacity: -1 },
+                { fillOpacity: 101 },
+                { fillOpacity: 2.5 },
+                { fillOpacity: null },
+                { fillColor: '#ffffff' },
+                { x: 300, y: -150, width: 60, height: 422, rotation: 90 },
+            ])
+                assert.throws(() => validateBoxes([{ ...cta, ...style }], cta.text));
+        });
+
         it('버튼 추가·삭제·문구 불일치와 잘못된 상자 설정을 거부한다', async () => {
             const sections = structuredClone(defaultSections);
             for (const boxes of [
@@ -417,6 +505,9 @@ describe('같은 학원 화면에서 안내문·사진 편집', function () {
                 [{ ...cta, text: '다른 버튼' }],
                 [headline, { ...cta, to: '/manager' }],
                 [cta, { ...headline, x: 401 }],
+                [{ ...cta, rotation: 45 }],
+                [{ ...cta, borderWidth: 0 }],
+                [{ ...cta, fillOpacity: 101 }],
                 [cta, { ...headline, text: '<b>제목</b>' }],
             ]) {
                 sections.banners[0].boxes = boxes;

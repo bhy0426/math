@@ -8,6 +8,14 @@ export const minSize = 12;
 export const maxSize = 96;
 export const maxTextLength = 180;
 export const maxButtonLength = 14;
+export const maxBorderWidth = 6;
+export const appearanceDefaults = {
+    rotation: 0,
+    borderStyle: 'none',
+    borderWidth: 2,
+    borderColor: '#163966',
+    fillOpacity: 100,
+};
 
 const fields = [
     'kind',
@@ -30,12 +38,59 @@ function isColor(value) {
     return typeof value === 'string' && /^#[a-f\d]{6}$/i.test(value);
 }
 
+// 직각 회전에서 0에 가까운 계산 오차로 인해 경계에 맞춘 상자가 거절되지 않게 한다.
+function axisLength(value) {
+    return Math.abs(value) < 1e-9 ? 0 : Math.abs(value);
+}
+
+// CSS와 같은 상자 중심을 기준으로 회전한 뒤 화면상의 가로·세로 범위를 구한다.
+export function boxBounds({ x, y, width, height, rotation = appearanceDefaults.rotation }) {
+    const radians = (rotation * Math.PI) / 180;
+    const cos = axisLength(Math.cos(radians));
+    const sin = axisLength(Math.sin(radians));
+    const outerWidth = width * cos + height * sin;
+    const outerHeight = height * cos + width * sin;
+    return {
+        x: x + (width - outerWidth) / 2,
+        y: y + (height - outerHeight) / 2,
+        width: outerWidth,
+        height: outerHeight,
+    };
+}
+
+export function fitsCanvas(box) {
+    const { x, y, width, height } = boxBounds(box);
+    return x >= 0 && y >= 0 && x + width <= canvasWidth && y + height <= canvasHeight;
+}
+
+function validateAppearance(box) {
+    // 기존 저장본은 선택 속성을 채워 넣지 않고 검사할 때만 기본값을 사용한다.
+    const { rotation, borderStyle, borderWidth, borderColor, fillOpacity } = {
+        ...appearanceDefaults,
+        ...box,
+    };
+    if (!Number.isInteger(rotation) || Math.abs(rotation) > 360)
+        throw new Error('회전 각도는 -360~360도의 정수로 입력하세요.');
+    if (
+        !['none', 'solid', 'dashed', 'dotted'].includes(borderStyle) ||
+        !Number.isInteger(borderWidth) ||
+        borderWidth < 1 ||
+        borderWidth > maxBorderWidth ||
+        !isColor(borderColor)
+    )
+        throw new Error('상자의 테두리 종류, 두께, 색상을 확인하세요.');
+    if (!Number.isInteger(fillOpacity) || fillOpacity < 0 || fillOpacity > 100)
+        throw new Error('채우기 불투명도는 0~100의 정수로 입력하세요.');
+}
+
 function validateBox(box, button) {
     if (
         !box ||
         typeof box !== 'object' ||
         Array.isArray(box) ||
-        Object.keys(box).length !== fields.length ||
+        Object.keys(box).some(
+            (key) => !fields.includes(key) && !Object.hasOwn(appearanceDefaults, key),
+        ) ||
         !fields.every((key) => Object.hasOwn(box, key))
     )
         throw new Error('상자 설정 항목을 확인하세요.');
@@ -56,14 +111,14 @@ function validateBox(box, button) {
     )
         throw new Error('버튼 상자에는 기존 버튼과 같은 한 줄 문구를 입력하세요.');
 
+    validateAppearance(box);
     if (
         ![x, y, width, height].every(Number.isInteger) ||
-        x < 0 ||
-        y < 0 ||
         width < minWidth ||
+        width > canvasWidth ||
         height < minHeight ||
-        x + width > canvasWidth ||
-        y + height > canvasHeight
+        height > canvasHeight ||
+        !fitsCanvas(box)
     )
         throw new Error('상자의 크기와 배너 안의 위치를 확인하세요.');
     if (
