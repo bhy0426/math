@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../shared/auth';
 import { Field, Form, Page, Pagination } from '../../shared/components';
 import { usePagedResource, useResource } from '../../shared/hooks';
@@ -29,22 +29,28 @@ export default function CoursesPage() {
     );
 }
 
-function SearchForm({ label, onSearch }) {
+function SearchForm({ label, onSearch, value }) {
     return (
         <Form className="search-form" onSubmit={(form) => onSearch(form.get('q').trim())}>
-            <Field label={label} name="q" type="search" maxLength={160} />
+            <Field label={label} name="q" type="search" maxLength={160} defaultValue={value} />
             <button>검색</button>
         </Form>
     );
 }
 
 function CourseList({ editing, editToggle }) {
-    const [search, setSearch] = useState('');
+    const [params, setParams] = useSearchParams();
+    const search = params.get('q') || '';
     const courses = usePagedResource('/courses?q=' + encodeURIComponent(search));
     return (
         <Page title="강좌 목록" slug="courses" message={courses.error}>
             <div className="section-toolbar">
-                <SearchForm label="강좌 검색" onSearch={setSearch} />
+                <SearchForm
+                    key={search}
+                    label="강좌 검색"
+                    value={search}
+                    onSearch={(q) => setParams(q ? { q } : {})}
+                />
                 {editToggle}
             </div>
             {editing && <CourseEditor />}

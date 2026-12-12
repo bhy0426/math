@@ -1,22 +1,36 @@
-/* 공통 색·글자. 기능과 WordPress 도구는 각 모듈에서 유지한다. */
+@font-face {
+    font-family: Pretendard;
+    src: url('./assets/site/pretendard.woff2') format('woff2');
+    font-weight: 100 900;
+    font-display: swap;
+}
+@font-face {
+    font-family: Manrope;
+    src: url('./assets/site/manrope.woff2') format('woff2');
+    font-weight: 200 800;
+    font-display: swap;
+}
+
+/* 공통 색과 서체 */
 :root {
-    --accent: #89121c;
-    --ink: #222;
-    --muted: #666;
-    --line: #b9b9b9;
-    --light-line: #ddd;
-    --surface: #f1f1f1;
+    --accent: #075bbb;
+    --ink: #142031;
+    --muted: #606d7d;
+    --line: #c7d0da;
+    --light-line: #e4e9ef;
+    --surface: #f5f8fb;
 }
 body {
     margin: 0;
     color: var(--ink);
     background: #fff;
     font:
-        13px/1.75 'Malgun Gothic',
-        Dotum,
-        Arial,
+        15px/1.65 Pretendard,
+        'Malgun Gothic',
         sans-serif;
+    letter-spacing: -0.3px;
 }
+
 a {
     color: inherit;
     text-decoration: none;
@@ -114,93 +128,184 @@ h4 {
     font-size: 14px;
     margin: 20px 0 12px;
 }
-.site-header-inner,
-.site-main,
-.site-footer {
-    width: min(1120px, calc(100% - 40px));
+/* 계정 메뉴·로고·주요 메뉴는 모든 페이지에서 같은 폭을 사용한다. */
+.site-wrap {
+    width: min(1180px, calc(100% - 40px));
     margin-inline: auto;
     box-sizing: border-box;
 }
-
-/* 헤더·좌측 메뉴·본문·푸터는 Layout 하나를 모든 페이지에서 사용한다. */
 .site-header {
     position: relative;
     z-index: 20;
+    border-bottom: 1px solid #e6eaf0;
 }
 .utility-row {
-    display: flex;
-    justify-content: flex-end;
-    min-height: 34px;
-    border-bottom: 3px solid var(--accent);
+    border-bottom: 1px solid #f0f1f3;
 }
 .account-nav {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0;
-    font-size: 12px;
+    justify-content: flex-end;
+    min-height: 34px;
+    font-size: 13px;
+    color: #555e6c;
+    line-height: 1.5;
 }
-.account-nav > a,
-.account-nav > button {
-    padding: 3px 12px;
-    margin: 0;
-    color: var(--ink);
-    border: 0;
-    background: transparent;
-    font-size: inherit;
+.account-nav > * {
+    padding-inline: 15px;
+}
+.account-nav > :last-child {
+    padding-right: 0;
 }
 .account-nav > :not(:first-child) {
-    border-left: 1px solid var(--light-line);
+    border-left: 1px solid #d7dce3;
+}
+.account-nav > .member-name {
+    max-width: 42%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.member-name strong {
+    color: var(--ink);
+    font-weight: 650;
+}
+.brand-row,
+.site-nav,
+.brand-link,
+.site-search,
+.menu-dropdown,
+.site-footer nav {
+    display: flex;
+    align-items: center;
 }
 .brand-row {
-    display: flex;
-    align-items: center;
-    gap: 20px;
-    padding-block: 22px;
+    min-height: 80px;
+    justify-content: space-between;
 }
-.brand-row h1 {
-    margin: 0;
+.brand-link {
+    gap: 7px;
+    color: #124ab8;
     font:
-        bold 32px/1.2 Arial,
+        800 32px/1 Manrope,
         sans-serif;
+    letter-spacing: -1.9px;
 }
-.brand-link,
-.brand-link:visited {
-    color: var(--accent);
-    text-decoration: none;
-}
-.brand-subtitle {
-    font-size: 15px;
-    font-weight: bold;
+.brand-link img {
+    width: 39px;
+    height: 39px;
 }
 .site-nav {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    border-block: 1px solid var(--line);
-    background: var(--surface);
+    gap: clamp(28px, 5vw, 70px);
+    margin-left: 25px;
+    font-size: 19px;
+    font-weight: 650;
+    letter-spacing: -0.7px;
+    color: #111b29;
 }
-.site-nav > a {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 10px 8px 8px;
-    border-bottom: 3px solid transparent;
-    font-size: 15px;
-    font-weight: bold;
+.site-header a:hover,
+.site-footer a:hover,
+.site-header [aria-current='page'],
+.site-header .account-nav button:hover {
+    color: #0069df;
     text-decoration: none;
 }
-.site-nav > a + a {
-    border-left: 1px solid var(--line);
+.site-header .menu-dropdown-trigger,
+.site-header .account-nav > button,
+.site-header .site-search button {
+    background: transparent;
+    border: 0;
+    margin: 0;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
 }
-.site-nav > a:hover {
-    background: #e7e7e7;
+.site-header .account-nav > button {
+    border-left: 1px solid #d7dce3;
+    padding-left: 15px;
 }
-.site-nav > a[aria-current='page'] {
-    border-bottom-color: var(--accent);
+.site-search {
+    width: 194px;
+    border-bottom: 1.5px solid #243349;
+}
+.site-header .site-search input[type='search'] {
+    border: 0;
+    padding: 7px 2px;
+    min-width: 0;
+    width: 100%;
+    font-size: 15px;
+    line-height: 1.5;
+}
+.site-search input::placeholder {
+    color: #758090;
+}
+.site-header .site-search button {
+    padding: 6px 2px 6px 7px;
+}
+.site-search img {
+    display: block;
+    width: 21px;
+    height: 21px;
+}
+.menu-dropdown {
+    position: relative;
+    justify-content: center;
+    min-height: 34px;
+}
+.site-nav .menu-dropdown {
+    min-height: 60px;
+}
+.site-header .menu-dropdown-trigger {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.menu-dropdown-trigger::after {
+    content: '';
+    width: 6px;
+    height: 6px;
+    transform: rotate(45deg);
+    border-right: 1.6px solid currentColor;
+    border-bottom: 1.6px solid currentColor;
+    margin-top: -4px;
+}
+.site-header .menu-dropdown-trigger.is-active,
+.site-header .menu-dropdown-trigger[aria-expanded='true'] {
+    color: #0069df;
+}
+.menu-dropdown-panel {
+    position: absolute;
+    top: 100%;
+    z-index: 3;
+    min-width: 144px;
+    background: white;
+    border: 1px solid #dde1e7;
+    border-top: 2px solid #0768d6;
+    box-shadow: 0 8px 14px #0b23400d;
+    margin: 0;
+    padding: 11px 0;
+    list-style: none;
+}
+.account-nav .menu-dropdown-panel {
+    right: 0;
+    min-width: 180px;
+}
+.menu-dropdown-panel li {
+    margin: 0;
+}
+.menu-dropdown-link {
+    display: block;
+    text-align: center;
+    padding: 8px 0;
+    font-size: 16px;
+    font-weight: 550;
 }
 .site-header [role='status']:not(:empty) {
     margin-block: 10px;
 }
+
 .site-main {
     margin-block: 28px 48px;
     min-height: 55vh;
@@ -247,70 +352,30 @@ h4 {
     font-size: 12px;
 }
 .site-footer {
-    border-top: 2px solid #888;
-    padding-block: 12px 24px;
-    color: #555;
+    background: #f6f8fa;
+    border-top: 1px solid #e9edf1;
 }
-.site-footer p {
-    margin: 0;
+.site-footer nav {
+    min-height: 108px;
+    flex-wrap: wrap;
+    gap: 14px 42px;
+    color: #66717d;
+    font-size: 14px;
+    padding-block: 20px;
 }
-
-/* 관리 메뉴 항목은 navigation.js에서 관리한다. */
-.manager-menu {
-    position: relative;
+.footer-brand {
+    font:
+        800 23px/1 Manrope,
+        sans-serif;
+    letter-spacing: -1.3px;
+    color: #586674;
 }
-.manager-menu-trigger {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 0;
-    padding: 5px 12px;
-    color: var(--ink);
-    background: transparent;
-    border: 0;
-    font-size: 12px;
-}
-.manager-menu-trigger::after {
-    content: '';
-    width: 0;
-    height: 0;
-    border: 4px solid transparent;
-    border-bottom: 0;
-    border-top-color: currentColor;
-}
-.manager-menu-trigger.is-active,
-.manager-menu-trigger[aria-expanded='true'] {
-    color: var(--accent);
-}
-.manager-menu-panel {
-    position: absolute;
-    top: 100%;
-    right: 0;
-    z-index: 30;
-    width: 182px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    box-sizing: border-box;
-    border: 1px solid #999;
-    background: #fff;
-}
-.manager-menu-panel > li {
-    margin: 0;
-}
-.manager-menu-panel > li + li {
-    border-top: 1px solid var(--light-line);
-}
-.manager-menu-link {
-    display: block;
-    padding: 8px 12px;
-    font-size: 12px;
-}
-.manager-menu-link:hover,
-.manager-menu-link[aria-current='page'] {
-    color: var(--accent);
-    background: #f1f1f1;
-    text-decoration: none;
+.site-footer small {
+    font:
+        500 12px/1 Manrope,
+        sans-serif;
+    letter-spacing: 0;
+    margin-left: auto;
 }
 
 /* 공통 페이지 제목과 입력 폼. 편집 중에도 제목·본문 위치는 동일하다. */
@@ -357,8 +422,8 @@ h4 {
     width: 100%;
     min-height: 44px;
     margin: 8px 0 0;
-    background: #333;
-    border-color: #333;
+    background: var(--accent);
+    border-color: var(--accent);
     font-size: 14px;
 }
 .page--login .login-links {
@@ -420,12 +485,13 @@ button:disabled {
     cursor: default;
     opacity: 0.6;
 }
-form button:not([type='button']):not(:where(.page-editor-tools *)) {
+form:not(:where(.site-search)) button:not([type='button']):not(:where(.page-editor-tools *)) {
     color: #fff;
     background: #666;
     border-color: #666;
 }
-form button:not([type='button']):not(:disabled):hover:not(:where(.page-editor-tools *)) {
+form:not(:where(.site-search))
+    button:not([type='button']):not(:disabled):hover:not(:where(.page-editor-tools *)) {
     background: #444;
 }
 input[type='checkbox'],
@@ -681,33 +747,63 @@ dialog {
         grid-template-columns: 1fr;
     }
 }
+@media (max-width: 860px) {
+    .brand-row {
+        flex-wrap: wrap;
+        gap: 5px;
+        padding-top: 16px;
+    }
+    .brand-link {
+        font-size: 26px;
+    }
+    .brand-link img {
+        width: 32px;
+        height: 32px;
+    }
+    .site-nav {
+        order: 3;
+        width: 100%;
+        justify-content: space-evenly;
+        margin: 0;
+        gap: 14px;
+        font-size: 17px;
+    }
+    .site-nav .menu-dropdown {
+        min-height: 50px;
+    }
+    .site-search {
+        width: min(42%, 194px);
+    }
+    .site-footer nav {
+        gap: 12px 18px;
+    }
+}
 @media (max-width: 680px) {
-    .site-header-inner,
-    .site-main,
-    .site-footer {
-        width: calc(100% - 24px);
+    .site-wrap {
+        width: calc(100% - 28px);
     }
     .account-nav {
-        font-size: 11px;
+        font-size: 12px;
     }
-    .account-nav > a,
-    .account-nav > button,
-    .manager-menu-trigger {
-        padding-inline: 8px;
+    .account-nav > * {
+        padding-inline: 7px;
     }
-    .brand-row {
-        padding-block: 18px;
-        gap: 14px;
+    .site-header .account-nav > button {
+        padding-left: 7px;
     }
-    .brand-row h1 {
-        font-size: 28px;
+    .account-nav > .member-name {
+        max-width: 28%;
+        padding-left: 0;
     }
-    .brand-subtitle {
+    .site-footer small {
+        width: 100%;
+    }
+    .site-footer nav {
+        gap: 10px 12px;
         font-size: 13px;
     }
-    .site-nav > a {
-        font-size: 13px;
-        padding-inline: 2px;
+    .footer-brand {
+        font-size: 20px;
     }
     .site-main {
         margin-top: 20px;

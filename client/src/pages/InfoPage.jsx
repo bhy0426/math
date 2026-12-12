@@ -13,7 +13,7 @@ export default function InfoPage() {
             slug="info"
             fallback={<p>MathSite는 강좌와 강의 영상을 제공하는 수학 학원 사이트입니다.</p>}
         >
-            <h3>Q&A</h3>
+            <h3 id="qna">Q&amp;A</h3>
             {user ? (
                 <Questions user={user} />
             ) : (

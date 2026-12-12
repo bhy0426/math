@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../shared/auth';
 import { api } from '../shared/api';
 import { useAction, useResource } from '../shared/hooks';
@@ -7,7 +8,9 @@ import { DeleteButton, Field, Form, Page, Pagination } from '../shared/component
 
 export default function BoardsPage() {
     const { user } = useAuth();
-    const [selectedId, setSelectedId] = useState(null);
+    const [params, setParams] = useSearchParams();
+    const boardId = params.get('boardId');
+    const selectedId = /^[1-9]\d*$/.test(boardId) ? boardId : null;
     const [draftKey, setDraftKey] = useState(0);
     const boardPath = selectedId ? '/boards/' + selectedId : '/boards';
     const list = useBoardList();
@@ -17,7 +20,7 @@ export default function BoardsPage() {
     const draftSubmission = useRef(null);
     function reset() {
         draftSubmission.current = null;
-        setSelectedId(null);
+        setParams({}, { replace: true });
         setDraftKey((value) => value + 1);
         list.reload();
     }
@@ -63,7 +66,7 @@ export default function BoardsPage() {
                                         <button
                                             type="button"
                                             className="table-link"
-                                            onClick={() => setSelectedId(board.id)}
+                                            onClick={() => setParams({ boardId: board.id })}
                                         >
                                             {board.is_pinned && <strong>[고정] </strong>}
                                             {board.title}
@@ -76,6 +79,7 @@ export default function BoardsPage() {
                     <Pagination list={list} />
                 </div>
                 <div className="board-detail">
+                    {detail.error && <button onClick={() => setParams({})}>목록으로</button>}
                     {selected && (
                         <section>
                             <h3>{selected.title}</h3>

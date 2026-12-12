@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from './auth';
 import { usePageContent, PageContent } from './page-content';
 const PageEditor = lazy(() => import('./page-editor/PageEditor'));
@@ -10,6 +11,21 @@ export function Page({ title, slug, fallback, message, children, className = '' 
     const [version, setVersion] = useState(0);
     const [notice, setNotice] = useState('');
     const { page, status } = usePageContent(slug, version);
+    const { hash, key } = useLocation();
+    // 소개 본문과 사진이 늦게 도착해도 #qna 등 연결된 위치를 유지한다.
+    useEffect(() => {
+        if (!hash || status === 'loading') return;
+        const target = document.getElementById(hash.slice(1));
+        if (!target) return;
+        const scroll = () => target.scrollIntoView();
+        scroll();
+        const pending = new AbortController();
+        for (const image of document.querySelectorAll('.page-intro img')) {
+            if (!image.complete)
+                image.addEventListener('load', scroll, { once: true, signal: pending.signal });
+        }
+        return () => pending.abort();
+    }, [hash, key, status]);
     const heading = page?.title || title;
     const canEdit = Boolean(slug && user?.canManage && user?.role === 'admin');
     useEffect(() => {

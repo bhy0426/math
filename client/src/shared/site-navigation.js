@@ -1,9 +1,18 @@
 // 화면 링크만 정의한다. Express API나 React Route를 새로 만드는 설정이 아니다.
 const pages = [
     { to: '/', label: '메인', main: true },
-    { to: '/info', label: '소개·Q&A', main: true, sidebar: true },
+    {
+        to: '/info',
+        label: '소개',
+        children: [
+            { to: '/info', label: '학원 소개' },
+            { to: '/info#qna', label: 'Q&A' },
+        ],
+        main: true,
+        sidebar: true,
+    },
     { to: '/courses', label: '강좌', main: true, sidebar: true },
-    { to: '/boards', label: '공지', main: true, sidebar: true },
+    { to: '/boards', label: '공지사항', main: true, sidebar: true },
     { to: '/user', label: '내 정보', sidebar: true },
     { to: '/manager', label: '학원 관리', sidebar: true },
     { to: '/login', label: '로그인' },
