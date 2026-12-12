@@ -14,6 +14,7 @@ const pages = [
     { to: '/courses', label: '강좌', main: true, sidebar: true },
     { to: '/boards', label: '공지사항', main: true, sidebar: true },
     { to: '/user', label: '내 정보', sidebar: true },
+    { to: '/notifications', label: '쪽지함', sidebar: true },
     { to: '/manager', label: '학원 관리', sidebar: true },
     { to: '/login', label: '로그인' },
     { to: '/register', label: '회원가입' },

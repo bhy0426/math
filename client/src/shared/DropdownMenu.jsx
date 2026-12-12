@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
-// 소개와 학원 관리가 마우스, 키보드, 터치 동작을 공유한다.
-export default function DropdownMenu({ label, items, activeTo }) {
+// 링크 목록은 마우스를 올려도 열고, 직접 전달한 패널은 클릭할 때만 연다.
+export default function DropdownMenu({ label, items, activeTo, children, className = '' }) {
     const location = useLocation();
     const [open, setOpen] = useState(false);
     const root = useRef(null);
@@ -15,39 +15,40 @@ export default function DropdownMenu({ label, items, activeTo }) {
         setOpen(false);
     }
 
-    useEffect(close, [location.pathname, location.search, location.hash]);
+    useEffect(close, [location.key]);
     useEffect(() => {
         if (!open) return;
         function outside(event) {
             if (!root.current?.contains(event.target)) close();
         }
+        function escape(event) {
+            if (event.key !== 'Escape') return;
+            event.preventDefault();
+            close();
+            trigger.current?.focus();
+        }
         document.addEventListener('pointerdown', outside);
-        return () => document.removeEventListener('pointerdown', outside);
+        document.addEventListener('focusin', outside);
+        document.addEventListener('keydown', escape);
+        return () => {
+            document.removeEventListener('pointerdown', outside);
+            document.removeEventListener('focusin', outside);
+            document.removeEventListener('keydown', escape);
+        };
     }, [open]);
 
     return (
         <div
-            className="menu-dropdown"
+            className={`menu-dropdown ${className}`}
             ref={root}
             onPointerEnter={(event) => {
-                if (event.pointerType === 'mouse' && !open) {
+                if (!children && event.pointerType === 'mouse' && !open) {
                     openedByHover.current = true;
                     setOpen(true);
                 }
             }}
             onPointerLeave={() => {
-                if (!root.current.contains(document.activeElement)) close();
-            }}
-            onBlur={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget)) close();
-            }}
-            onKeyDown={(event) => {
-                if (event.key === 'Escape' && open) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    close();
-                    trigger.current.focus();
-                }
+                if (!children && !root.current.contains(document.activeElement)) close();
             }}
         >
             <button
@@ -65,20 +66,26 @@ export default function DropdownMenu({ label, items, activeTo }) {
             >
                 {label}
             </button>
-            <ul id={panelId} className="menu-dropdown-panel" hidden={!open}>
-                {items.map((tab) => (
-                    <li key={tab.to}>
-                        <Link
-                            className="menu-dropdown-link"
-                            to={tab.to}
-                            aria-current={tab.to === activeTo ? 'page' : undefined}
-                            onClick={close}
-                        >
-                            {tab.label}
-                        </Link>
-                    </li>
-                ))}
-            </ul>
+            {children ? (
+                <div id={panelId} className="menu-dropdown-panel" hidden={!open}>
+                    {open && children}
+                </div>
+            ) : (
+                <ul id={panelId} className="menu-dropdown-panel" hidden={!open}>
+                    {items.map((tab) => (
+                        <li key={tab.to}>
+                            <Link
+                                className="menu-dropdown-link"
+                                to={tab.to}
+                                aria-current={tab.to === activeTo ? 'page' : undefined}
+                                onClick={close}
+                            >
+                                {tab.label}
+                            </Link>
+                        </li>
+                    ))}
+                </ul>
+            )}
         </div>
     );
 }

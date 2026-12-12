@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../shared/auth';
 import { api } from '../shared/api';
 import { useAction, useResource } from '../shared/hooks';
@@ -18,6 +18,20 @@ export default function BoardsPage() {
     const selected = detail.data?.board;
     const action = useAction();
     const draftSubmission = useRef(null);
+    const detailView = useRef(null);
+    const location = useLocation();
+
+    // 쪽지에서 열었을 때는 긴 공지 목록 다음에 있는 본문까지 이동한다.
+    const ready = Boolean((list.data || list.error) && (selected || detail.error));
+    useEffect(() => {
+        if (!location.state?.fromNotification || !ready) return;
+        const frame = requestAnimationFrame(() => {
+            detailView.current.focus({ preventScroll: true });
+            detailView.current.scrollIntoView({ block: 'start' });
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [location, ready]);
+
     function reset() {
         draftSubmission.current = null;
         setParams({}, { replace: true });
@@ -78,12 +92,15 @@ export default function BoardsPage() {
                     </table>
                     <Pagination list={list} />
                 </div>
-                <div className="board-detail">
+                <div className="board-detail" ref={detailView} tabIndex={-1}>
                     {detail.error && <button onClick={() => setParams({})}>목록으로</button>}
                     {selected && (
                         <section>
                             <h3>{selected.title}</h3>
                             <p className="content">{selected.content}</p>
+                            {user.canManage && (
+                                <SendNotification key={selected.id} board={selected} />
+                            )}
                         </section>
                     )}
                     {user.canManage && (!selectedId || selected) && (
@@ -133,5 +150,25 @@ export default function BoardsPage() {
                 </div>
             </div>
         </Page>
+    );
+}
+
+function SendNotification({ board }) {
+    const action = useAction();
+    function send() {
+        const question = `저장된 ‘${board.title}’ 공지를 쪽지로 발송할까요?\n저장 전 수정 내용은 포함되지 않습니다.`;
+        const audience = '본인과 이미 받은 회원을 제외한 모든 활성 회원에게 보냅니다.';
+        if (window.confirm(question + '\n' + audience)) {
+            action.run(() => api('POST', '/notifications', { boardId: board.id }));
+        }
+    }
+
+    return (
+        <div className="notification-send">
+            <button type="button" disabled={action.busy} onClick={send}>
+                쪽지 발송
+            </button>
+            <span role="status">{action.busy ? '보내는 중…' : action.message}</span>
+        </div>
     );
 }

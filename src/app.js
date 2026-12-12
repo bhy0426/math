@@ -62,6 +62,7 @@ app.use('/api/manager', require('./modules/manager/routes'));
 app.use('/api/info', require('./modules/info/routes'));
 app.use('/api/courses', require('./modules/courses/routes'));
 app.use('/api/boards', require('./modules/boards/routes'));
+app.use('/api/notifications', require('./modules/notifications/routes'));
 app.use('/api/pages', require('./modules/pages/routes'));
 app.use('/wp-content/uploads', require('./modules/pages/legacy-media').legacyImages);
 

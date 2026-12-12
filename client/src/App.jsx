@@ -10,6 +10,7 @@ import ProfilePage from './pages/ProfilePage';
 import CoursesPage from './pages/courses/CoursesPage';
 import LecturePage from './pages/courses/LecturePage';
 import BoardsPage from './pages/BoardsPage';
+import NotificationsPage from './pages/NotificationsPage';
 import InfoPage from './pages/InfoPage';
 import ManagerPage from './pages/manager/ManagerPage';
 
@@ -59,6 +60,14 @@ export default function App() {
                     element={
                         <RequireUser>
                             <BoardsPage />
+                        </RequireUser>
+                    }
+                />
+                <Route
+                    path="/notifications"
+                    element={
+                        <RequireUser>
+                            <NotificationsPage />
                         </RequireUser>
                     }
                 />

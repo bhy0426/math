@@ -29,6 +29,7 @@ const LectureAccess = require('./courses/lecture-access');
 // 공지
 const Board = require('./boards/board');
 const BoardSubmission = require('./boards/board-submission');
+const Notification = require('./notifications/notification');
 
 // 소개·Q&A
 const Question = require('./info/question');
@@ -55,6 +56,7 @@ const models = {
     LectureAccess,
     Board,
     BoardSubmission,
+    Notification,
     Question,
     PasswordReset,
     SignupCode,

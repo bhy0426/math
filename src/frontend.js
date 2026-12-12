@@ -23,6 +23,7 @@ router.get(
         '/courses/:courseId',
         '/courses/:courseId/lectures/:lectureId',
         '/boards',
+        '/notifications',
         '/manager',
     ],
     async (req, res) => {

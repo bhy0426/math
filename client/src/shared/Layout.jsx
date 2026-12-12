@@ -9,6 +9,7 @@ import searchIcon from '../assets/site/search.svg';
 import PopupNotice from './PopupNotice';
 import { memberLabel } from './memberLabel.mjs';
 import ManagerMenu from '../pages/manager/ManagerMenu';
+import { NotificationMenu } from '../pages/NotificationsPage';
 import { managerNavigation, managerTabPath } from '../pages/manager/navigation';
 import { currentPage, mainNavigation } from './site-navigation';
 
@@ -48,6 +49,7 @@ export default function Layout({ children }) {
                                     <strong>{memberLabel(user, fields)}</strong> 님
                                 </span>
                                 <NavLink to="/user">내 정보</NavLink>
+                                <NotificationMenu key={viewer} />
                                 {user.canManage && (
                                     <ManagerMenu manager={manager} managing={managing} />
                                 )}
