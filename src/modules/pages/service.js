@@ -55,6 +55,25 @@ async function openEditor(slug) {
     return { slug, title: pageTitles[slug], content: '', status: 'draft', revision: 0 };
 }
 
+// 배경과 상자에 사용한 사진을 모아서 한 번만 조회한다.
+async function validateBannerImages(banners) {
+    const urls = new Set();
+    for (const banner of banners) {
+        if (banner.image.startsWith('/')) urls.add(banner.image);
+        for (const box of banner.boxes || []) {
+            if (box.kind === 'image') urls.add(box.image);
+        }
+    }
+    if (!urls.size) return;
+    const images = await PageImage.findAll({
+        where: { url: [...urls] },
+        attributes: ['url'],
+        raw: true,
+    });
+    for (const image of images) urls.delete(image.url);
+    if (urls.size) fail(400, '사진 보관함에 없는 이미지입니다.');
+}
+
 async function sectionContent(content) {
     let sections;
     try {
@@ -65,23 +84,7 @@ async function sectionContent(content) {
             error instanceof SyntaxError ? '메인 영역의 저장 형식을 확인하세요.' : error.message,
         );
     }
-    // 배경과 상자에 사용한 사진을 모아서 한 번만 조회한다.
-    const urls = new Set();
-    for (const banner of sections.banners) {
-        if (banner.image.startsWith('/')) urls.add(banner.image);
-        for (const box of banner.boxes || []) {
-            if (box.kind === 'image') urls.add(box.image);
-        }
-    }
-    if (urls.size) {
-        const images = await PageImage.findAll({
-            where: { url: [...urls] },
-            attributes: ['url'],
-            raw: true,
-        });
-        for (const image of images) urls.delete(image.url);
-        if (urls.size) fail(400, '사진 보관함에 없는 이미지입니다.');
-    }
+    await validateBannerImages(sections.banners);
     return JSON.stringify(sections);
 }
 
@@ -118,19 +121,24 @@ async function savePage(slug, body) {
         html = renderPageHtml(content, current?.html);
     }
 
-    // 확인한 버전이 아직 같을 때만 저장한다. 처음 두 관리자가 동시에 생성해도 한 명만 성공한다.
-    if (current) {
-        const [changed] = await Page.update({ ...page, html }, { where: { slug, revision } });
-        if (!changed) stalePage();
-    } else {
-        try {
-            await Page.create({ ...page, html });
-        } catch (error) {
-            if (error.name === 'SequelizeUniqueConstraintError') stalePage();
-            throw error;
-        }
-    }
+    await writePage({ ...page, html }, current);
     return page;
+}
+
+// 확인한 버전이 아직 같을 때만 저장한다. 처음 두 관리자가 동시에 생성해도 한 명만 성공한다.
+async function writePage(values, current) {
+    if (current) {
+        const where = { slug: values.slug, revision: current.revision };
+        const [changed] = await Page.update(values, { where });
+        if (!changed) stalePage();
+        return;
+    }
+    try {
+        await Page.create(values);
+    } catch (error) {
+        if (error.name === 'SequelizeUniqueConstraintError') stalePage();
+        throw error;
+    }
 }
 
 module.exports = { pageTitles, publicPage, openEditor, savePage };

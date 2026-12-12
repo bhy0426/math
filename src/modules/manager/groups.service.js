@@ -144,9 +144,7 @@ async function editAccess(groupId, body, adminId) {
         if (lectures.length !== lectureIds.length)
             fail(404, '선택한 강의 중 존재하지 않는 강의가 있습니다.');
         if (grant) {
-            for (const lectureId of lectureIds) {
-                await saveLectureGrants(lectureId, userIds, period, adminId, transaction);
-            }
+            await saveLectureGrants(lectureIds, userIds, period, adminId, transaction);
         } else {
             await LectureAccess.destroy({
                 where: { user_id: { [Op.in]: userIds }, lecture_id: { [Op.in]: lectureIds } },

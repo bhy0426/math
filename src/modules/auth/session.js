@@ -1,6 +1,8 @@
 const { fail } = require('../../shared/helpers');
 const { findUser, publicUser } = require('../user/account');
 
+const sessionCookieName = 'mathsite.sid';
+
 function saveSession(req) {
     return new Promise((resolve, reject) =>
         req.session.save((error) => (error ? reject(error) : resolve())),
@@ -28,7 +30,13 @@ async function loginSession(req, userId, expectedVersion) {
 }
 
 function clearLoginCookie(req, res) {
-    res.clearCookie('mathsite.sid', { httpOnly: true, sameSite: 'lax', secure: req.secure });
+    res.clearCookie(sessionCookieName, { httpOnly: true, sameSite: 'lax', secure: req.secure });
 }
 
-module.exports = { loginSession, saveSession, regenerateSession, clearLoginCookie };
+module.exports = {
+    sessionCookieName,
+    loginSession,
+    saveSession,
+    regenerateSession,
+    clearLoginCookie,
+};

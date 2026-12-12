@@ -14,6 +14,9 @@ export default function MemberSettings() {
             label,
             enabled: enabledFields.some((field) => field.key === key),
         }));
+    const providersReady = initial.data?.providers.every(({ key }) =>
+        providers.some((provider) => provider.key === key),
+    );
     const action = useAction();
     // 키만 바뀔 때는 저장 전인 로그인 사용 체크를 그대로 둔다.
     const switches = providers.map(({ key, enabled }) => [key, enabled]);
@@ -33,7 +36,7 @@ export default function MemberSettings() {
             <p role="status">{action.message || initial.error}</p>
             <Form
                 key={JSON.stringify({ fields, switches })}
-                busy={action.busy || !fieldsReady || !fields || providers.length !== 2}
+                busy={action.busy || !fieldsReady || !fields || !providersReady}
                 onSubmit={(form) =>
                     action.run(async () => {
                         const result = await api('PATCH', '/manager/member-fields', {

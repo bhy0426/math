@@ -71,7 +71,11 @@ describe('관리자 편집 중 다른 탭의 세션 확인', function () {
                 return Response.json({ user });
             }
             assert.equal(url, '/api/auth/fields');
-            return Response.json({ fields: {} });
+            return Response.json({
+                fields: [{ key: 'username' }, { key: 'nickname' }],
+                providers: [],
+                passwordLoginEnabled: true,
+            });
         };
         win.eval(bundle[0].output[0].code);
         await until(() => win.document.querySelector('input'));

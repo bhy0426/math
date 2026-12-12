@@ -9,12 +9,9 @@ import MemberFields, { profileChanges } from '../../shared/MemberFields';
 import { memberLabel } from '../../shared/memberLabel.mjs';
 
 export default function MemberManager() {
-    const { user: currentUser, fields, fieldsReady, reloadAuth } = useAuth();
+    const { user: currentUser, fields, fieldKeys, fieldsReady, reloadAuth } = useAuth();
     const [memberId, setMemberId] = useState('');
-    const membersList = usePagedResource(
-        '/manager/users',
-        fields?.map((field) => field.key).join(','),
-    );
+    const membersList = usePagedResource('/manager/users', fieldKeys);
     const roleList = useResource('/manager');
     const members = membersList.data?.users || [];
     const roles = roleList.data?.roles || [];

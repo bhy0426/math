@@ -12,13 +12,12 @@ const {
 } = require('../src/models');
 const { hashPassword } = require('../src/modules/auth/password');
 const { uploadDir } = require('../src/shared/media-files');
-const { initialize: schema } = require('../scripts/init-db');
+const { ensureDefaults } = require('../scripts/init-db');
 
-async function initialize() {
+async function seedData() {
     if (sequelize.config.database !== 'mathsite_test')
         throw new Error('테스트 DB에서만 실행하세요.');
-    await schema();
-    if (await User.count()) return { seeded: false };
+    await ensureDefaults();
     if (!process.env.TEST_PASSWORD) throw new Error('시험 비밀번호를 준비하세요.');
     const hash = await hashPassword(process.env.TEST_PASSWORD);
     const adminRole = await Role.findOne({ where: { code: 'admin' } });
@@ -39,7 +38,7 @@ async function initialize() {
         role_id: studentRole.id,
         status: 'active',
     });
-    await User.create({
+    const viewer = await User.create({
         nickname: '시청 미허용 학생',
         username: 'viewer',
         email: 'viewer@mathsite.local',
@@ -78,7 +77,7 @@ async function initialize() {
         expires_at: new Date(Date.now() + 30 * 86400000),
         granted_by: admin.id,
     });
-    await Board.create({
+    const board = await Board.create({
         title: '학원 이용 안내',
         content: '학생은 관리자가 허용한 강의만 시청할 수 있습니다.',
         author_id: admin.id,
@@ -91,7 +90,14 @@ async function initialize() {
         is_private: true,
         answer: null,
     });
-    return { seeded: true };
+    return {
+        adminId: admin.id,
+        studentId: student.id,
+        viewerId: viewer.id,
+        courseId: course.id,
+        lectures,
+        board,
+    };
 }
 
-module.exports = { initialize };
+module.exports = { seedData };

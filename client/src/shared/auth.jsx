@@ -206,6 +206,7 @@ export function AuthProvider({ children }) {
                 error,
                 reloadAuth,
                 fields: configuration?.fields,
+                fieldKeys: configuration?.fields?.map((field) => field.key).join(','),
                 providers: configuration?.providers || [],
                 fieldsReady: !checkingFields && Boolean(configuration),
                 passwordLoginEnabled:

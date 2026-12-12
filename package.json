@@ -33,7 +33,19 @@
         "test:page-editor": "mocha tests/page-editor.test.js",
         "test:pages": "mocha --timeout 15000 tests/pages.test.js",
         "test:page-migration": "mocha --timeout 15000 tests/page-migration.test.js",
-        "test:auth-tabs": "mocha --timeout 10000 tests/auth-tabs.test.js"
+        "test:auth-tabs": "mocha --timeout 10000 tests/auth-tabs.test.js",
+        "test-api": "mocha --require tests/api/setup.js --timeout 60000 \"tests/api/*.test.js\"",
+        "test-api:auth": "mocha --require tests/api/setup.js --timeout 60000 tests/api/auth.test.js",
+        "test-api:social": "mocha --require tests/api/setup.js --timeout 60000 tests/api/social.test.js",
+        "test-api:user": "mocha --require tests/api/setup.js --timeout 60000 tests/api/user.test.js",
+        "test-api:manager": "mocha --require tests/api/setup.js --timeout 60000 tests/api/manager.test.js",
+        "test-api:groups": "mocha --require tests/api/setup.js --timeout 60000 tests/api/groups.test.js",
+        "test-api:courses": "mocha --require tests/api/setup.js --timeout 60000 tests/api/courses.test.js",
+        "test-api:lectures": "mocha --require tests/api/setup.js --timeout 60000 tests/api/lectures.test.js",
+        "test-api:boards": "mocha --require tests/api/setup.js --timeout 60000 tests/api/boards.test.js",
+        "test-api:qna": "mocha --require tests/api/setup.js --timeout 60000 tests/api/qna.test.js",
+        "test-api:notifications": "mocha --require tests/api/setup.js --timeout 60000 tests/api/notifications.test.js",
+        "test-api:pages": "mocha --require tests/api/setup.js --timeout 60000 tests/api/pages.test.js"
     },
     "dependencies": {
         "@wordpress/api-fetch": "8.2.0",

@@ -6,7 +6,7 @@ import MemberManager from './MemberManager';
 import MemberSettings from './MemberSettings';
 import MessageComposer from './MessageComposer';
 import './manager.css';
-import { managerNavigation, managerTabPath } from './navigation';
+import { managerNavigation, managerTabPath, messageTab } from './navigation';
 
 export default function ManagerPage() {
     const [params] = useSearchParams();
@@ -17,7 +17,7 @@ export default function ManagerPage() {
         <Page className="page--manager" title={active?.label || '학원 관리'}>
             {active?.id === 'members' && <MemberManager />}
             {active?.id === 'groups' && <GroupManager />}
-            {active?.id === 'messages' && <MessageComposer />}
+            {active?.id === messageTab.id && <MessageComposer />}
             {active?.id === 'signup' && <MemberSettings />}
         </Page>
     );

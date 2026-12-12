@@ -96,8 +96,8 @@ export default function MessageComposer() {
 }
 
 function Students({ selected, onChange }) {
-    const { fields } = useAuth();
-    const list = usePagedResource('/manager/users', fields?.map((field) => field.key).join(','));
+    const { fieldKeys } = useAuth();
+    const list = usePagedResource('/manager/users', fieldKeys);
     const students = (list.data?.users || []).filter(
         (user) => user.status === 'active' && !user.canManage,
     );

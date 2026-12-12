@@ -11,44 +11,60 @@ const align = {
 const vertical = { top: 'flex-start', center: 'center', bottom: 'flex-end', stretch: 'stretch' };
 const dimension = /^\d+(?:\.\d+)?(?:px|em|rem|%|vw)$/;
 
-// 행·그리드 배치는 저장된 태그가 아니라 구텐베르크 주석의 layout 속성에 있을 수 있다.
+function flexStyles(layout) {
+    const css = {
+        display: 'flex',
+        'flex-wrap': layout.flexWrap === 'nowrap' ? 'nowrap' : 'wrap',
+        'flex-direction': layout.orientation === 'vertical' ? 'column' : 'row',
+    };
+    if (Object.hasOwn(align, layout.justifyContent))
+        css['justify-content'] = align[layout.justifyContent];
+    if (Object.hasOwn(vertical, layout.verticalAlignment))
+        css['align-items'] = vertical[layout.verticalAlignment];
+    return css;
+}
+
+function gridStyles(layout) {
+    const columns = Number(layout.columnCount);
+    const fixed = Number.isInteger(columns) && columns >= 1 && columns <= 24;
+    const minWidth = dimension.test(layout.minimumColumnWidth)
+        ? layout.minimumColumnWidth
+        : '12rem';
+    return {
+        display: 'grid',
+        'grid-template-columns': fixed
+            ? `repeat(${columns}, minmax(0, 1fr))`
+            : `repeat(auto-fit, minmax(${minWidth}, 1fr))`,
+    };
+}
+
+function gapStyles(gap) {
+    const css = {};
+    if (typeof gap === 'string' && dimension.test(gap)) css.gap = gap;
+    if (gap && typeof gap === 'object') {
+        if (dimension.test(gap.top)) css['row-gap'] = gap.top;
+        if (dimension.test(gap.left)) css['column-gap'] = gap.left;
+    }
+    return css;
+}
+
+// 구텐베르크 주석에 저장된 배치와 간격을 공개 화면의 CSS로 변환한다.
 function layoutFor(block) {
     if (!groups.has(block.blockName)) return null;
     const { layout, style } = block.attrs || {};
     const gap = style?.spacing?.blockGap;
     if (!layout && !gap) return null;
     const type = layout?.type || 'flow';
-    const css = {};
-    if (type === 'flex') {
-        css.display = 'flex';
-        css['flex-wrap'] = layout.flexWrap === 'nowrap' ? 'nowrap' : 'wrap';
-        css['flex-direction'] = layout.orientation === 'vertical' ? 'column' : 'row';
-        if (Object.hasOwn(align, layout.justifyContent))
-            css['justify-content'] = align[layout.justifyContent];
-        if (Object.hasOwn(vertical, layout.verticalAlignment))
-            css['align-items'] = vertical[layout.verticalAlignment];
-    } else if (type === 'grid') {
-        css.display = 'grid';
-        const columns = Number(layout.columnCount);
-        const fixed = Number.isInteger(columns) && columns >= 1 && columns <= 24;
-        const minWidth = dimension.test(layout.minimumColumnWidth)
-            ? layout.minimumColumnWidth
-            : '12rem';
-        css['grid-template-columns'] = fixed
-            ? `repeat(${columns}, minmax(0, 1fr))`
-            : `repeat(auto-fit, minmax(${minWidth}, 1fr))`;
-    } else if (type === 'constrained') {
+    let css = {};
+    if (type === 'flex') css = flexStyles(layout);
+    else if (type === 'grid') css = gridStyles(layout);
+    else if (type === 'constrained') {
         if (dimension.test(layout.contentSize))
             css['--mathsite-content-width'] = layout.contentSize;
         if (dimension.test(layout.wideSize)) css['--mathsite-wide-width'] = layout.wideSize;
     } else if (!['default', 'flow'].includes(type)) return null;
 
-    if (typeof gap === 'string' && dimension.test(gap)) css.gap = gap;
-    if (gap && typeof gap === 'object') {
-        if (dimension.test(gap.top)) css['row-gap'] = gap.top;
-        if (dimension.test(gap.left)) css['column-gap'] = gap.left;
-    }
-    return { className: 'is-layout-' + type, css };
+    return { className: 'is-layout-' + type, css: { ...css, ...gapStyles(gap) } };
 }
 
 function publicBlocks(source) {

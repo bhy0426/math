@@ -61,15 +61,14 @@ npm.cmd run start:sample
 
 ## 검사
 
-이 PC의 전용 MySQL과 `.env.local`, FFmpeg를 준비한 뒤 실행한다(FFmpeg는 `npm ci` 때 ffmpeg-static으로 함께 설치된다). NAS에는 테스트 DB가 이미 준비되어 있으며 `npm test --ignore-scripts`로 실행한다. ([NAS 작업 안내 5절](docs/NAS.md#5-테스트))
+테스트는 로컬 MySQL의 전용 스키마 `mathsite_test`에서만 실행한다. 운영 서버와 분리된 환경에서 `.env.local`에 테스트 계정과 테스트 파일 폴더를 지정한다. 테스트 데이터를 초기화하므로 동시에 두 시험을 실행하지 않는다.
 
-```powershell
-npm.cmd run db:start
-npm.cmd test
-npm.cmd run format:check
-```
+- `npm run test-api`로 라우터별 API 테스트를 실행한다. DB가 없으면 생성 권한이 필요하다. 이미 있으면 그대로 사용한다.
+- `npm run test-api:boards`처럼 [package.json](package.json)의 라우터 이름을 붙이면 해당 파일만 실행한다. `-- --grep "검색어"`로 사례를 고를 수 있다.
+- `npm run test:core`로 그룹 쪽지, 강좌 조회, 강의 재생 권한 3건을 시연한다.
+- `npm test --ignore-scripts`로 기존 통합·회귀 테스트도 별도로 실행한다. 이 옵션은 공유 작업 폴더에서 운영 화면을 다시 빌드하지 않게 한다.
 
-Mocha 통합 테스트에는 닉네임 중복 확인과 소셜 가입·복구 검사도 포함된다. 테스트는 localhost의 `mathsite_test` 자료만 재생성하며 소셜 인증은 공급자 모의 응답으로 검사한다.
+소셜 인증은 공급자 모의 응답으로 확인한다. 소셜 키 설정 저장은 [별도 테스트](tests/social-keys.test.js)에서 임시 설정 파일로 검증한다.
 
 ## 공유
 

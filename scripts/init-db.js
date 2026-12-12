@@ -11,10 +11,15 @@ const {
 
 async function initialize() {
     const result = await migrate();
-    await ensureFieldDefaults();
-    await ensureProviderDefaults();
     if (result.duplicateNicknames)
         console.warn('테이블 준비 완료. 기존 중복 닉네임의 고유 제약만 적용을 보류했습니다.');
+    await ensureDefaults();
+    await createInitialAdmin();
+}
+
+async function ensureDefaults() {
+    await ensureFieldDefaults();
+    await ensureProviderDefaults();
     await Role.findOrCreate({
         where: { code: 'admin' },
         defaults: { name: '관리자', can_manage: true },
@@ -24,7 +29,6 @@ async function initialize() {
         defaults: { name: '학생', can_manage: false },
     });
     await initializeManagementPolicy();
-    await createInitialAdmin();
 }
 
 // 서버 운영자가 준비한 최초 계정만 마스터로 등록한다. 공개 회원가입과는 무관하다.
@@ -51,7 +55,7 @@ async function createInitialAdmin() {
     });
 }
 
-module.exports = { initialize };
+module.exports = { initialize, ensureDefaults };
 if (require.main === module)
     initialize()
         .then(() => console.log('Sequelize 매핑 준비 완료: 기존 데이터 유지'))

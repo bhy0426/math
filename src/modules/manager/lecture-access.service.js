@@ -22,19 +22,31 @@ async function listAccess(userId) {
         })),
     };
 }
-// 개인·그룹 부여 모두 같은 학생·강의 행에 기간과 부여자를 저장한다.
-function saveLectureGrants(lectureId, userIds, period, adminId, transaction) {
-    const rows = userIds.map((userId) => ({
-        user_id: userId,
-        lecture_id: lectureId,
-        starts_at: period.starts,
-        expires_at: period.expires,
-        granted_by: adminId,
-    }));
-    return LectureAccess.bulkCreate(rows, {
+// 개인·그룹 모두 같은 형식으로 저장한다. 큰 반도 한 번에 만드는 행 수를 제한한다.
+const grantBatchSize = 500;
+
+async function saveLectureGrants(lectureIds, userIds, period, adminId, transaction) {
+    const options = {
         transaction,
         updateOnDuplicate: ['starts_at', 'expires_at', 'granted_by'],
-    });
+    };
+    const rows = [];
+    for (const userId of userIds) {
+        for (const lectureId of lectureIds) {
+            rows.push({
+                user_id: userId,
+                lecture_id: lectureId,
+                starts_at: period.starts,
+                expires_at: period.expires,
+                granted_by: adminId,
+            });
+            if (rows.length === grantBatchSize) {
+                await LectureAccess.bulkCreate(rows, options);
+                rows.length = 0;
+            }
+        }
+    }
+    if (rows.length) await LectureAccess.bulkCreate(rows, options);
 }
 
 async function grantAccess(userId, body, adminId) {
@@ -48,7 +60,7 @@ async function grantAccess(userId, body, adminId) {
         if (student.status !== 'active' || student.roleRecord.can_manage)
             fail(409, '승인된 학생에게만 시청 권한을 부여할 수 있습니다.');
         if (!(await Lecture.findByPk(lectureId, lookup))) fail(404, '강의가 없습니다.');
-        await saveLectureGrants(lectureId, [studentId], period, adminId, transaction);
+        await saveLectureGrants([lectureId], [studentId], period, adminId, transaction);
     });
     return {
         message: '강의 시청 권한 부여 완료',

@@ -108,26 +108,35 @@ function runFfmpeg(input, directory, job) {
     });
 }
 
+// 정리 실패는 변환 실패와 구분한다. 이미 저장된 새 영상은 그대로 재생할 수 있어야 한다.
+async function cleanupHls(key) {
+    try {
+        await removeHls(key);
+    } catch (error) {
+        console.warn('사용하지 않는 HLS 파일 정리 실패', error.code || error.name);
+    }
+}
+
 async function convert(lectureId, filename, job) {
     job.started = true;
     const key = crypto.randomUUID();
     try {
         const directory = hlsPath(key);
         await fs.mkdir(directory, { recursive: true });
-        if (job.cancelled) return await removeHls(key);
+        if (job.cancelled) return cleanupHls(key);
         job.running = runFfmpeg(videoPath(filename), directory, job);
         await job.running;
-        if (job.cancelled) return await removeHls(key);
+        if (job.cancelled) return cleanupHls(key);
         const current = await Lecture.findOne({ where: { id: lectureId, video_file: filename } });
-        if (!current) return await removeHls(key);
+        if (!current) return cleanupHls(key);
         const [updated] = await Lecture.update(
             { video_status: 'READY', hls_key: key },
             { where: { id: lectureId, video_file: filename } },
         );
-        if (!updated) return await removeHls(key);
-        await removeHls(current.hls_key);
+        if (!updated) return cleanupHls(key);
+        await cleanupHls(current.hls_key);
     } catch {
-        await removeHls(key);
+        await cleanupHls(key);
         if (job.cancelled) return;
         await Lecture.update(
             { video_status: 'FAILED' },
@@ -178,6 +187,7 @@ module.exports = {
     hlsPath,
     storedFile,
     removeHls,
+    cleanupHls,
     queueConversion,
     cancelConversion,
     resumeConversions,

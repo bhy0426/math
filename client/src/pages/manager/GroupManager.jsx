@@ -100,8 +100,7 @@ export default function GroupManager() {
 }
 
 function GroupStudents({ group, onSave, busy }) {
-    const { fields } = useAuth();
-    const fieldKeys = fields?.map((field) => field.key).join(',');
+    const { fieldKeys } = useAuth();
     const path = '/manager/users?groupId=' + group.id;
     const members = usePagedResource(path, fieldKeys);
     const currentGroup = useResource(path + '&scope=access', fieldKeys);

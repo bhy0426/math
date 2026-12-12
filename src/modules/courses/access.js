@@ -28,9 +28,11 @@ async function getCourse(courseId, user) {
     if (!course) fail(404, '강좌가 없습니다.');
     if (!user.canManage) {
         const lecture = await Lecture.findOne({
+            attributes: ['id'],
             where: { course_id: course.id, is_published: true },
             include: {
                 model: LectureAccess,
+                attributes: [],
                 as: 'access',
                 where: accessWhere(user.id),
                 required: true,
@@ -65,25 +67,20 @@ async function getLecture(courseId, lectureId, user) {
         if (lecture) return lecture;
     }
 
-    // Keep the previous 404/403 distinction when the fast authorized lookup misses.
+    // 조회되지 않은 경우 강좌·강의가 없는지(404), 시청 권한이 없는지(403) 구분한다.
     await getCourse(course, user);
     if (!user.canManage && (await Lecture.count({ where: scope })))
         fail(403, '이 강의의 시청 권한이 없습니다.');
     fail(404, '해당 강좌의 강의가 아닙니다.');
 }
 
+// DB에 내부용 열을 추가해도 공개 강의 응답에 자동으로 포함되지 않게 한다.
 function publicLecture(lecture) {
-    const { video_file, mime_type, hls_key, video_status, ...safe } = lecture.get
-        ? lecture.get({ plain: true })
-        : lecture;
-    return {
-        ...safe,
-        videoStatus: video_file
-            ? video_status === 'NO_VIDEO'
-                ? 'ORIGINAL'
-                : video_status || 'ORIGINAL'
-            : 'NO_VIDEO',
-    };
+    const { id, course_id, title, description, position, is_published, created_at } = lecture;
+    let videoStatus = lecture.video_status;
+    if (!lecture.video_file) videoStatus = 'NO_VIDEO';
+    else if (!videoStatus || videoStatus === 'NO_VIDEO') videoStatus = 'ORIGINAL';
+    return { id, course_id, title, description, position, is_published, created_at, videoStatus };
 }
 
 module.exports = { accessWhere, accessPeriod, getCourse, getLecture, publicLecture };

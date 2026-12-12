@@ -5,11 +5,11 @@ const { removeVideo } = require('../../shared/media-files');
 const { getCourse, accessWhere } = require('./access');
 const { cancelConversion, removeHls } = require('./video');
 
+const titleFilter = require('./title-filter');
 const { listPage } = require('../../shared/list-page');
 
 async function list(query, user) {
-    const search = typeof query.q === 'string' ? query.q.slice(0, 160) : '';
-    const where = { title: { [Op.like]: `%${search}%` } };
+    const where = titleFilter(query.q);
     if (!user.canManage) {
         const grants = await LectureAccess.findAll({
             where: accessWhere(user.id),

@@ -12,10 +12,10 @@ router.post('/uploads', requireManagementAccess, async (req, res) =>
     res.status(201).json(await service.startUpload(req.params.courseId, req.body, req.user)),
 );
 router.put('/uploads/:uploadId/chunks/:index', requireManagementAccess, async (req, res) =>
-    res.json(await chunkUpload.saveChunk(req.params.uploadId, req.params.index, req, req.user)),
+    res.json(await chunkUpload.saveChunk(req.params, req, req.user)),
 );
 router.delete('/uploads/:uploadId', requireManagementAccess, async (req, res) =>
-    res.json(await chunkUpload.cancel(req.params.uploadId, req.user)),
+    res.json(await chunkUpload.cancel(req.params, req.user)),
 );
 router.post('/', requireManagementAccess, uploadVideo, async (req, res) =>
     res.status(201).json(await service.create(req.params.courseId, req.body, req.file, req.user)),

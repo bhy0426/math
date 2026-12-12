@@ -1,5 +1,6 @@
 const express = require('express');
 const session = require('express-session');
+const { sessionCookieName } = require('./modules/auth/session');
 const health = require('./health');
 const { isConnectionLimit, isTemporaryDatabaseError } = require('./database');
 const { currentUser, sameOrigin } = require('./middleware/session-user');
@@ -38,7 +39,7 @@ app.use(
         next();
     },
     session({
-        name: 'mathsite.sid',
+        name: sessionCookieName,
         secret: process.env.SESSION_SECRET,
         store: new MySqlSessionStore(),
         resave: false,

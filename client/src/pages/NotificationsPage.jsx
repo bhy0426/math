@@ -5,6 +5,7 @@ import { api } from '../shared/api';
 import { DeleteButton, Page, Pagination } from '../shared/components';
 import DropdownMenu from '../shared/DropdownMenu';
 import { useAction, usePagedResource, useResource } from '../shared/hooks';
+import { managerTabPath, messageTab } from './manager/navigation';
 import './notifications.css';
 
 // 헤더와 열려 있는 목록만 다시 읽는다. 회원 데이터는 각 화면에서 관리한다.
@@ -78,8 +79,8 @@ export default function NotificationsPage() {
     return (
         <Page title="쪽지함">
             {user.canManage && (
-                <Link className="compose-link" to="/manager?tab=messages">
-                    쪽지 발송
+                <Link className="compose-link" to={managerTabPath(messageTab)}>
+                    {messageTab.label}
                 </Link>
             )}
             <NotificationList />

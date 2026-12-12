@@ -1,5 +1,5 @@
 const fs = require('node:fs');
-const { Op } = require('sequelize');
+const titleFilter = require('../title-filter');
 const { Lecture, LectureAccess } = require('../../../models');
 const {
     parseRequiredText,
@@ -11,15 +11,21 @@ const { removeVideo, videoPath } = require('../../../shared/media-files');
 const { getCourse, getLecture, publicLecture, accessWhere } = require('../access');
 const { checkVideo } = require('../upload');
 const chunkUpload = require('../chunk-upload');
-const { cancelConversion, queueConversion, hlsPath, removeHls, storedFile } = require('../video');
+const {
+    cancelConversion,
+    queueConversion,
+    hlsPath,
+    removeHls,
+    cleanupHls,
+    storedFile,
+} = require('../video');
 
 const { listPage } = require('../../../shared/list-page');
 
 async function list(courseId, query, user) {
     const course = await getCourse(courseId, user);
-    const search = typeof query.q === 'string' ? query.q.slice(0, 160) : '';
     const options = {
-        where: { course_id: course.id, title: { [Op.like]: `%${search}%` } },
+        where: { course_id: course.id, ...titleFilter(query.q) },
         order: [
             ['position', 'ASC'],
             ['id', 'ASC'],
@@ -53,7 +59,8 @@ async function create(courseId, body, file, user) {
             is_published: body.isPublished === undefined ? true : parseBoolean(body.isPublished),
         };
         // 조각으로 미리 올린 영상은 제목 등 입력값 검사를 통과한 뒤에 가져온다.
-        if (!file && body.uploadId) file = await chunkUpload.takeUpload(body.uploadId, user);
+        if (!file && body.uploadId)
+            file = await chunkUpload.takeUpload(body.uploadId, courseId, user);
         const lecture = await Lecture.create({
             ...values,
             video_file: file?.filename || null,
@@ -88,7 +95,8 @@ async function edit(courseId, lectureId, body, file, user) {
                     : parseRequiredText(body.description, '강의 설명', 10000);
         if (body.position !== undefined) values.position = parsePositiveInteger(body.position);
         if (body.isPublished !== undefined) values.is_published = parseBoolean(body.isPublished);
-        if (!file && body.uploadId) file = await chunkUpload.takeUpload(body.uploadId, user);
+        if (!file && body.uploadId)
+            file = await chunkUpload.takeUpload(body.uploadId, courseId, user);
         if (file) {
             Object.assign(values, {
                 video_file: file.filename,
@@ -97,12 +105,13 @@ async function edit(courseId, lectureId, body, file, user) {
                 video_status: 'PROCESSING',
             });
         }
+        if (!Object.keys(values).length) fail(400, '수정할 강의 항목을 입력하세요.');
         await lecture.update(values);
         saved = true;
         if (file) {
             // 새 파일 검증·DB 저장 후에만 기존 변환을 취소하고 새 변환을 시작한다.
             await queueConversion(lecture.id, file.filename);
-            await removeHls(previousHls);
+            await cleanupHls(previousHls);
             await removeVideo(previousFile);
         }
         return {
@@ -117,8 +126,8 @@ async function edit(courseId, lectureId, body, file, user) {
 
 // 조각 업로드를 시작한다. 강좌가 있고 관리할 수 있는지 먼저 확인한다.
 async function startUpload(courseId, body, user) {
-    await getCourse(courseId, user);
-    return chunkUpload.start(body, user);
+    const course = await getCourse(courseId, user);
+    return chunkUpload.start(body, course.id, user);
 }
 
 async function remove(courseId, lectureId, user) {

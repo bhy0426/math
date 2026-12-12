@@ -7,7 +7,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { Transform } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
-const { fail } = require('../../shared/helpers');
+const { fail, parsePositiveInteger } = require('../../shared/helpers');
 const { uploadDir } = require('../../shared/media-files');
 
 const maxVideoBytes = 5 * 1024 * 1024 * 1024; // 영상 하나의 최대 크기: 5GiB
@@ -24,7 +24,7 @@ function uploadFiles(uploadId) {
     };
 }
 
-async function readUpload(uploadId, user) {
+async function readUpload(uploadId, courseId, user) {
     const files = uploadFiles(uploadId);
     let data;
     try {
@@ -35,6 +35,10 @@ async function readUpload(uploadId, user) {
         throw error;
     }
     if (data.userId !== user.id) fail(403, '본인이 시작한 업로드만 이어서 올릴 수 있습니다.');
+    if (data.courseId == null)
+        fail(409, '업데이트 전 시작한 업로드입니다. 영상을 처음부터 다시 올려 주세요.');
+    if (data.courseId !== parsePositiveInteger(courseId))
+        fail(404, '이 강좌에서 시작한 업로드가 아닙니다.');
     return { ...files, data };
 }
 
@@ -56,7 +60,7 @@ async function withUpload(uploadId, work) {
     }
 }
 
-async function start(body, user) {
+async function start(body, courseId, user) {
     const extension = path.extname(String(body.filename || '')).toLowerCase();
     if (!['.mp4', '.webm'].includes(extension)) fail(400, 'MP4 또는 WebM 영상만 업로드하세요.');
     const size = Number(body.size);
@@ -70,14 +74,14 @@ async function start(body, user) {
     const uploadId = crypto.randomUUID();
     const files = uploadFiles(uploadId);
     await fs.promises.writeFile(files.part, '');
-    await writeProgress(files.info, { userId: user.id, extension, size, received: 0 });
+    await writeProgress(files.info, { userId: user.id, courseId, extension, size, received: 0 });
     return { uploadId, chunkSize: chunkBytes, chunkCount: Math.ceil(size / chunkBytes) };
 }
 
 // 조각은 0번부터 순서대로 받는다. 이미 받은 조각을 다시 보내면 같은 자리에 덮어쓴다(재시도용).
-async function saveChunk(uploadId, index, request, user) {
+async function saveChunk({ courseId, uploadId, index }, request, user) {
     return withUpload(uploadId, async () => {
-        const upload = await readUpload(uploadId, user);
+        const upload = await readUpload(uploadId, courseId, user);
         const { size, received } = upload.data;
         const number = Number(index);
         if (!Number.isInteger(number) || number < 0 || number >= Math.ceil(size / chunkBytes))
@@ -115,9 +119,9 @@ async function saveChunk(uploadId, index, request, user) {
 }
 
 // 강의 등록·수정에서 호출한다. 다 받은 파일을 영상 폴더로 옮기고, multer가 주는 것과 같은 모양으로 돌려준다.
-async function takeUpload(uploadId, user) {
+async function takeUpload(uploadId, courseId, user) {
     return withUpload(uploadId, async () => {
-        const upload = await readUpload(uploadId, user);
+        const upload = await readUpload(uploadId, courseId, user);
         if (upload.data.received !== upload.data.size)
             fail(409, '영상 조각을 아직 다 받지 못했습니다.');
         const filename = crypto.randomUUID() + upload.data.extension;
@@ -128,9 +132,9 @@ async function takeUpload(uploadId, user) {
     });
 }
 
-async function cancel(uploadId, user) {
+async function cancel({ courseId, uploadId }, user) {
     return withUpload(uploadId, async () => {
-        const upload = await readUpload(uploadId, user);
+        const upload = await readUpload(uploadId, courseId, user);
         await fs.promises.rm(upload.part, { force: true });
         await fs.promises.rm(upload.info, { force: true });
         return { message: '영상 업로드를 취소했습니다.' };
