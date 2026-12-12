@@ -19,3 +19,19 @@
 문단·제목·사진·목록 등 본문 블록과 기존 버튼의 문구를 편집할 수 있다. 새 기능 버튼 추가와 기존 버튼의 목적지 변경은 제한한다. 공개·초안 상태는 DB에 저장하고 초안 본문은 공개 API에서 404로 응답한다. 사진을 먼저 올린 뒤 편집을 취소해도 사진 라이브러리에는 파일이 남는다.
 
 기존 WordPress의 원문과 사진은 [이관과 복구](pages-migration.md)에서 다룬다. Gutenberg 패키지 설치는 `npm ci`, 편집기 테스트는 `npm run test:page-editor`로 실행한다. 화면용 블록 패키지의 라이선스는 기존과 동일하다. [Gutenberg 기본 블록](https://developer.wordpress.org/block-editor/reference-guides/packages/packages-block-library/)
+
+## 메인에서 영역별로 수정하기
+
+원장 권한이 있는 계정으로 메인에 들어가면 각 영역에 수정 버튼이 보인다. 하나씩 열어 화면에서 미리 보고 **저장**하면, 다음에 메인을 여는 사람부터 변경된 구성을 본다. **취소**하면 직전 저장 상태로 돌아간다. 사진을 먼저 업로드했다면 취소해도 보관함에는 남는다.
+
+| 영역 | 원장이 설정하는 내용 | 유지하는 규칙 |
+| --- | --- | --- |
+| 배너 | 1~6장, 순서, 상단 문구·제목·강조 문구·설명, 사진 업로드·선택, 버튼 문구와 연결 메뉴, 자동 넘김 | 기존 메뉴 네 곳만 연결한다. 한 장이면 넘김 도구가 없다. 두 장 이상이면 이전·다음과 방향키를 쓸 수 있다. 자동 재생 시 7초마다 바뀌며 마우스를 올리거나 수정 중이면 멈춘다. |
+| 바로가기 | 네 메뉴의 이름과 설명, 표시 순서 | 아이콘과 목적지는 함께 이동한다. |
+| 강좌 목록 | 제목과 표시 개수 1~4개 | 실제 강좌와 시청 권한은 기존 강좌 API를 따른다. 원장은 비공개 강좌도 확인한다. |
+| 공지 목록 | 제목과 표시 개수 1~6개 | 공지 본문과 고정 순서는 공지사항에서 관리한다. |
+| 안내 본문 | 기존 **페이지 편집**으로 글과 사진 수정 | Gutenberg의 공개 및 초안 상태와 버전을 그대로 유지한다. |
+
+[HomePage](../client/src/pages/HomePage.jsx)가 저장한 구성과 수정 중인 사본을 구분한다. [Banner](../client/src/pages/home/Banner.jsx)가 넘김을 처리하고 [SectionEditor](../client/src/pages/home/SectionEditor.jsx)가 영역별 입력과 저장을 맡는다. [입력 규칙](../shared/home-sections.mjs)과 [사진 보관함](../client/src/shared/page-editor/media.js)을 재사용한다.
+
+기존 `/api/pages/:slug`에서 `home-sections`는 메인 배치 설정으로 사용한다. `GET`은 공개 설정 `sections`와 버전 `revision`을 응답한다. 최초 저장 전에는 기본 화면과 버전 0을 반환한다. `GET /api/pages/home-sections/edit`은 원장의 편집용 값을 반환한다. 원장이 `PUT /api/pages/home-sections`로 제목 `메인 영역`, JSON 문자열 `content`, 현재 `revision`, 상태 `publish`를 보내면 Express가 값과 사진을 확인하고 `site_pages`에 저장한다. 버전이 달라지면 409로 중단한다. 작성한 문구를 보관하고 새로고침해 최신 설정을 확인한다. 회원 정보나 강좌·공지 원본은 이 설정에 넣지 않는다. 기존 안내 본문은 `home` 행에 별도로 저장된다.

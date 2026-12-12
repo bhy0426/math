@@ -4,8 +4,21 @@ import { useAuth } from './auth';
 import { usePageContent, PageContent } from './page-content';
 const PageEditor = lazy(() => import('./page-editor/PageEditor'));
 
+export function canEditPage(user) {
+    return Boolean(user?.canManage && user.role === 'admin');
+}
+
 // slug가 있는 화면은 공통 안내 콘텐츠를 사용한다. 학원 업무 화면은 children으로 받는다.
-export function Page({ title, slug, fallback, message, children, className = '' }) {
+export function Page({
+    title,
+    slug,
+    fallback,
+    message,
+    children,
+    className = '',
+    editDisabled = false,
+    onEditingChange,
+}) {
     const { user } = useAuth();
     const [editing, setEditing] = useState(false);
     const [version, setVersion] = useState(0);
@@ -27,7 +40,10 @@ export function Page({ title, slug, fallback, message, children, className = '' 
         return () => pending.abort();
     }, [hash, key, status]);
     const heading = page?.title || title;
-    const canEdit = Boolean(slug && user?.canManage && user?.role === 'admin');
+    const canEdit = Boolean(slug && !editDisabled && canEditPage(user));
+    useEffect(() => {
+        onEditingChange?.(editing);
+    }, [editing, onEditingChange]);
     useEffect(() => {
         document.title = heading + ' | MathSite';
     }, [heading]);

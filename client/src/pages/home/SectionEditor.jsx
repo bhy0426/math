@@ -1,0 +1,163 @@
+import { useState } from 'react';
+import { listLimits, textLimits, validateSections } from '../../../../shared/home-sections.mjs';
+import { api } from '../../shared/api';
+import useEditingGuard from '../../shared/page-editor/useEditingGuard';
+import BannerFields from './BannerFields';
+import './editor.css';
+
+// 하나의 영역만 열고 화면에서 바로 확인한다. 저장하기 전까지 다른 방문자에게는 공개하지 않는다.
+export default function SectionEditor({
+    area,
+    label,
+    original,
+    sections,
+    onChange,
+    slide,
+    setSlide,
+    onClose,
+}) {
+    const [saving, setSaving] = useState(false);
+    const [uploading, setUploading] = useState(false);
+    const [error, setError] = useState('');
+    const changed = JSON.stringify(original.sections) !== JSON.stringify(sections);
+    const busy = saving || uploading;
+    useEditingGuard(changed, busy);
+    const value = sections[area];
+    function update(next) {
+        onChange({ ...sections, [area]: next });
+    }
+
+    async function save(event) {
+        event.preventDefault();
+        if (busy || !changed) return;
+        setSaving(true);
+        setError('');
+        try {
+            const content = JSON.stringify(validateSections(sections));
+            const result = await api('PUT', '/pages/home-sections', {
+                title: '메인 영역',
+                content,
+                revision: original.revision,
+                status: 'publish',
+            });
+            onClose({ sections: JSON.parse(result.content), revision: result.revision });
+        } catch (reason) {
+            setError(reason.message);
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    return (
+        <form className="section-editor" aria-label={label + ' 수정'} onSubmit={save}>
+            <fieldset disabled={busy}>
+                <div className="editor-caption">
+                    <strong>{label} 수정</strong>
+                    <span>화면에 미리 표시됩니다. 저장하면 모두에게 적용됩니다.</span>
+                </div>
+                {area === 'banners' ? (
+                    <BannerFields
+                        sections={sections}
+                        onChange={onChange}
+                        setUploading={setUploading}
+                        slide={slide}
+                        setSlide={setSlide}
+                    />
+                ) : area === 'shortcuts' ? (
+                    <ShortcutFields items={value} update={update} />
+                ) : (
+                    <div className="list-options">
+                        <label>
+                            목록 제목
+                            <input
+                                required
+                                maxLength={textLimits.listTitle}
+                                value={value.title}
+                                onChange={(e) => update({ ...value, title: e.target.value })}
+                            />
+                        </label>
+                        <label>
+                            표시 개수
+                            <select
+                                value={value.limit}
+                                onChange={(e) =>
+                                    update({ ...value, limit: Number(e.target.value) })
+                                }
+                            >
+                                {Array.from({ length: listLimits[area] }, (_, i) => (
+                                    <option value={i + 1} key={i}>
+                                        {i + 1}개
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                    </div>
+                )}
+                {error && <p role="alert">{error}</p>}
+                <div className="editor-actions">
+                    <button type="button" onClick={() => onClose(null)}>
+                        취소
+                    </button>
+                    <button type="submit" disabled={!changed}>
+                        {saving ? '저장 중…' : '저장'}
+                    </button>
+                </div>
+            </fieldset>
+        </form>
+    );
+}
+
+function ShortcutFields({ items, update }) {
+    function move(index, step) {
+        const next = items.slice();
+        next.splice(index + step, 0, ...next.splice(index, 1));
+        update(next);
+    }
+    return (
+        <div className="shortcut-options">
+            {items.map((link, index) => {
+                function change(patch) {
+                    update(items.map((item) => (item === link ? { ...item, ...patch } : item)));
+                }
+                return (
+                    <div key={link.to}>
+                        <b>{index + 1}.</b>
+                        <label>
+                            메뉴 이름
+                            <input
+                                required
+                                value={link.label}
+                                maxLength={textLimits.shortcutLabel}
+                                onChange={(e) => change({ label: e.target.value })}
+                            />
+                        </label>
+                        <label>
+                            설명
+                            <input
+                                value={link.text}
+                                maxLength={textLimits.shortcutText}
+                                onChange={(e) => change({ text: e.target.value })}
+                            />
+                        </label>
+                        <button
+                            type="button"
+                            aria-label={link.label + ' 앞으로'}
+                            disabled={!index}
+                            onClick={() => move(index, -1)}
+                        >
+                            ↑
+                        </button>
+                        <button
+                            type="button"
+                            aria-label={link.label + ' 뒤로'}
+                            disabled={index === items.length - 1}
+                            onClick={() => move(index, 1)}
+                        >
+                            ↓
+                        </button>
+                    </div>
+                );
+            })}
+        </div>
+    );
+}

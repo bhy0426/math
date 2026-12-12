@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useBlocker } from 'react-router-dom';
+import useEditingGuard from './useEditingGuard';
 import { RichText } from '@wordpress/block-editor';
 import { Toolbar, ToolbarButton, ToolbarGroup } from '@wordpress/components';
 import { useStateWithHistory } from '@wordpress/compose';
@@ -64,54 +64,7 @@ function PageEditing({ page, content, onClose, onSaved }) {
         invalid = error.message;
     }
     const changed = Boolean(invalid || history.value.title !== page.title || raw !== page.content);
-    const dirty = useRef(false);
-    dirty.current = changed || busy || uploads > 0;
-    const blocker = useBlocker(() => dirty.current);
-    useEffect(() => {
-        if (blocker.state !== 'blocked') return;
-        if (
-            !saving.current &&
-            !uploads &&
-            window.confirm('저장하지 않은 편집 내용이 있습니다. 페이지를 나갈까요?')
-        )
-            blocker.proceed();
-        else blocker.reset();
-    }, [blocker, uploads]);
-    useEffect(() => {
-        function beforeUnload(event) {
-            if (!dirty.current) return;
-            event.preventDefault();
-            event.returnValue = '';
-        }
-        function beforeLink(event) {
-            const link = event.target.closest('[data-leaves-page],a[href]');
-            if (
-                !link ||
-                link.closest('.page-editor-canvas,.page-editor-tools,.page-editor-inspector')
-            )
-                return;
-            if (
-                link.matches('a') &&
-                link.origin === window.location.origin &&
-                !/^\/(?:api\/|wp-)/.test(link.pathname)
-            )
-                return;
-            if (
-                dirty.current &&
-                (saving.current ||
-                    !window.confirm('저장하지 않은 편집 내용이 있습니다. 페이지를 나갈까요?'))
-            ) {
-                event.preventDefault();
-                event.stopPropagation();
-            }
-        }
-        window.addEventListener('beforeunload', beforeUnload);
-        document.addEventListener('click', beforeLink, true);
-        return () => {
-            window.removeEventListener('beforeunload', beforeUnload);
-            document.removeEventListener('click', beforeLink, true);
-        };
-    }, []);
+    const dirty = useEditingGuard(changed, busy || uploads > 0);
 
     const upload = useCallback(async ({ filesList, onFileChange, onError }) => {
         setUploads((count) => count + 1);

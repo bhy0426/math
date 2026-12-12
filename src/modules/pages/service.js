@@ -1,6 +1,11 @@
-const { Page } = require('../../models');
+const { Page, PageImage } = require('../../models');
 const { fail, parseRequiredText } = require('../../shared/helpers');
 const { renderPageHtml, validatePageContent } = require('./content');
+const { defaultSections, validateSections } = require('../../../shared/home-sections.mjs');
+
+// 기존 여섯 페이지의 이관 목록과 분리해 홈 본문을 덮어쓰지 않는다.
+const sectionsSlug = 'home-sections';
+const sectionsTitle = '메인 영역';
 
 const pageTitles = {
     home: 'MathSite',
@@ -12,11 +17,18 @@ const pageTitles = {
 };
 
 function requirePageSlug(slug) {
-    if (!Object.hasOwn(pageTitles, slug)) fail(404, '등록되지 않은 페이지입니다.');
+    if (slug !== sectionsSlug && !Object.hasOwn(pageTitles, slug))
+        fail(404, '등록되지 않은 페이지입니다.');
 }
 
 async function publicPage(slug) {
     requirePageSlug(slug);
+    if (slug === sectionsSlug) {
+        const page = await Page.findByPk(slug, { attributes: ['content', 'status', 'revision'] });
+        if (!page) return { sections: defaultSections, revision: 0 };
+        if (page.status !== 'publish') fail(404, '공개된 페이지가 없습니다.');
+        return { sections: validateSections(JSON.parse(page.content)), revision: page.revision };
+    }
     const page = await Page.findOne({
         where: { slug, status: 'publish' },
         attributes: ['title', 'html'],
@@ -27,12 +39,46 @@ async function publicPage(slug) {
 
 async function openEditor(slug) {
     requirePageSlug(slug);
-    return (
-        (await Page.findByPk(slug, {
-            attributes: ['slug', 'title', 'content', 'status', 'revision'],
+    const page = await Page.findByPk(slug, {
+        attributes: ['slug', 'title', 'content', 'status', 'revision'],
+        raw: true,
+    });
+    if (page) return page;
+    if (slug === sectionsSlug)
+        return {
+            slug,
+            title: sectionsTitle,
+            content: JSON.stringify(defaultSections),
+            status: 'publish',
+            revision: 0,
+        };
+    return { slug, title: pageTitles[slug], content: '', status: 'draft', revision: 0 };
+}
+
+async function sectionContent(content) {
+    let sections;
+    try {
+        sections = validateSections(JSON.parse(content));
+    } catch (error) {
+        fail(
+            400,
+            error instanceof SyntaxError ? '메인 영역의 저장 형식을 확인하세요.' : error.message,
+        );
+    }
+    // 같은 사진을 여러 배너에 사용해도 보관함 조회는 한 번이면 된다.
+    const urls = [
+        ...new Set(sections.banners.map((b) => b.image).filter((url) => url.startsWith('/'))),
+    ];
+    if (urls.length) {
+        const images = await PageImage.findAll({
+            where: { url: urls },
+            attributes: ['url'],
             raw: true,
-        })) || { slug, title: pageTitles[slug], content: '', status: 'draft', revision: 0 }
-    );
+        });
+        if (urls.some((url) => !images.some((image) => image.url === url)))
+            fail(400, '사진 보관함에 없는 이미지입니다.');
+    }
+    return JSON.stringify(sections);
 }
 
 function stalePage() {
@@ -55,10 +101,18 @@ async function savePage(slug, body) {
         fail(400, '페이지 본문·공개 상태·수정 버전을 확인하세요.');
     const current = await Page.findByPk(slug);
     if (revision !== (current?.revision ?? 0)) stalePage();
-    const unchanged = current && current.content === content;
-    if (!unchanged) validatePageContent(current?.content || '', content);
-    const html = unchanged ? current.html : renderPageHtml(content, current?.html);
     const page = { slug, title, content, status, revision: revision + 1 };
+    let html = '';
+    if (slug === sectionsSlug) {
+        if (status !== 'publish' || title !== sectionsTitle)
+            fail(400, '메인 영역 설정은 공개 상태로만 저장할 수 있습니다.');
+        page.content = await sectionContent(content);
+    } else if (current?.content === content) {
+        html = current.html;
+    } else {
+        validatePageContent(current?.content || '', content);
+        html = renderPageHtml(content, current?.html);
+    }
 
     // 확인한 버전이 아직 같을 때만 저장한다. 처음 두 관리자가 동시에 생성해도 한 명만 성공한다.
     if (current) {

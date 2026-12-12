@@ -13,6 +13,7 @@ const { sequelize, Page, PageImage } = require('../src/models');
 const { resetData } = require('./reset-data');
 const { client } = require('./http-client');
 const app = require('../src/app');
+const { defaultSections, maxBanners, textLimits } = require('../shared/home-sections.mjs');
 
 const png = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8zwAAAgEBAM+X2XkAAAAASUVORK5CYII=',
@@ -254,5 +255,107 @@ describe('같은 학원 화면에서 안내문·사진 편집', function () {
         );
         assert.equal((await admin('POST', '/pages/media', upload(png, 'image/gif'))).status, 415);
         assert.equal(await PageImage.count(), count);
+    });
+
+    describe('홈 영역 편집', function () {
+        const slug = 'home-sections';
+        const url = '/pages/' + slug;
+        const save = (sections, revision = 0) =>
+            admin('PUT', url, {
+                title: '메인 영역',
+                status: 'publish',
+                content: JSON.stringify(sections),
+                revision,
+            });
+
+        beforeEach(async () => {
+            await Page.destroy({ where: { slug } });
+        });
+
+        it('저장 전에는 기본 구성을 공개하고 원장만 편집·저장할 수 있다', async () => {
+            assert.deepEqual((await guest('GET', url)).json, {
+                sections: defaultSections,
+                revision: 0,
+            });
+            assert.equal(await Page.count({ where: { slug } }), 0);
+            const draft = await admin('GET', url + '/edit');
+            assert.equal(draft.status, 200);
+            assert.deepEqual(JSON.parse(draft.json.content), defaultSections);
+            for (const [request, code] of [
+                [guest, 401],
+                [student, 403],
+            ]) {
+                assert.equal((await request('GET', url + '/edit')).status, code);
+                assert.equal((await request('PUT', url, draft.json)).status, code);
+            }
+            assert.equal(
+                (await admin('PUT', url, { ...draft.json, status: 'private' })).status,
+                400,
+            );
+            assert.equal((await admin('PUT', url, { ...draft.json, content: '{' })).status, 400);
+        });
+
+        it('사진·순서·표시 개수를 저장하고 기존 홈 본문과 별개로 버전을 검사한다', async () => {
+            const original = (await admin('GET', '/pages/home/edit')).json;
+            const { json: image } = await admin('POST', '/pages/media', upload(png));
+            const sections = structuredClone(defaultSections);
+            sections.banners.reverse();
+            sections.banners[0].image = image.url;
+            sections.banners[1].image = image.url;
+            sections.autoPlay = false;
+            sections.shortcuts.reverse();
+            sections.shortcuts[0].label = '학원 소식';
+            sections.courses.limit = 3;
+            sections.boards.title = '주요 공지';
+            assert.equal((await save(sections)).status, 200);
+            assert.equal((await save(defaultSections)).status, 409);
+            assert.deepEqual((await student('GET', url)).json, { sections, revision: 1 });
+            assert.deepEqual((await admin('GET', '/pages/home/edit')).json, original);
+            sections.banners.pop();
+            assert.equal((await save(sections, 1)).status, 200);
+            assert.deepEqual((await guest('GET', url)).json, { sections, revision: 2 });
+        });
+
+        it('잘못된 배너·이동 경로·사진·바로가기·목록은 덮어쓰지 않는다', async () => {
+            const { banners, courses, shortcuts } = defaultSections;
+            const slide = (changes) => ({ banners: [{ ...banners[0], ...changes }] });
+            assert.equal((await save(defaultSections)).status, 200);
+            for (const changes of [
+                { banners: [] },
+                { banners: Array(maxBanners + 1).fill(banners[0]) },
+                slide({ title: ' ' }),
+                slide({ title: '가'.repeat(textLimits.title + 1) }),
+                slide({ text: '<b>공통수학</b>' }),
+                slide({ to: '/manager' }),
+                slide({ to: 'https://example.org' }),
+                slide({ image: 'https://example.org/book.png' }),
+                slide({ image: '/api/pages/media/' + randomUUID() + '.png' }),
+                slide({ extraButton: '버튼' }),
+                { shortcuts: shortcuts.map(() => shortcuts[0]) },
+                { courses: { ...courses, limit: 5 } },
+                { boards: { title: '공지', limit: 0 } },
+                { autoPlay: 'true' },
+            ]) {
+                assert.equal((await save({ ...defaultSections, ...changes }, 1)).status, 400);
+            }
+            assert.deepEqual((await guest('GET', url)).json, {
+                sections: defaultSections,
+                revision: 1,
+            });
+        });
+
+        it('미발행 상태의 설정과 원문을 공개 응답에 포함하지 않는다', async () => {
+            await Page.create({
+                slug,
+                title: '메인 영역',
+                content: '비공개',
+                html: '',
+                status: 'private',
+                revision: 1,
+            });
+            const result = await guest('GET', url);
+            assert.equal(result.status, 404);
+            assert.ok(!JSON.stringify(result.json).includes('비공개'));
+        });
     });
 });

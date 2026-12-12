@@ -196,7 +196,7 @@
         inset 4px 0 #ffffff25,
         1px 3px 4px #0c233f19;
 }
-.home-courses a:nth-child(2) .book-cover {
+.home-courses a:nth-child(even) .book-cover {
     background-color: #e55432;
     background-image: url('../assets/site/graph1.svg');
 }
@@ -372,5 +372,140 @@
     }
     .banner-copy h1 {
         font-size: clamp(18px, 5vw, 25px);
+    }
+}
+
+/* 배너 본문과 사진은 기존 비율을 따르고, 사진이 여러 장일 때만 넘김 도구를 표시한다. */
+.banner-controls {
+    position: absolute;
+    right: 20px;
+    bottom: 16px;
+    display: flex;
+    align-items: center;
+    padding-inline: 4px;
+    background: #fffefef2;
+    color: #162a44;
+    box-shadow: 0 1px 6px #20395f1c;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    font-variant-numeric: tabular-nums;
+}
+.banner-controls button {
+    margin: 0;
+    padding: 0;
+    background: none;
+    border: 0;
+    width: 36px;
+    height: 34px;
+    line-height: 1;
+    font-size: 24px;
+    color: inherit;
+}
+.banner-controls button:nth-child(4) {
+    border-left: 1px solid #dfe5ed;
+    font-size: 14px;
+    font-weight: bold;
+}
+.home-banner img {
+    animation: banner-appear 0.45s ease-out;
+}
+@keyframes banner-appear {
+    from {
+        opacity: 0.6;
+    }
+    to {
+        opacity: 1;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .home-banner img {
+        animation: none;
+    }
+}
+.banner-shade {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, #f3fafffa 0%, #f3faffed 41%, transparent 72%);
+}
+.banner-copy {
+    overflow-wrap: anywhere;
+}
+.banner-copy a {
+    max-width: 100%;
+}
+.banner-copy i {
+    flex-shrink: 0;
+}
+.home-banner:has(.wide-text) {
+    aspect-ratio: auto;
+    min-height: clamp(236px, 34.5vw, 421px);
+}
+.banner-copy.wide-text {
+    padding: 24px 0;
+}
+.banner-copy.wide-text h1 {
+    font-size: clamp(23px, 3.1vw, 38px);
+}
+.banner-copy.wide-text a {
+    margin-top: 14px;
+}
+.home-shortcuts a {
+    min-width: 0;
+    padding-inline: 8px;
+    overflow-wrap: anywhere;
+}
+.home-courses {
+    flex-wrap: wrap;
+    row-gap: 24px;
+}
+
+@media (max-width: 780px) {
+    .banner-controls {
+        right: 8px;
+        bottom: 8px;
+        font-size: 12px;
+        padding-inline: 0;
+    }
+    .banner-controls button {
+        width: 30px;
+        height: 30px;
+    }
+    .home-shortcuts a {
+        padding-inline: 2px;
+        text-align: center;
+    }
+    .banner-copy.wide-text h1 {
+        font-size: clamp(18px, 3.5vw, 24px);
+    }
+    .banner-copy.wide-text a {
+        padding: 7px 10px;
+        gap: 8px;
+    }
+}
+@media (max-width: 640px) {
+    .home-banner:has(.wide-text) img {
+        object-position: 39% center;
+    }
+    .banner-shade,
+    .home-banner:has(.wide-text)::before {
+        background: linear-gradient(90deg, #f3faff 0%, #f3faffdc 50%, transparent 88%);
+    }
+    .home-banner:has(.wide-text)::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+    }
+    .banner-copy.wide-text {
+        z-index: 1;
+        padding: 12px 0 44px;
+    }
+    .banner-controls {
+        z-index: 2;
+    }
+    .home-shortcuts {
+        align-items: start;
+        padding-block: 18px;
     }
 }
