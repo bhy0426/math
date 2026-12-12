@@ -1,5 +1,5 @@
 const { Model, DataTypes } = require('sequelize');
-const { required, createdAt } = require('./attributes');
+const { required, createdAt } = require('../attributes');
 
 module.exports = class SocialAccount extends Model {
     static init(sequelize) {

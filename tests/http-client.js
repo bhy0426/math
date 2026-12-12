@@ -3,6 +3,8 @@ function client(baseUrl) {
     let cookie = '';
     return async (method, url, body, extraHeaders = {}) => {
         const multipart = body instanceof FormData;
+        // Buffer는 영상 조각처럼 바이트 그대로 보낸다.
+        const raw = body instanceof Uint8Array;
         const path =
             url === '/' || url === '/health' || /^\/auth\/(kakao|google)/.test(url)
                 ? url
@@ -12,10 +14,13 @@ function client(baseUrl) {
             redirect: 'manual',
             headers: {
                 ...(cookie ? { Cookie: cookie } : {}),
-                ...(!multipart && body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+                ...(raw ? { 'Content-Type': 'application/octet-stream' } : {}),
+                ...(!multipart && !raw && body !== undefined
+                    ? { 'Content-Type': 'application/json' }
+                    : {}),
                 ...extraHeaders,
             },
-            ...(body === undefined ? {} : { body: multipart ? body : JSON.stringify(body) }),
+            ...(body === undefined ? {} : { body: multipart || raw ? body : JSON.stringify(body) }),
             signal: AbortSignal.timeout(5000),
         });
         const cookies = response.headers.getSetCookie();

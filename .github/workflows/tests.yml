@@ -32,7 +32,7 @@ jobs:
             - name: Install media tools
               run: |
                   sudo apt-get update
-                  sudo apt-get install -y ffmpeg nginx
+                  sudo apt-get install -y ffmpeg
             - name: Configure isolated MySQL
               run: |
                   cat > .env.local <<'EOF'

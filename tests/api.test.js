@@ -11,6 +11,8 @@ process.env.UPLOAD_DIR = path.resolve('.local/test-uploads');
 // 이 파일은 변환 전 원본 재생을 검사한다. HLS 변환이 먼저 끝나 학생 원본 요청이 막히지 않도록 FFmpeg를 끈다.
 process.env.FFMPEG_PATH = path.resolve('.local/test-no-ffmpeg');
 process.env.DB_CONNECTION_LIMIT = '3';
+// 조각 업로드를 작은 시험 영상(2428바이트)으로 여러 조각 검사하도록 조각 크기를 줄인다.
+process.env.VIDEO_CHUNK_BYTES = '1000';
 process.env.SESSION_SECRET = crypto.randomBytes(32).toString('hex');
 const { sequelize, Course, Lecture, ManagementPolicy, User, Role } = require('../src/models');
 const managerService = require('../src/modules/manager/service');
@@ -283,6 +285,102 @@ describe('학원 사이트 API 통합 테스트', function () {
         await assert.rejects(fs.stat(path.join(process.env.UPLOAD_DIR, stored.video_file)), {
             code: 'ENOENT',
         });
+    });
+
+    it('조각 업로드: 순서·크기 검사, 완성 후 강의 등록, 취소와 오래된 조각 정리', async () => {
+        const uploads = `/courses/${courseId}/lectures/uploads`;
+        assert.equal((await student('POST', uploads, { filename: 'a.mp4', size: 10 })).status, 403);
+        assert.equal((await admin('POST', uploads, { filename: 'a.avi', size: 10 })).status, 400);
+        const tooBig = await admin('POST', uploads, { filename: 'a.mp4', size: 5 * 1024 ** 3 + 1 });
+        assert.equal(tooBig.status, 413);
+
+        const started = await admin('POST', uploads, { filename: 'Big.MP4', size: fixture.length });
+        assert.equal(started.status, 201, started.json?.message);
+        const { uploadId, chunkSize, chunkCount } = started.json;
+        assert.equal(chunkSize, 1000);
+        assert.equal(chunkCount, 3);
+        const piece = (index) => fixture.subarray(index * chunkSize, (index + 1) * chunkSize);
+        const send = (index, bytes = piece(index)) =>
+            admin('PUT', `${uploads}/${uploadId}/chunks/${index}`, bytes);
+
+        assert.equal((await send(1)).status, 409); // 0번보다 1번을 먼저 보냄
+        assert.equal((await send(0, Buffer.concat([piece(0), Buffer.from('x')]))).status, 413);
+        assert.equal((await send(0)).status, 200);
+        assert.equal((await send(0)).status, 200); // 같은 조각 재전송은 허용
+        assert.equal((await send(3)).status, 400); // 없는 조각 번호
+        assert.equal(
+            (await student('PUT', `${uploads}/${uploadId}/chunks/1`, piece(1))).status,
+            403,
+        );
+        const early = await admin('POST', `/courses/${courseId}/lectures`, {
+            title: '아직 덜 올라간 영상',
+            uploadId,
+        });
+        assert.equal(early.status, 409);
+
+        assert.equal((await send(1)).status, 200);
+        const last = await send(2);
+        assert.equal(last.status, 200);
+        assert.deepEqual(last.json, {
+            received: fixture.length,
+            size: fixture.length,
+            complete: true,
+        });
+        const created = await admin('POST', `/courses/${courseId}/lectures`, {
+            title: '조각 업로드 영상',
+            uploadId,
+        });
+        assert.equal(created.status, 201, created.json?.message);
+        const url = `/courses/${courseId}/lectures/${created.json.lecture.id}`;
+        assert.deepEqual((await admin('GET', url)).bytes, fixture);
+        const reused = await admin('POST', `/courses/${courseId}/lectures`, {
+            title: '같은 업로드 재사용',
+            uploadId,
+        });
+        assert.equal(reused.status, 404);
+
+        // 수정 화면의 영상 교체도 uploadId로 처리한다.
+        const replace = await admin('POST', uploads, { filename: 'new.mp4', size: fixture.length });
+        for (let index = 0; index < 3; index += 1) {
+            const bytes = fixture.subarray(index * 1000, (index + 1) * 1000);
+            const chunkUrl = `${uploads}/${replace.json.uploadId}/chunks/${index}`;
+            assert.equal((await admin('PUT', chunkUrl, bytes)).status, 200);
+        }
+        const [before] = await Lecture.findAll({
+            where: { id: created.json.lecture.id },
+            raw: true,
+        });
+        const edited = await admin('PATCH', url, { uploadId: replace.json.uploadId });
+        assert.equal(edited.status, 200, edited.json?.message);
+        const [after] = await Lecture.findAll({
+            where: { id: created.json.lecture.id },
+            raw: true,
+        });
+        assert.notEqual(after.video_file, before.video_file);
+        await assert.rejects(fs.stat(path.join(process.env.UPLOAD_DIR, before.video_file)), {
+            code: 'ENOENT',
+        });
+
+        const cancelled = await admin('POST', uploads, { filename: 'c.webm', size: 10 });
+        const cancelUrl = `${uploads}/${cancelled.json.uploadId}`;
+        assert.equal((await admin('DELETE', cancelUrl)).status, 200);
+        assert.equal((await admin('PUT', cancelUrl + '/chunks/0', Buffer.alloc(10))).status, 404);
+
+        const stale = await admin('POST', uploads, { filename: 'old.mp4', size: 10 });
+        const dayAgo = new Date(Date.now() - 25 * 60 * 60 * 1000);
+        for (const extension of ['.json', '.part']) {
+            const file = path.join(
+                process.env.UPLOAD_DIR,
+                'chunks',
+                stale.json.uploadId + extension,
+            );
+            await fs.utimes(file, dayAgo, dayAgo);
+        }
+        await require('../src/modules/courses/chunk-upload').removeStaleUploads();
+        const staleUrl = `${uploads}/${stale.json.uploadId}/chunks/0`;
+        assert.equal((await admin('PUT', staleUrl, Buffer.alloc(10))).status, 404);
+
+        assert.equal((await admin('DELETE', url)).status, 200);
     });
 
     it('학생 업로드·권한 자체 부여 차단과 위장 파일 검증', async () => {

@@ -3,21 +3,20 @@ const fs = require('node:fs/promises');
 const { randomUUID } = require('node:crypto');
 const multer = require('multer');
 const { imageSize } = require('image-size');
+const { imageMimeTypes, maxImageBytes, maxImageMiB } = require('../../../shared/page-images.mjs');
 const { PageImage } = require('../../models');
 const { fail, parsePositiveInteger } = require('../../shared/helpers');
 
 const imageDirectory = path.resolve(process.env.PAGE_IMAGES_DIR || '.local/page-media/images');
-const maxBytes = 10 * 1024 * 1024;
-const types = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' };
 const receiveFile = multer({
-    limits: { fileSize: maxBytes, files: 1, fields: 3, fieldSize: 16000 },
+    limits: { fileSize: maxImageBytes, files: 1, fields: 3, fieldSize: 16000 },
 }).single('file');
 
 function receiveImage(req, res, next) {
     receiveFile(req, res, (error) => {
         if (error?.code === 'LIMIT_FILE_SIZE') {
             error.status = 413;
-            error.message = '이미지는 10MB 이하로 선택하세요.';
+            error.message = `이미지는 ${maxImageMiB}MB 이하로 선택하세요.`;
         }
         next(error);
     });
@@ -58,8 +57,8 @@ async function uploadImage(file, body) {
         fail(415, 'JPG·PNG·WebP·GIF 사진을 선택하세요.');
     }
     if (
-        !Object.hasOwn(types, info.type) ||
-        types[info.type] !== file.mimetype ||
+        !Object.hasOwn(imageMimeTypes, info.type) ||
+        imageMimeTypes[info.type] !== file.mimetype ||
         !info.width ||
         !info.height
     )

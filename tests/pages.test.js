@@ -253,6 +253,14 @@ describe('같은 학원 화면에서 안내문·사진 편집', function () {
         assert.equal((await guest('GET', '/pages/media/없는파일.png')).status, 404);
     });
 
+    it('편집기를 거치지 않은 용량 초과 요청도 저장 전에 거절한다', async () => {
+        const count = await PageImage.count();
+        const oversized = Buffer.alloc(10 * 1024 * 1024 + 1);
+        const response = await admin('POST', '/pages/media', upload(oversized));
+        assert.equal(response.status, 413);
+        assert.equal(await PageImage.count(), count);
+    });
+
     it('이미지 형식 또는 내용이 잘못되면 파일·DB에 추가하지 않는다', async () => {
         const count = await PageImage.count();
         assert.equal(

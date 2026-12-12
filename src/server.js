@@ -8,6 +8,7 @@ const { resumeConversions } = require('./modules/courses/video');
 const { initialize } = require('../scripts/init-db');
 const { removeExpiredSessions } = require('./modules/auth/session-store');
 const { removeExpiredLoginAttempts } = require('./modules/auth/login-limit');
+const { removeStaleUploads } = require('./modules/courses/chunk-upload');
 const port = Number(process.env.PORT) || 3000;
 const server = http.createServer(app);
 
@@ -57,6 +58,10 @@ async function start() {
                     ),
                 );
             }
+            // 24시간 넘게 이어서 올리지 않은 영상 조각을 지운다.
+            removeStaleUploads().catch((error) =>
+                console.error('영상 조각 정리 실패:', error.code || error.name),
+            );
         },
         15 * 60 * 1000,
     ).unref();

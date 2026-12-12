@@ -182,7 +182,7 @@ async function importPages(
             withinSource !== '..' &&
             !path.isAbsolute(withinSource))
     )
-        throw new Error('이관 대상은 WordPress uploads 외부의 새 폴더여야 합니다.');
+        throw new Error('이관 대상은 이전 사진 원본 폴더 외부의 새 폴더여야 합니다.');
     await fs.mkdir(path.dirname(actualDestination), { recursive: true });
     const fingerprint = createHash('sha256')
         .update(JSON.stringify(Object.entries(snapshot.files).sort()))
@@ -224,7 +224,7 @@ if (require.main === module) {
             process.argv.length > 5
         )
             throw new Error(
-                '사용법: node scripts/import-wordpress-pages.js 원본.json uploads폴더 [--apply | --verify]',
+                '사용법: node scripts/import-page-archive.js 원본.json uploads폴더 [--apply | --verify]',
             );
         const apply = option === '--apply';
         const verify = option === '--verify';

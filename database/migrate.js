@@ -1,6 +1,6 @@
 const { DataTypes, Op, fn, col, where } = require('sequelize');
 const { sequelize, User, Lecture, LectureAccess, SocialAccount } = require('../src/models');
-const { videoStatuses } = require('../src/models/lecture');
+const { videoStatuses } = require('../src/models/courses/lecture');
 const { migrateSocialAccounts } = require('./migrate-social-accounts');
 
 async function migrate() {

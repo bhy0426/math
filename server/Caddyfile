@@ -21,13 +21,10 @@ http://:{$MATHSITE_EDGE_PORT:4100} {
     handle @public_https {
         reverse_proxy 127.0.0.1:{$MATHSITE_APP_PORT:4000} {
             header_up X-Forwarded-Proto https
-            header_up -X-MathSite-Media-Proxy
         }
     }
     handle {
-        reverse_proxy 127.0.0.1:{$MATHSITE_APP_PORT:4000} {
-            header_up -X-MathSite-Media-Proxy
-        }
+        reverse_proxy 127.0.0.1:{$MATHSITE_APP_PORT:4000}
     }
 }
 

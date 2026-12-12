@@ -1,5 +1,5 @@
 const { DataTypes, Model } = require('sequelize');
-const { primaryId, required } = require('./attributes');
+const { primaryId, required } = require('../attributes');
 
 module.exports = class PageImage extends Model {
     static init(sequelize) {

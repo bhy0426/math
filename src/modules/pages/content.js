@@ -1,3 +1,4 @@
+const { normalizeLegacyImageUrls } = require('../../../shared/page-images.mjs');
 const sanitizeHtml = require('sanitize-html');
 const { fail } = require('../../shared/helpers');
 const { publicBlocks } = require('./layout');
@@ -112,11 +113,8 @@ const policy = {
 };
 
 function renderPageHtml(source, previousHtml = '') {
-    const normalized = source.replace(
-        /https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?\/wp-content\/uploads\//gi,
-        '/wp-content/uploads/',
-    );
-    // WordPress의 공개 본문에만 있던 반응형 이미지 주소도 같은 사진을 편집할 때 이어 쓴다.
+    const normalized = normalizeLegacyImageUrls(source);
+    // 기존 공개 본문에만 있던 반응형 이미지 주소도 같은 사진을 편집할 때 이어 쓴다.
     const variants = new Map();
     if (previousHtml) {
         sanitizeHtml(previousHtml, {

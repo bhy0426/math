@@ -10,6 +10,7 @@ const {
 const { removeVideo, videoPath } = require('../../../shared/media-files');
 const { getCourse, getLecture, publicLecture, accessWhere } = require('../access');
 const { checkVideo } = require('../upload');
+const chunkUpload = require('../chunk-upload');
 const { cancelConversion, queueConversion, hlsPath, removeHls, storedFile } = require('../video');
 
 const { listPage } = require('../../../shared/list-page');
@@ -42,7 +43,7 @@ async function create(courseId, body, file, user) {
     let saved = false;
     try {
         const course = await getCourse(courseId, user);
-        const lecture = await Lecture.create({
+        const values = {
             course_id: course.id,
             title: parseRequiredText(body.title, '강의 제목'),
             description: body.description
@@ -50,6 +51,11 @@ async function create(courseId, body, file, user) {
                 : '',
             position: body.position === undefined ? 1 : parsePositiveInteger(body.position),
             is_published: body.isPublished === undefined ? true : parseBoolean(body.isPublished),
+        };
+        // 조각으로 미리 올린 영상은 제목 등 입력값 검사를 통과한 뒤에 가져온다.
+        if (!file && body.uploadId) file = await chunkUpload.takeUpload(body.uploadId, user);
+        const lecture = await Lecture.create({
+            ...values,
             video_file: file?.filename || null,
             mime_type: await checkVideo(file),
         });
@@ -82,6 +88,7 @@ async function edit(courseId, lectureId, body, file, user) {
                     : parseRequiredText(body.description, '강의 설명', 10000);
         if (body.position !== undefined) values.position = parsePositiveInteger(body.position);
         if (body.isPublished !== undefined) values.is_published = parseBoolean(body.isPublished);
+        if (!file && body.uploadId) file = await chunkUpload.takeUpload(body.uploadId, user);
         if (file) {
             Object.assign(values, {
                 video_file: file.filename,
@@ -106,6 +113,12 @@ async function edit(courseId, lectureId, body, file, user) {
         if (!saved) await removeVideo(file?.filename);
         throw error;
     }
+}
+
+// 조각 업로드를 시작한다. 강좌가 있고 관리할 수 있는지 먼저 확인한다.
+async function startUpload(courseId, body, user) {
+    await getCourse(courseId, user);
+    return chunkUpload.start(body, user);
 }
 
 async function remove(courseId, lectureId, user) {
@@ -160,7 +173,6 @@ async function hlsFile(courseId, lectureId, key, asset, user) {
     return {
         filename,
         contentType: asset.endsWith('.m3u8') ? 'application/vnd.apple.mpegurl' : 'video/mp2t',
-        redirect: `/_protected_media/${key}/${asset}`,
     };
 }
 
@@ -207,4 +219,15 @@ function openStream(result) {
     return fs.createReadStream(result.filename, { start: result.start, end: result.end });
 }
 
-module.exports = { list, create, edit, remove, playback, convert, hlsFile, original, openStream };
+module.exports = {
+    list,
+    create,
+    edit,
+    startUpload,
+    remove,
+    playback,
+    convert,
+    hlsFile,
+    original,
+    openStream,
+};

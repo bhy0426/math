@@ -8,6 +8,8 @@ const { uploadDir, videoPath } = require('../../shared/media-files');
 
 const hlsRoot = path.resolve(process.env.HLS_DIR || path.join(uploadDir, 'hls'));
 const segmentSeconds = 6;
+// 5GB 영상은 변환이 몇 시간 걸릴 수 있다. 이 시간이 지나면 멈추고 FAILED로 표시한다.
+const maxConvertHours = 6;
 let queue = Promise.resolve();
 const jobs = new Map();
 
@@ -37,10 +39,20 @@ async function removeHls(key) {
     await fs.rm(target, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }
 
+// 사용할 ffmpeg 실행 파일을 정한다.
+// 1순위: .env의 FFMPEG_PATH (NAS 운영은 시스템 ffmpeg를 지정)
+// 2순위: npm ci 때 함께 받은 ffmpeg-static (PC에 ffmpeg를 따로 설치하지 않아도 됨)
+// 3순위: PATH에 있는 ffmpeg 명령
+function ffmpegCommand() {
+    if (process.env.FFMPEG_PATH) return process.env.FFMPEG_PATH;
+    // 변환할 때만 불러와서, 패키지가 없는 환경에서도 서버 시작은 막지 않는다.
+    return require('ffmpeg-static') || 'ffmpeg';
+}
+
 function runFfmpeg(input, directory, job) {
     return new Promise((resolve, reject) => {
         const child = spawn(
-            process.env.FFMPEG_PATH || 'ffmpeg',
+            ffmpegCommand(),
             [
                 '-nostdin',
                 '-hide_banner',
@@ -84,7 +96,7 @@ function runFfmpeg(input, directory, job) {
             { stdio: 'ignore', windowsHide: true },
         );
         job.child = child;
-        const timer = setTimeout(() => child.kill(), 30 * 60 * 1000);
+        const timer = setTimeout(() => child.kill(), maxConvertHours * 60 * 60 * 1000);
         child.once('error', (error) => {
             clearTimeout(timer);
             reject(error);

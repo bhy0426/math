@@ -3,14 +3,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const net = require('node:net');
-const { execFileSync } = require('node:child_process');
 const { DataTypes } = require('sequelize');
 require('./database-env');
 process.env.UPLOAD_DIR = path.resolve('.local/features-uploads');
 process.env.SESSION_SECRET = crypto.randomBytes(32).toString('hex');
 process.env.TEST_PASSWORD = crypto.randomBytes(24).toString('hex');
-process.env.NGINX_RUNTIME_DIR = path.resolve('.local/nginx-features');
 const {
     sequelize,
     User,
@@ -28,7 +25,6 @@ const { hlsRoot, resumeConversions, waitForConversions } = require('../src/modul
 const { client } = require('./http-client');
 const app = require('../src/app');
 let server, base, admin, student, viewer, courseId, studentId, lectureId, mediaUrl;
-let nginxRunning = false;
 
 async function login(request, email) {
     const response = await request('POST', '/auth/login', {
@@ -39,15 +35,7 @@ async function login(request, email) {
     return response.json.user;
 }
 
-async function freePort() {
-    const probe = net.createServer();
-    await new Promise((resolve) => probe.listen(0, '127.0.0.1', resolve));
-    const port = probe.address().port;
-    await new Promise((resolve) => probe.close(resolve));
-    return port;
-}
-
-describe('추가 기능과 FFmpeg·Nginx 통합', () => {
+describe('추가 기능과 FFmpeg 통합', () => {
     before(async () => {
         await resetData();
         server = app.listen(0, '127.0.0.1');
@@ -65,11 +53,6 @@ describe('추가 기능과 FFmpeg·Nginx 통합', () => {
     });
 
     after(async () => {
-        if (nginxRunning)
-            execFileSync(process.execPath, ['scripts/nginx.js', 'stop'], {
-                env: process.env,
-                windowsHide: true,
-            });
         await waitForConversions();
         if (server) {
             server.closeAllConnections();
@@ -598,55 +581,17 @@ describe('추가 기능과 FFmpeg·Nginx 통합', () => {
         );
     });
 
-    // this.skip()을 쓰려면 화살표 함수가 아닌 function이어야 한다.
-    it('실제 Nginx 내부 파일 제공·직접 URL 차단·회수 후 조각 요청 차단', async function () {
-        process.env.PORT = String(server.address().port);
-        process.env.NGINX_PORT = String(await freePort());
-        try {
-            execFileSync(process.execPath, ['scripts/nginx.js', 'start'], {
-                env: process.env,
-                windowsHide: true,
-            });
-        } catch (error) {
-            // Nginx 프로그램이 없는 환경(NAS, 운영은 Caddy 사용)에서는 이 시험을 할 수 없다.
-            // ENOENT(실행 파일 없음)일 때만 건너뛰고, 다른 오류는 그대로 실패로 남긴다.
-            if (error.message.includes('ENOENT')) this.skip();
-            throw error;
-        }
-        nginxRunning = true;
-        const proxyBase = `http://127.0.0.1:${process.env.NGINX_PORT}`;
-        let ready = false;
-        for (let i = 0; i < 40; i++) {
-            try {
-                if ((await fetch(proxyBase + '/health')).ok) {
-                    ready = true;
-                    break;
-                }
-            } catch {
-                /* 초기 실행 대기 */
-            }
-            await new Promise((resolve) => setTimeout(resolve, 100));
-        }
-        assert.ok(ready, 'Nginx 시작');
-        const request = client(() => proxyBase);
-        await login(request, 'student@mathsite.local');
-        const playlist = await request('GET', mediaUrl);
+    it('권한 회수 후 HLS 재생 목록·조각 요청 즉시 차단', async () => {
+        const playlist = await student('GET', mediaUrl);
         assert.equal(playlist.status, 200);
-        assert.match(playlist.headers.get('server'), /nginx/);
-        assert.equal(playlist.headers.get('x-accel-redirect'), null);
         const segment = playlist.bytes
             .toString()
             .split('\n')
             .find((line) => /^segment-/.test(line));
         const segmentUrl = mediaUrl.replace('index.m3u8', segment);
-        assert.equal((await request('GET', segmentUrl)).status, 200);
-        const [row] = await Lecture.findAll({ where: { id: lectureId }, raw: true });
-        assert.equal(
-            (await fetch(proxyBase + `/_protected_media/${row.hls_key}/index.m3u8`)).status,
-            404,
-        );
+        assert.equal((await student('GET', segmentUrl)).status, 200);
         await admin('DELETE', `/manager/users/${studentId}/lectures/${lectureId}`);
-        assert.equal((await request('GET', segmentUrl)).status, 403);
-        assert.equal((await request('GET', mediaUrl)).status, 403);
+        assert.equal((await student('GET', segmentUrl)).status, 403);
+        assert.equal((await student('GET', mediaUrl)).status, 403);
     });
 });

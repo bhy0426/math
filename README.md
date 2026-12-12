@@ -6,7 +6,7 @@ React + Express + Sequelize + MySQL로 만드는 학원 사이트. 관리자가 
 
 [공지 화면](client/src/pages/BoardsPage.jsx)은 새 공지를 저장할 때 등록 키(`Idempotency-Key`)와 함께 `POST /api/boards`를 보낸다. [공지 라우터](src/modules/boards/routes.js)가 관리자 권한을 확인하고 [서비스](src/modules/boards/service.js)의 `create`를 호출한다. 서비스는 처음이면 새 공지를 저장하고 같은 요청을 재시도하면 기존 공지를 반환한다. [공지 테스트](tests/board-qa.test.js)에서 두 경우를 비교할 수 있다.
 
-DB 모델은 `src/models/` 안에서 테이블마다 파일 하나로 나뉜다. [회원 모델](src/models/user.js)의 `init`에서 열을, `associate`에서 다른 모델과의 관계를 읽는다. [모델 진입점](src/models/index.js)은 기존 DB 연결을 받아 전체 모델을 등록한 다음 관계를 연결한다. 전체 파일과 테이블의 대응은 [모델 구조 지도](docs/code-map.md#모델-폴더-읽기)에 있다.
+DB 모델은 `src/models/` 안에서 테이블마다 파일 하나로 나뉜다. [회원 모델](src/models/user/user.js)의 `init`에서 열을, `associate`에서 다른 모델과의 관계를 읽는다. [모델 진입점](src/models/index.js)은 기존 DB 연결을 받아 전체 모델을 등록한 다음 관계를 연결한다. 전체 파일과 테이블의 대응은 [모델 구조 지도](docs/code-map.md#모델-폴더-읽기)에 있다.
 
 1. [화면과 API 구조 지도](docs/code-map.md)에서 수정할 기능을 고른다. 화면은 `client/src`, 서버는 `src`에 있다.
 2. [강좌 페이지](client/src/pages/courses/CoursesPage.jsx)에서 학생과 원장님이 같은 강좌를 여는 흐름을 본다. 원장님이 편집 모드를 켜면 강좌와 영상 편집 도구가 나타난다.
@@ -47,9 +47,21 @@ npm.cmd run dev
 
 기본 주소는 `http://127.0.0.1:3000/`. `npm.cmd start`는 React를 빌드한 뒤 실행한다. 서버 시작 때 필요한 테이블을 확인·준비한다. 중복 회원을 삭제하거나 자동으로 이름을 바꾸는 초기화 코드는 없다.
 
+### sample DB로 바로 실행하기 (제출 확인용)
+
+MySQL(3306)에 DB `sample`과 계정 `sample`(비밀번호 `1234`)이 있으면 `.env`를 만들지 않고 실행할 수 있다. 두 명령은 [.env.sample](.env.sample)의 값을 읽는다. FFmpeg는 `npm ci` 때 함께 설치된다.
+
+```powershell
+npm.cmd ci
+npm.cmd run db:init:sample
+npm.cmd run start:sample
+```
+
+`http://127.0.0.1:3000/login`에서 아이디 `admin`(또는 `admin@example.com`), 비밀번호 `admin1234!`로 관리자 로그인한다. 관리자 계정은 회원이 한 명도 없을 때만 만들어진다. 이 설정은 로컬 시험 전용이며 소셜 로그인은 동작하지 않는다.
+
 ## 검사
 
-이 PC의 전용 MySQL과 `.env.local`, FFmpeg·Nginx를 준비한 뒤 실행한다. NAS에는 테스트 DB가 이미 준비되어 있으며 `npm test --ignore-scripts`로 실행한다. ([NAS 작업 안내 5절](docs/NAS.md#5-테스트))
+이 PC의 전용 MySQL과 `.env.local`, FFmpeg를 준비한 뒤 실행한다(FFmpeg는 `npm ci` 때 ffmpeg-static으로 함께 설치된다). NAS에는 테스트 DB가 이미 준비되어 있으며 `npm test --ignore-scripts`로 실행한다. ([NAS 작업 안내 5절](docs/NAS.md#5-테스트))
 
 ```powershell
 npm.cmd run db:start
@@ -57,7 +69,7 @@ npm.cmd test
 npm.cmd run format:check
 ```
 
-Mocha 통합 테스트에는 닉네임 중복 확인과 소셜 가입·복구 검사도 포함된다. Nginx가 설치되지 않은 환경에서는 실제 Nginx 시험 1개가 pending(건너뜀)으로 표시된다. 테스트는 localhost의 `mathsite_test` 자료만 재생성하며 소셜 인증은 공급자 모의 응답으로 검사한다.
+Mocha 통합 테스트에는 닉네임 중복 확인과 소셜 가입·복구 검사도 포함된다. 테스트는 localhost의 `mathsite_test` 자료만 재생성하며 소셜 인증은 공급자 모의 응답으로 검사한다.
 
 ## 공유
 

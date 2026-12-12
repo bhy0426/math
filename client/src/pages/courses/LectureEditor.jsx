@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { api } from '../../shared/api';
 import { DeleteButton, Field, Form } from '../../shared/components';
 import { useAction } from '../../shared/hooks';
+import { uploadInChunks } from './chunkUpload';
 
 const videoStatusText = {
     NO_VIDEO: '영상 없음',
@@ -12,12 +14,23 @@ const videoStatusText = {
 
 export default function LectureEditor({ courseId, lecture, onChange }) {
     const action = useAction();
+    const [progress, setProgress] = useState(null); // 영상 조각 업로드 진행률(%)
     const base = `/courses/${courseId}/lectures`;
     const path = lecture ? `${base}/${lecture.id}` : base;
 
     function save(form, element) {
         return action.run(async () => {
-            if (!form.get('video')?.size) form.delete('video');
+            // 영상은 먼저 조각으로 올리고, 강의 저장 요청에는 uploadId만 보낸다.
+            const video = form.get('video');
+            form.delete('video');
+            if (video?.size) {
+                setProgress(0);
+                try {
+                    form.set('uploadId', await uploadInChunks(base, video, setProgress));
+                } finally {
+                    setProgress(null);
+                }
+            }
             form.set('isPublished', String(form.has('isPublished')));
             const result = await api(lecture ? 'PATCH' : 'POST', path, form);
             if (lecture) element.elements.video.value = '';
@@ -81,7 +94,7 @@ export default function LectureEditor({ courseId, lecture, onChange }) {
                     required
                 />
                 <Field
-                    label={lecture ? '영상 교체' : '영상 파일'}
+                    label={lecture ? '영상 교체 (5GB 이하)' : '영상 파일 (5GB 이하)'}
                     name="video"
                     type="file"
                     accept="video/mp4,video/webm"
@@ -96,6 +109,11 @@ export default function LectureEditor({ courseId, lecture, onChange }) {
                 <button>{lecture ? '수정 저장' : '영상 업로드'}</button>
                 {lecture && <DeleteButton onDelete={remove}>강의 삭제</DeleteButton>}
             </Form>
+            {progress !== null && (
+                <p role="status">
+                    영상 업로드 중 <progress max="100" value={progress} /> {progress}%
+                </p>
+            )}
             {action.message && <p role="status">{action.message}</p>}
         </details>
     );

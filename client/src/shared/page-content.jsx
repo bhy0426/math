@@ -41,6 +41,6 @@ export function PageContent({ html }) {
         navigate(url.pathname + url.search + url.hash);
     }
     return (
-        <div className="wp-content" onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />
+        <div className="page-body" onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />
     );
 }

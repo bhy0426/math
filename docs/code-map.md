@@ -45,11 +45,11 @@ POST /api/boards
     등록 키 없음 → Board.create로 새 공지 저장
 ```
 
-관리자가 같은 작성 내용을 다시 보내면 화면은 같은 `Idempotency-Key`를 사용한다. 등록 키 처리 코드는 `createBoardWithRetryKey`에서 읽을 수 있다. [공지 라우터](../src/modules/boards/routes.js) · [공지 서비스](../src/modules/boards/service.js) · [공지 등록 기록 모델](../src/models/board-submission.js)
+관리자가 같은 작성 내용을 다시 보내면 화면은 같은 `Idempotency-Key`를 사용한다. 등록 키 처리 코드는 `createBoardWithRetryKey`에서 읽을 수 있다. [공지 라우터](../src/modules/boards/routes.js) · [공지 서비스](../src/modules/boards/service.js) · [공지 등록 기록 모델](../src/models/boards/board-submission.js)
 
 ## 강좌 수정 요청 따라가기
 
-**강좌 이름 수정**을 예로 든다. 원장님이 학생과 같은 강좌 상세에서 편집 모드를 켠다. `CourseEditor`에서 저장을 누르면 [공통 HTTP 함수](../client/src/shared/api.js)가 `PATCH /api/courses/:courseId`를 호출한다. 강좌 라우터는 [관리자 검사](../src/middleware/authorize.js)를 거쳐 서비스에 요청값을 전달한다. 서비스가 [Course 모델](../src/models/course.js)로 저장하고 화면이 새 값을 읽는다. 학생에게는 편집 UI가 숨겨지며 같은 변경 API에도 권한 검사가 적용된다.
+**강좌 이름 수정**을 예로 든다. 원장님이 학생과 같은 강좌 상세에서 편집 모드를 켠다. `CourseEditor`에서 저장을 누르면 [공통 HTTP 함수](../client/src/shared/api.js)가 `PATCH /api/courses/:courseId`를 호출한다. 강좌 라우터는 [관리자 검사](../src/middleware/authorize.js)를 거쳐 서비스에 요청값을 전달한다. 서비스가 [Course 모델](../src/models/courses/course.js)로 저장하고 화면이 새 값을 읽는다. 학생에게는 편집 UI가 숨겨지며 같은 변경 API에도 권한 검사가 적용된다.
 
 하연이가 플레이어를 바꿀 때 [VideoPlayer.jsx](../client/src/pages/courses/VideoPlayer.jsx)의 `src`, `format`, `onError` 입력을 유지하면 나머지 화면에서 같은 방식으로 재생할 수 있다. 영상 공급자를 바꿀 때에도 학생에게 재생 주소를 발급하는 API의 시청 권한 검사를 유지한다.
 
@@ -70,31 +70,31 @@ POST /api/manager/groups/:groupId/access
 
 ## 모델 폴더 읽기
 
-`src/models/index.js`를 먼저 보고 수정할 테이블의 파일로 이동한다. 각 파일은 `Sequelize.Model`을 상속한 클래스 하나를 내보낸다. `static init(sequelize)`는 열·테이블 이름·인덱스를 등록하고, 관계가 있는 모델의 `static associate(db)`는 외래키와 조회 관계를 연결한다.
+`src/models/index.js`를 먼저 보고 수정할 테이블의 파일로 이동한다. 모델 파일은 주로 사용하는 `src/modules` 폴더와 같은 이름의 하위 폴더에 있다. 예를 들어 강좌 모델은 `modules/courses`가 쓰므로 `models/courses/`에 있다. 여러 모듈(auth·manager·user)이 함께 쓰는 회원·역할·회원 항목은 `models/user/`에 둔다. 파일 이름과 DB 테이블 이름이 다른 경우가 있으므로(예: `manager/group.js` → `student_groups`) 아래 표에서 확인한다. 각 파일은 `Sequelize.Model`을 상속한 클래스 하나를 내보낸다. `static init(sequelize)`는 열·테이블 이름·인덱스를 등록하고, 관계가 있는 모델의 `static associate(db)`는 외래키와 조회 관계를 연결한다.
 
-| 모델 파일                                                    | 클래스              | DB 테이블                   |
-| ------------------------------------------------------------ | ------------------- | --------------------------- |
-| [user.js](../src/models/user.js)                             | `User`              | `users`                     |
-| [page.js](../src/models/page.js)                             | `Page`              | `site_pages`                |
-| [page-image.js](../src/models/page-image.js)                 | `PageImage`         | `page_images`               |
-| [web-session.js](../src/models/web-session.js)               | `WebSession`        | `web_sessions`              |
-| [login-attempt.js](../src/models/login-attempt.js)           | `LoginAttempt`      | `login_attempts`            |
-| [role.js](../src/models/role.js)                             | `Role`              | `roles`                     |
-| [management-policy.js](../src/models/management-policy.js)   | `ManagementPolicy`  | `management_policies`       |
-| [social-account.js](../src/models/social-account.js)         | `SocialAccount`     | `social_accounts`           |
-| [member-field.js](../src/models/member-field.js)             | `MemberField`       | `member_fields`             |
-| [group.js](../src/models/group.js)                           | `Group`             | `student_groups`            |
-| [group-member.js](../src/models/group-member.js)             | `GroupMember`       | `group_members`             |
-| [course.js](../src/models/course.js)                         | `Course`            | `courses`                   |
-| [lecture.js](../src/models/lecture.js)                       | `Lecture`           | `lectures`                  |
-| [lecture-access.js](../src/models/lecture-access.js)         | `LectureAccess`     | `lecture_access`            |
-| [board.js](../src/models/board.js)                           | `Board`             | `boards`                    |
-| [board-submission.js](../src/models/board-submission.js)     | `BoardSubmission`   | `board_submissions`         |
-| [question.js](../src/models/question.js)                     | `Question`          | `questions`                 |
-| [password-reset.js](../src/models/password-reset.js)         | `PasswordReset`     | `password_resets`           |
-| [signup-code.js](../src/models/signup-code.js)               | `SignupCode`        | `signup_codes`              |
-| [broadcast.js](../src/models/broadcast.js)                   | `Broadcast`         | `mail_broadcasts`           |
-| [broadcast-delivery.js](../src/models/broadcast-delivery.js) | `BroadcastDelivery` | `mail_broadcast_deliveries` |
+| 모델 파일                                                                    | 클래스              | DB 테이블                   |
+| ---------------------------------------------------------------------------- | ------------------- | --------------------------- |
+| [user/user.js](../src/models/user/user.js)                                   | `User`              | `users`                     |
+| [user/role.js](../src/models/user/role.js)                                   | `Role`              | `roles`                     |
+| [user/member-field.js](../src/models/user/member-field.js)                   | `MemberField`       | `member_fields`             |
+| [auth/web-session.js](../src/models/auth/web-session.js)                     | `WebSession`        | `web_sessions`              |
+| [auth/login-attempt.js](../src/models/auth/login-attempt.js)                 | `LoginAttempt`      | `login_attempts`            |
+| [auth/social-account.js](../src/models/auth/social-account.js)               | `SocialAccount`     | `social_accounts`           |
+| [auth/password-reset.js](../src/models/auth/password-reset.js)               | `PasswordReset`     | `password_resets`           |
+| [auth/signup-code.js](../src/models/auth/signup-code.js)                     | `SignupCode`        | `signup_codes`              |
+| [manager/management-policy.js](../src/models/manager/management-policy.js)   | `ManagementPolicy`  | `management_policies`       |
+| [manager/group.js](../src/models/manager/group.js)                           | `Group`             | `student_groups`            |
+| [manager/group-member.js](../src/models/manager/group-member.js)             | `GroupMember`       | `group_members`             |
+| [manager/broadcast.js](../src/models/manager/broadcast.js)                   | `Broadcast`         | `mail_broadcasts`           |
+| [manager/broadcast-delivery.js](../src/models/manager/broadcast-delivery.js) | `BroadcastDelivery` | `mail_broadcast_deliveries` |
+| [courses/course.js](../src/models/courses/course.js)                         | `Course`            | `courses`                   |
+| [courses/lecture.js](../src/models/courses/lecture.js)                       | `Lecture`           | `lectures`                  |
+| [courses/lecture-access.js](../src/models/courses/lecture-access.js)         | `LectureAccess`     | `lecture_access`            |
+| [boards/board.js](../src/models/boards/board.js)                             | `Board`             | `boards`                    |
+| [boards/board-submission.js](../src/models/boards/board-submission.js)       | `BoardSubmission`   | `board_submissions`         |
+| [info/question.js](../src/models/info/question.js)                           | `Question`          | `questions`                 |
+| [pages/page.js](../src/models/pages/page.js)                                 | `Page`              | `site_pages`                |
+| [pages/page-image.js](../src/models/pages/page-image.js)                     | `PageImage`         | `page_images`               |
 
 [index.js](../src/models/index.js)는 [database.js](../src/database.js)의 연결을 공유하고, **모든 모델의 `init`을 마친 뒤 `associate`를 호출**한다. 모델끼리 직접 `require`하지 않고 전달받은 `db.User`, `db.Course` 등으로 관계를 연결하므로 서로 불러오는 순서에 의존하지 않는다. [attributes.js](../src/models/attributes.js)는 여러 모델이 쓰는 기본키·필수값·생성 시각의 열 정의를 모은다.
 
@@ -147,4 +147,4 @@ member_fields는 사이트 전체의 회원 항목 정책이다. 회원별 권�
 
 ## 학원 소개 한 문장을 고치려면
 
-`Page → PageEditor → PUT /api/pages/info → pages/routes.js → pages/service.js → Page 모델(site_pages)` 순서다. 화면에서 굵게·사진·미리보기는 Gutenberg가, 원장 권한·버전 확인·저장은 Express가 맡는다. 사진은 [PageImage 모델](../src/models/page-image.js)에 메타데이터를 두고 실제 파일은 전용 사진 폴더에 저장한다. [파일별 역할](page-editor.md) · [기존 데이터 옮기기](pages-migration.md)
+`Page → PageEditor → GutenbergEditor → PageEditor의 저장 → PUT /api/pages/info → pages/routes.js → pages/service.js → Page 모델(site_pages)` 순서다. [편집기](../client/src/shared/page-editor/GutenbergEditor.jsx)는 글과 사진을 다룬다. [PageEditor](../client/src/shared/page-editor/PageEditor.jsx)가 미리보기와 저장 요청을 맡고 Express가 권한과 버전을 검사한다. 사진 형식과 용량은 [공통 사진 규칙](../shared/page-images.mjs)에서 정한다. 사진은 [PageImage 모델](../src/models/pages/page-image.js)에 메타데이터를 두고 실제 파일은 전용 사진 폴더에 저장한다. [파일별 역할](page-editor.md) · [기존 데이터 옮기기](pages-migration.md)

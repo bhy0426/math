@@ -2,23 +2,23 @@ const assert = require('node:assert/strict');
 const { register } = require('node:module');
 const { pathToFileURL } = require('node:url');
 
-// 실제 WordPress 블록과 합성 본문을 사용한다. 운영 DB·계정·콘텐츠에는 접속하지 않는다.
-describe('WordPress 기본 편집 도구: 글·사진 저장과 기존 기능 보존', function () {
+// 실제 Gutenberg 블록과 합성 본문을 사용한다. 운영 DB·계정·콘텐츠에는 접속하지 않는다.
+describe('Gutenberg의 글·사진 저장과 기존 기능 보존', function () {
     let content, blocks, dom;
     const globals = new Map();
     const paragraph = '<!-- wp:paragraph --><p>기존 문단 &amp; 안내</p><!-- /wp:paragraph -->';
     const unknown = '<!-- wp:plugin/special {"id":23} /-->';
 
-    it('WordPress 내부 포트가 달라도 사진 주소를 같은 공개 경로로 연다', async () => {
-        const { publicWordPressMedia } = await import('../client/src/shared/wordpress-media.mjs');
+    it('이전 서버의 내부 포트가 달라도 사진 주소를 같은 공개 경로로 연다', async () => {
+        const { normalizeLegacyImageUrls } = await import('../shared/page-images.mjs');
         assert.equal(
-            publicWordPressMedia(
+            normalizeLegacyImageUrls(
                 '<img src="http://127.0.0.1:4001/wp-content/uploads/a.jpg"><img src="https://localhost:5444/wp-content/uploads/b.jpg">',
             ),
             '<img src="/wp-content/uploads/a.jpg"><img src="/wp-content/uploads/b.jpg">',
         );
         assert.equal(
-            publicWordPressMedia('https://images.example.test/wp-content/uploads/a.jpg'),
+            normalizeLegacyImageUrls('https://images.example.test/wp-content/uploads/a.jpg'),
             'https://images.example.test/wp-content/uploads/a.jpg',
         );
     });
@@ -121,6 +121,20 @@ describe('WordPress 기본 편집 도구: 글·사진 저장과 기존 기능 �
         ]);
     }
 
+    it('사진 보관함은 JPG와 JPEG를 허용하고 크기 초과·미지원 파일은 전송 전에 거절한다', async () => {
+        const { imageUploadSettings, uploadPageMedia } =
+            await import('../client/src/shared/page-editor/media.js');
+        const { allowedMimeTypes, maxUploadFileSize } = imageUploadSettings;
+        assert.equal(allowedMimeTypes.jpg, 'image/jpeg');
+        assert.equal(allowedMimeTypes.jpeg, 'image/jpeg');
+        assert.equal(maxUploadFileSize, 10 * 1024 * 1024);
+        await assert.rejects(
+            uploadPageMedia({ type: 'image/png', size: maxUploadFileSize + 1 }),
+            /10MB/,
+        );
+        await assert.rejects(uploadPageMedia({ type: 'image/svg+xml', size: 5 }), /JPG/);
+    });
+
     it('구텐베르크 기본 사진 블록은 Express 보관함에서 선택한 사진 크기를 조회한다', async function () {
         const { gutenbergMediaRequest, listPageImages } =
             await import('../client/src/shared/page-editor/media.js');
@@ -193,7 +207,7 @@ describe('WordPress 기본 편집 도구: 글·사진 저장과 기존 기능 �
         assert.match(document.serialize([edited]), /수정한 문단/);
         assert.equal(document.serialize([original]), raw);
     });
-    it('문단의 굵게·기울임·링크 서식을 실제 WordPress HTML로 저장', function () {
+    it('문단의 굵게·기울임·링크 서식을 실제 Gutenberg HTML로 저장', function () {
         const document = content.createContent(paragraph);
         const value = '<strong>강조</strong> <em>설명</em> <a href="/courses">강좌 안내</a>';
         const saved = parsed(document.serialize([change(document.blocks[0], { content: value })]));

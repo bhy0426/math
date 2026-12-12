@@ -172,7 +172,7 @@ function ProtectExistingBlocks({ protectedIds, busy }) {
     return null;
 }
 
-export default function WordPressBlocks({
+export default function GutenbergEditor({
     value,
     onInput,
     onChange,
@@ -218,7 +218,7 @@ export default function WordPressBlocks({
                 settings={settings}
             >
                 <ProtectExistingBlocks protectedIds={protectedIds} busy={busy} />
-                <BlockTools className="wp-content page-editor-canvas editor-styles-wrapper">
+                <BlockTools className="page-body page-editor-canvas editor-styles-wrapper">
                     <BlockList />
                 </BlockTools>
                 {settingsOpen && (

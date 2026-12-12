@@ -34,7 +34,7 @@ HTTPS 접속에서는 세션 쿠키에 `Secure`를 적용한다. 비밀번호 �
 - 비밀번호 찾기: 활성 /auth/kakao/recover 또는 /auth/google/recover → 공급자 callback → 서버의 5분 복구 세션. GET /api/auth/reset/status는 verified와 유효할 때 provider/revision을 반환한다. URL의 verified 값은 인증 근거가 아니다. 공급자 사용을 끄거나 정책 번호가 달라지면 기존 증명은 무효다.
 - `POST /api/auth/reset`에 `{password}`를 보낸다. 연결된 소셜 계정으로 복구 인증을 마친 세션이 필요하다. 성공하면 기존 로그인은 무효화된다.
 - 강좌: title, description, teacher, isPublished. 공개 상태 변경은 isPublished.
-- 강의: title, description, position, isPublished와 선택 video. 파일은 multipart/form-data의 video 필드(MP4/WebM, 250MiB 이하).
+- 강의: title, description, position, isPublished와 선택 video 또는 uploadId. 화면은 영상을 조각 업로드(MP4/WebM, 5GiB 이하)로 올린 뒤 uploadId를 보낸다. multipart/form-data의 video 필드로 한 번에 보내는 방식(250MiB 이하)도 유지한다.
 - 공지: title, content, isPinned, popupEnabled. 질문: title, content, isPrivate. 답변: answer.
 - 회원 상태: status(pending/active/suspended). 역할 변경: roleId. 역할 생성: code/name, 수정: roleId/name, 삭제: roleId. 역할 name은 회원 nickname과 별개다.
 - 시청 권한: lectureId와 선택 startsAt/expiresAt. 생략 시 기본 30일.
@@ -43,73 +43,76 @@ HTTPS 접속에서는 세션 쿠키에 `Secure`를 적용한다. 비밀번호 �
 
 카카오·구글 로그인 경로는 표의 /auth/kakao, /auth/google에만 연결된다(/api/auth/kakao, /api/auth/google은 404). GET /health는 별도 상태 검사다. 미로그인은 401, 학생의 관리자 작업은 403이다.
 
-| 메서드 | 주소                                                       | 권한·조건                      | 파일                                                                                |
-| ------ | ---------------------------------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------- |
-| GET    | /auth/google/status                                        | 소셜 인증 흐름                 | [src/modules/auth/social.routes.js](../src/modules/auth/social.routes.js)           |
-| GET    | /auth/google                                               | 소셜 인증 흐름                 | [src/modules/auth/social.routes.js](../src/modules/auth/social.routes.js)           |
-| GET    | /auth/google/link                                          | 로그인·본인                    | [src/modules/auth/social.routes.js](../src/modules/auth/social.routes.js)           |
-| GET    | /auth/google/recover                                       | 소셜 인증 흐름                 | [src/modules/auth/social.routes.js](../src/modules/auth/social.routes.js)           |
-| GET    | /auth/google/callback                                      | 소셜 인증 흐름                 | [src/modules/auth/social.routes.js](../src/modules/auth/social.routes.js)           |
-| POST   | /auth/google/register                                      | 같은 브라우저의 소셜 인증      | [src/modules/auth/social.routes.js](../src/modules/auth/social.routes.js)           |
-| GET    | /auth/kakao/status                                         | 소셜 인증 흐름                 | [src/modules/auth/social.routes.js](../src/modules/auth/social.routes.js)           |
-| GET    | /auth/kakao                                                | 소셜 인증 흐름                 | [src/modules/auth/social.routes.js](../src/modules/auth/social.routes.js)           |
-| GET    | /auth/kakao/link                                           | 로그인·본인                    | [src/modules/auth/social.routes.js](../src/modules/auth/social.routes.js)           |
-| GET    | /auth/kakao/recover                                        | 소셜 인증 흐름                 | [src/modules/auth/social.routes.js](../src/modules/auth/social.routes.js)           |
-| GET    | /auth/kakao/callback                                       | 소셜 인증 흐름                 | [src/modules/auth/social.routes.js](../src/modules/auth/social.routes.js)           |
-| POST   | /auth/kakao/register                                       | 같은 브라우저의 소셜 인증      | [src/modules/auth/social.routes.js](../src/modules/auth/social.routes.js)           |
-| GET    | /api/auth/status                                           | 공개·인증 검증                 | [src/modules/auth/routes.js](../src/modules/auth/routes.js)                         |
-| GET    | /api/auth/fields                                           | 공개·인증 검증                 | [src/modules/auth/routes.js](../src/modules/auth/routes.js)                         |
-| POST   | /api/auth/login                                            | 공개·인증 검증                 | [src/modules/auth/routes.js](../src/modules/auth/routes.js)                         |
-| POST   | /api/auth/logout                                           | 공개·인증 검증                 | [src/modules/auth/routes.js](../src/modules/auth/routes.js)                         |
-| GET    | /api/auth/reset/status                                     | 공개·인증 검증                 | [src/modules/auth/routes.js](../src/modules/auth/routes.js)                         |
-| POST   | /api/auth/reset                                            | 같은 브라우저의 소셜 복구 인증 | [src/modules/auth/routes.js](../src/modules/auth/routes.js)                         |
-| GET    | /api/boards                                                | 로그인                         | [src/modules/boards/routes.js](../src/modules/boards/routes.js)                     |
-| GET    | /api/boards/popup                                          | 로그인                         | [src/modules/boards/routes.js](../src/modules/boards/routes.js)                     |
-| POST   | /api/boards                                                | 관리자                         | [src/modules/boards/routes.js](../src/modules/boards/routes.js)                     |
-| GET    | /api/boards/:boardId                                       | 로그인                         | [src/modules/boards/routes.js](../src/modules/boards/routes.js)                     |
-| PATCH  | /api/boards/:boardId                                       | 관리자                         | [src/modules/boards/routes.js](../src/modules/boards/routes.js)                     |
-| DELETE | /api/boards/:boardId                                       | 관리자                         | [src/modules/boards/routes.js](../src/modules/boards/routes.js)                     |
-| PATCH  | /api/boards/:boardId/pin                                   | 관리자                         | [src/modules/boards/routes.js](../src/modules/boards/routes.js)                     |
-| GET    | /api/courses/:courseId/lectures                            | 로그인·시청 권한               | [src/modules/courses/lectures/routes.js](../src/modules/courses/lectures/routes.js) |
-| POST   | /api/courses/:courseId/lectures                            | 관리자                         | [src/modules/courses/lectures/routes.js](../src/modules/courses/lectures/routes.js) |
-| PATCH  | /api/courses/:courseId/lectures/:lectureId                 | 관리자                         | [src/modules/courses/lectures/routes.js](../src/modules/courses/lectures/routes.js) |
-| DELETE | /api/courses/:courseId/lectures/:lectureId                 | 관리자                         | [src/modules/courses/lectures/routes.js](../src/modules/courses/lectures/routes.js) |
-| POST   | /api/courses/:courseId/lectures/:lectureId/playback        | 로그인·시청 권한               | [src/modules/courses/lectures/routes.js](../src/modules/courses/lectures/routes.js) |
-| POST   | /api/courses/:courseId/lectures/:lectureId/convert         | 관리자                         | [src/modules/courses/lectures/routes.js](../src/modules/courses/lectures/routes.js) |
-| GET    | /api/courses/:courseId/lectures/:lectureId/hls/:key/:asset | 로그인·시청 권한               | [src/modules/courses/lectures/routes.js](../src/modules/courses/lectures/routes.js) |
-| GET    | /api/courses/:courseId/lectures/:lectureId                 | 로그인·시청 권한               | [src/modules/courses/lectures/routes.js](../src/modules/courses/lectures/routes.js) |
-| GET    | /api/courses                                               | 로그인·강좌 공개 범위          | [src/modules/courses/routes.js](../src/modules/courses/routes.js)                   |
-| POST   | /api/courses                                               | 관리자                         | [src/modules/courses/routes.js](../src/modules/courses/routes.js)                   |
-| GET    | /api/courses/:courseId                                     | 로그인·강좌 공개 범위          | [src/modules/courses/routes.js](../src/modules/courses/routes.js)                   |
-| PATCH  | /api/courses/:courseId                                     | 관리자                         | [src/modules/courses/routes.js](../src/modules/courses/routes.js)                   |
-| DELETE | /api/courses/:courseId                                     | 관리자                         | [src/modules/courses/routes.js](../src/modules/courses/routes.js)                   |
-| PATCH  | /api/courses/:courseId/status                              | 관리자                         | [src/modules/courses/routes.js](../src/modules/courses/routes.js)                   |
-| GET    | /api/info/qna                                              | 로그인·비공개 접근 검사        | [src/modules/info/routes.js](../src/modules/info/routes.js)                         |
-| POST   | /api/info/qna                                              | 로그인·비공개 접근 검사        | [src/modules/info/routes.js](../src/modules/info/routes.js)                         |
-| GET    | /api/info/qna/:questionId                                  | 로그인·비공개 접근 검사        | [src/modules/info/routes.js](../src/modules/info/routes.js)                         |
-| PATCH  | /api/info/qna/:questionId                                  | 작성자                         | [src/modules/info/routes.js](../src/modules/info/routes.js)                         |
-| DELETE | /api/info/qna/:questionId                                  | 작성자·관리자                  | [src/modules/info/routes.js](../src/modules/info/routes.js)                         |
-| POST   | /api/info/qna/:questionId/answer                           | 관리자                         | [src/modules/info/routes.js](../src/modules/info/routes.js)                         |
-| PATCH  | /api/info/qna/:questionId/answer                           | 관리자                         | [src/modules/info/routes.js](../src/modules/info/routes.js)                         |
-| DELETE | /api/info/qna/:questionId/answer                           | 관리자                         | [src/modules/info/routes.js](../src/modules/info/routes.js)                         |
-| GET    | /api/manager/member-fields                                 | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
-| PATCH  | /api/manager/member-fields                                 | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
-| GET    | /api/manager/users                                         | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
-| GET    | /api/manager/users/:userId                                 | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
-| PATCH  | /api/manager/users/:userId                                 | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
-| GET    | /api/manager/users/:userId/role                            | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
-| PATCH  | /api/manager/users/:userId/role                            | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
-| PATCH  | /api/manager/users/:userId/status                          | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
-| DELETE | /api/manager/users/:userId                                 | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
-| GET    | /api/manager                                               | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
-| POST   | /api/manager                                               | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
-| PATCH  | /api/manager                                               | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
-| DELETE | /api/manager                                               | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
-| GET    | /api/manager/users/:userId/lectures                        | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
-| POST   | /api/manager/users/:userId/lectures                        | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
-| DELETE | /api/manager/users/:userId/lectures/:lectureId             | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
-| GET    | /api/user                                                  | 로그인·본인                    | [src/modules/user/routes.js](../src/modules/user/routes.js)                         |
-| PATCH  | /api/user                                                  | 로그인·본인                    | [src/modules/user/routes.js](../src/modules/user/routes.js)                         |
+| 메서드 | 주소                                                            | 권한·조건                      | 파일                                                                                |
+| ------ | --------------------------------------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------- |
+| GET    | /auth/google/status                                             | 소셜 인증 흐름                 | [src/modules/auth/social.routes.js](../src/modules/auth/social.routes.js)           |
+| GET    | /auth/google                                                    | 소셜 인증 흐름                 | [src/modules/auth/social.routes.js](../src/modules/auth/social.routes.js)           |
+| GET    | /auth/google/link                                               | 로그인·본인                    | [src/modules/auth/social.routes.js](../src/modules/auth/social.routes.js)           |
+| GET    | /auth/google/recover                                            | 소셜 인증 흐름                 | [src/modules/auth/social.routes.js](../src/modules/auth/social.routes.js)           |
+| GET    | /auth/google/callback                                           | 소셜 인증 흐름                 | [src/modules/auth/social.routes.js](../src/modules/auth/social.routes.js)           |
+| POST   | /auth/google/register                                           | 같은 브라우저의 소셜 인증      | [src/modules/auth/social.routes.js](../src/modules/auth/social.routes.js)           |
+| GET    | /auth/kakao/status                                              | 소셜 인증 흐름                 | [src/modules/auth/social.routes.js](../src/modules/auth/social.routes.js)           |
+| GET    | /auth/kakao                                                     | 소셜 인증 흐름                 | [src/modules/auth/social.routes.js](../src/modules/auth/social.routes.js)           |
+| GET    | /auth/kakao/link                                                | 로그인·본인                    | [src/modules/auth/social.routes.js](../src/modules/auth/social.routes.js)           |
+| GET    | /auth/kakao/recover                                             | 소셜 인증 흐름                 | [src/modules/auth/social.routes.js](../src/modules/auth/social.routes.js)           |
+| GET    | /auth/kakao/callback                                            | 소셜 인증 흐름                 | [src/modules/auth/social.routes.js](../src/modules/auth/social.routes.js)           |
+| POST   | /auth/kakao/register                                            | 같은 브라우저의 소셜 인증      | [src/modules/auth/social.routes.js](../src/modules/auth/social.routes.js)           |
+| GET    | /api/auth/status                                                | 공개·인증 검증                 | [src/modules/auth/routes.js](../src/modules/auth/routes.js)                         |
+| GET    | /api/auth/fields                                                | 공개·인증 검증                 | [src/modules/auth/routes.js](../src/modules/auth/routes.js)                         |
+| POST   | /api/auth/login                                                 | 공개·인증 검증                 | [src/modules/auth/routes.js](../src/modules/auth/routes.js)                         |
+| POST   | /api/auth/logout                                                | 공개·인증 검증                 | [src/modules/auth/routes.js](../src/modules/auth/routes.js)                         |
+| GET    | /api/auth/reset/status                                          | 공개·인증 검증                 | [src/modules/auth/routes.js](../src/modules/auth/routes.js)                         |
+| POST   | /api/auth/reset                                                 | 같은 브라우저의 소셜 복구 인증 | [src/modules/auth/routes.js](../src/modules/auth/routes.js)                         |
+| GET    | /api/boards                                                     | 로그인                         | [src/modules/boards/routes.js](../src/modules/boards/routes.js)                     |
+| GET    | /api/boards/popup                                               | 로그인                         | [src/modules/boards/routes.js](../src/modules/boards/routes.js)                     |
+| POST   | /api/boards                                                     | 관리자                         | [src/modules/boards/routes.js](../src/modules/boards/routes.js)                     |
+| GET    | /api/boards/:boardId                                            | 로그인                         | [src/modules/boards/routes.js](../src/modules/boards/routes.js)                     |
+| PATCH  | /api/boards/:boardId                                            | 관리자                         | [src/modules/boards/routes.js](../src/modules/boards/routes.js)                     |
+| DELETE | /api/boards/:boardId                                            | 관리자                         | [src/modules/boards/routes.js](../src/modules/boards/routes.js)                     |
+| PATCH  | /api/boards/:boardId/pin                                        | 관리자                         | [src/modules/boards/routes.js](../src/modules/boards/routes.js)                     |
+| GET    | /api/courses/:courseId/lectures                                 | 로그인·시청 권한               | [src/modules/courses/lectures/routes.js](../src/modules/courses/lectures/routes.js) |
+| POST   | /api/courses/:courseId/lectures                                 | 관리자                         | [src/modules/courses/lectures/routes.js](../src/modules/courses/lectures/routes.js) |
+| POST   | /api/courses/:courseId/lectures/uploads                         | 관리자                         | [src/modules/courses/lectures/routes.js](../src/modules/courses/lectures/routes.js) |
+| PUT    | /api/courses/:courseId/lectures/uploads/:uploadId/chunks/:index | 관리자                         | [src/modules/courses/lectures/routes.js](../src/modules/courses/lectures/routes.js) |
+| DELETE | /api/courses/:courseId/lectures/uploads/:uploadId               | 관리자                         | [src/modules/courses/lectures/routes.js](../src/modules/courses/lectures/routes.js) |
+| PATCH  | /api/courses/:courseId/lectures/:lectureId                      | 관리자                         | [src/modules/courses/lectures/routes.js](../src/modules/courses/lectures/routes.js) |
+| DELETE | /api/courses/:courseId/lectures/:lectureId                      | 관리자                         | [src/modules/courses/lectures/routes.js](../src/modules/courses/lectures/routes.js) |
+| POST   | /api/courses/:courseId/lectures/:lectureId/playback             | 로그인·시청 권한               | [src/modules/courses/lectures/routes.js](../src/modules/courses/lectures/routes.js) |
+| POST   | /api/courses/:courseId/lectures/:lectureId/convert              | 관리자                         | [src/modules/courses/lectures/routes.js](../src/modules/courses/lectures/routes.js) |
+| GET    | /api/courses/:courseId/lectures/:lectureId/hls/:key/:asset      | 로그인·시청 권한               | [src/modules/courses/lectures/routes.js](../src/modules/courses/lectures/routes.js) |
+| GET    | /api/courses/:courseId/lectures/:lectureId                      | 로그인·시청 권한               | [src/modules/courses/lectures/routes.js](../src/modules/courses/lectures/routes.js) |
+| GET    | /api/courses                                                    | 로그인·강좌 공개 범위          | [src/modules/courses/routes.js](../src/modules/courses/routes.js)                   |
+| POST   | /api/courses                                                    | 관리자                         | [src/modules/courses/routes.js](../src/modules/courses/routes.js)                   |
+| GET    | /api/courses/:courseId                                          | 로그인·강좌 공개 범위          | [src/modules/courses/routes.js](../src/modules/courses/routes.js)                   |
+| PATCH  | /api/courses/:courseId                                          | 관리자                         | [src/modules/courses/routes.js](../src/modules/courses/routes.js)                   |
+| DELETE | /api/courses/:courseId                                          | 관리자                         | [src/modules/courses/routes.js](../src/modules/courses/routes.js)                   |
+| PATCH  | /api/courses/:courseId/status                                   | 관리자                         | [src/modules/courses/routes.js](../src/modules/courses/routes.js)                   |
+| GET    | /api/info/qna                                                   | 로그인·비공개 접근 검사        | [src/modules/info/routes.js](../src/modules/info/routes.js)                         |
+| POST   | /api/info/qna                                                   | 로그인·비공개 접근 검사        | [src/modules/info/routes.js](../src/modules/info/routes.js)                         |
+| GET    | /api/info/qna/:questionId                                       | 로그인·비공개 접근 검사        | [src/modules/info/routes.js](../src/modules/info/routes.js)                         |
+| PATCH  | /api/info/qna/:questionId                                       | 작성자                         | [src/modules/info/routes.js](../src/modules/info/routes.js)                         |
+| DELETE | /api/info/qna/:questionId                                       | 작성자·관리자                  | [src/modules/info/routes.js](../src/modules/info/routes.js)                         |
+| POST   | /api/info/qna/:questionId/answer                                | 관리자                         | [src/modules/info/routes.js](../src/modules/info/routes.js)                         |
+| PATCH  | /api/info/qna/:questionId/answer                                | 관리자                         | [src/modules/info/routes.js](../src/modules/info/routes.js)                         |
+| DELETE | /api/info/qna/:questionId/answer                                | 관리자                         | [src/modules/info/routes.js](../src/modules/info/routes.js)                         |
+| GET    | /api/manager/member-fields                                      | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
+| PATCH  | /api/manager/member-fields                                      | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
+| GET    | /api/manager/users                                              | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
+| GET    | /api/manager/users/:userId                                      | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
+| PATCH  | /api/manager/users/:userId                                      | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
+| GET    | /api/manager/users/:userId/role                                 | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
+| PATCH  | /api/manager/users/:userId/role                                 | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
+| PATCH  | /api/manager/users/:userId/status                               | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
+| DELETE | /api/manager/users/:userId                                      | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
+| GET    | /api/manager                                                    | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
+| POST   | /api/manager                                                    | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
+| PATCH  | /api/manager                                                    | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
+| DELETE | /api/manager                                                    | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
+| GET    | /api/manager/users/:userId/lectures                             | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
+| POST   | /api/manager/users/:userId/lectures                             | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
+| DELETE | /api/manager/users/:userId/lectures/:lectureId                  | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
+| GET    | /api/user                                                       | 로그인·본인                    | [src/modules/user/routes.js](../src/modules/user/routes.js)                         |
+| PATCH  | /api/user                                                       | 로그인·본인                    | [src/modules/user/routes.js](../src/modules/user/routes.js)                         |
 
 ## 공지 등록 재시도
 
@@ -135,7 +138,17 @@ HTTPS 접속에서는 세션 쿠키에 `Secure`를 적용한다. 비밀번호 �
 
 ## 영상 응답
 
-playback은 {lecture,format,playbackUrl}을 반환한다. 서버 저장소에 HLS 재생 목록이 있으면 HLS, 원본만 있으면 원본을 선택한다. 양쪽 파일이 모두 없으면 404를 반환한다. HLS 재생 목록과 조각마다 현재 권한을 검사한다. GET 개별 강의는 영상 원본이며 ?info=1은 메타데이터 JSON이다. HLS 변환이 끝난 강의의 원본은 관리자만 받을 수 있고, 학생이 요청하면 403이다(?info=1은 학생도 가능). 정상 Range는 206, 잘못된 범위는 416이다. 수동 재변환은 로컬 원본이 있어야 시작하며, 접수 시 202를 반환한다.
+playback은 {lecture,format,playbackUrl}을 반환한다. 서버 저장소에 HLS 재생 목록이 있으면 HLS, 원본만 있으면 원본을 선택한다. 양쪽 파일이 모두 없으면 404를 반환한다. HLS 재생 목록과 조각마다 현재 권한을 검사한다. GET 개별 강의는 영상 원본이며 ?info=1은 메타데이터 JSON이다. HLS 변환이 끝난 강의의 원본은 관리자만 받을 수 있고, 학생이 요청하면 403이다(?info=1은 학생도 가능). 정상 Range는 206, 잘못된 범위는 416이다. 수동 재변환은 로컬 원본이 있어야 시작하며, 접수 시 202를 반환한다. 변환은 6시간이 지나면 멈추고 FAILED가 된다.
+
+## 영상 조각 업로드
+
+Cloudflare는 요청 하나를 100MB까지만 받는다. 그래서 화면은 큰 영상을 조각으로 나눠 올린다. 영상 하나는 5GiB까지 올릴 수 있다.
+
+1. `POST .../lectures/uploads`에 `{filename, size}`를 보낸다. 확장자(.mp4/.webm)와 크기를 검사하고 201로 `{uploadId, chunkSize, chunkCount}`를 반환한다. 5GiB를 넘으면 413, 서버 빈 공간이 영상 크기의 2배보다 작으면 507이다.
+2. `PUT .../uploads/:uploadId/chunks/:index`에 조각 바이트를 `application/octet-stream`으로 보낸다. 조각은 0번부터 순서대로 보내야 한다. 빠진 조각이 있으면 409를 반환한다. 이미 받은 조각은 다시 보내도 된다. 조각 크기는 `chunkSize`(50MiB)이고 마지막 조각만 더 작다. 크기가 더 크면 413, 더 작으면 400이다. 응답은 `{received, size, complete}`다.
+3. 모든 조각을 받은 뒤 강의 등록(POST) 또는 수정(PATCH) 요청에 `uploadId`를 보낸다. 서버는 완성된 파일의 MP4/WebM 헤더를 검사하고 기존 업로드와 같은 방식으로 저장·변환한다. 조각이 덜 왔으면 409, 이미 사용했거나 없는 uploadId면 404다.
+
+`DELETE .../uploads/:uploadId`는 업로드를 취소하고 조각 파일을 지운다. 업로드는 시작한 관리자만 이어서 올릴 수 있다. 24시간 동안 이어서 올리지 않은 조각은 서버가 15분마다 확인해 지운다. 조각은 `UPLOAD_DIR/chunks`에 저장한다.
 
 ## 오류
 
@@ -145,7 +158,7 @@ playback은 {lecture,format,playbackUrl}을 반환한다. 서버 저장소에 HL
 
 ## 페이지 본문과 사진
 
-6개 화면이 공유하는 보조 라우터다. 수업 발표의 강좌·강의·Q&A·공지 29개와 따로 센다. 학원 로그인 세션을 사용한다. 편집과 사진 목록은 `canManage`가 참인 `admin` 역할만 사용할 수 있다.
+6개 화면이 공유하는 보조 라우터다. 수업 발표의 강좌·강의·Q&A·공지 32개와 따로 센다. 학원 로그인 세션을 사용한다. 편집과 사진 목록은 `canManage`가 참인 `admin` 역할만 사용할 수 있다.
 
 | 메서드 | 경로                         | 요청                                                                          | 성공 응답                                                          |
 | ------ | ---------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------ |

@@ -1,5 +1,5 @@
 const { Model, DataTypes } = require('sequelize');
-const { primaryId, required, createdAt } = require('./attributes');
+const { primaryId, required, createdAt } = require('../attributes');
 
 const videoStatuses = ['NO_VIDEO', 'ORIGINAL', 'PROCESSING', 'READY', 'FAILED'];
 

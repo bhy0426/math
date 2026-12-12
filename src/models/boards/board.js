@@ -1,5 +1,5 @@
 const { Model, DataTypes } = require('sequelize');
-const { primaryId, required, createdAt } = require('./attributes');
+const { primaryId, required, createdAt } = require('../attributes');
 
 module.exports = class Board extends Model {
     static init(sequelize) {

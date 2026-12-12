@@ -6,10 +6,10 @@ const path = require('node:path');
 const express = require('express');
 require('./database-env');
 const { Page, PageImage, sequelize } = require('../src/models');
-const { importPages } = require('../scripts/import-wordpress-pages');
+const { importPages } = require('../scripts/import-page-archive');
 const { serveLegacyImages } = require('../src/modules/pages/legacy-media');
 
-describe('WordPress 페이지·이미지 이관', function () {
+describe('기존 페이지·이미지 보관본 이관', function () {
     const png = Buffer.from(
         'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXGsAAAAASUVORK5CYII=',
         'base64',

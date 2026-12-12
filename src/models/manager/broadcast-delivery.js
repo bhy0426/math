@@ -1,5 +1,5 @@
 const { Model, DataTypes } = require('sequelize');
-const { required, createdAt } = require('./attributes');
+const { required, createdAt } = require('../attributes');
 
 module.exports = class BroadcastDelivery extends Model {
     static init(sequelize) {

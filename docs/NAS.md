@@ -23,7 +23,7 @@ NAS의 `app/` 폴더는 **운영 사이트가 직접 읽는 폴더**다. 여기�
 | Express  | 4010 | mathsite-app              | `.env`                |
 | MySQL    | 3307 | mathsite-mysql            | `../mysql-dev/my.cnf` |
 
-위 도식은 전환 후 구성이다. 기존 버전은 페이지와 사진을 WordPress(4001)로 보낸다. [이관 절차](pages-migration.md)에 따라 기존 편집을 닫고, 원본 백업·사진 해시·초안 및 공개 본문을 검증한 뒤 게이트웨이에 [Express용 설정](../server/Caddyfile)을 적용한다. 이미 새 편집기에서 저장한 내용을 보존해야 할 경우 복구 전에 새 DB와 사진도 백업한다. 이전 WordPress DB와 파일은 별도로 보관한다.
+운영에서는 [게이트웨이](../server/Caddyfile)가 Express로 요청을 전달한다. 브라우저의 Gutenberg 편집기는 같은 학원 로그인으로 본문과 사진을 저장한다. 이전 설치의 자료를 새로 복원해야 할 때만 [이관 절차](pages-migration.md)를 따른다. 복원 전에는 현재 DB와 사진을 백업하고 기존 원본도 별도로 보관한다.
 
 `3000`번은 이 프로젝트가 아닌 다른 프로그램이 쓰고 있다. NAS에서 `npm run dev`(기본 3000번)를 실행하지 않는다.
 
@@ -154,7 +154,6 @@ git pull
 | 테스트 계정 | `mathsite_test@127.0.0.1`. `mathsite_test` DB에만 권한이 있어 운영 DB를 볼 수 없다  |
 | 설정 파일   | `app/.env.local` (Git 제외). DB 접속 정보와 `UPLOAD_DIR=.local/test-uploads-shared` |
 | FFmpeg      | 설치되어 있다 (`/usr/bin/ffmpeg`)                                                   |
-| Nginx       | 설치되어 있지 않다. Nginx 통합 시험 1개는 자동으로 건너뛴다(pending)                |
 
 테스트는 실행할 때마다 `mathsite_test`의 자료를 지우고 새로 만든다. 운영 DB는 건드리지 않는다.
 
@@ -167,7 +166,7 @@ export TMPDIR=$PWD/.local/tmp && mkdir -p $TMPDIR
 npm test --ignore-scripts
 ```
 
-**기준 결과: 133 passing, 1 pending, 0 failing** (2026-12-11). 리팩토링 전과 후의 결과가 같으면 기존 동작이 유지된 것이다.
+**기준 결과: 161 passing, 0 pending, 0 failing** (2026-12-12, Nginx 시험 제거 후). 리팩토링 전과 후의 결과가 같으면 기존 동작이 유지된 것이다.
 
 | 옵션                        | 이유                                                                                                                                                                                                |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -176,10 +175,6 @@ npm test --ignore-scripts
 | `.env.local`의 `UPLOAD_DIR` | 테스트 업로드 기본값을 운영 업로드 폴더와 분리한다. 테스트 파일에서 전용 경로를 지정한 경우에는 그 경로를 사용한다                                                                                  |
 
 한 묶음만 돌릴 때는 `npm run test:api --ignore-scripts`처럼 실행한다. 묶음 이름은 `package.json`의 `test:*`에 있다.
-
-### Nginx 시험이 pending인 이유
-
-강의 영상 조각(HLS)을 보내는 방법은 두 가지다. Nginx를 거쳐 들어온 요청은 Express가 권한만 검사하고 `X-Accel-Redirect`로 Nginx에 전송을 맡긴다. 그 밖의 요청은 Express가 `sendFile`로 직접 보낸다. 운영 NAS는 Nginx가 아니라 Caddy를 쓰므로 항상 Express가 직접 보낸다. 실제 Nginx를 띄우는 시험은 Nginx가 설치된 PC에서만 실행되고, NAS에서는 "이 환경에서 확인할 수 없음"(pending)으로 표시된다. 실행 파일이 없을 때(ENOENT)만 건너뛰고, 다른 오류는 그대로 실패로 나온다.
 
 ## 6. MySQL Workbench로 테스트 DB 보기
 

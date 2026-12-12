@@ -12,9 +12,8 @@
         "db:start": "node scripts/local-db.js start",
         "db:stop": "node scripts/local-db.js stop",
         "db:init": "node scripts/init-db.js",
-        "media:start": "node scripts/nginx.js start",
-        "media:stop": "node scripts/nginx.js stop",
-        "media:check": "node scripts/nginx.js check",
+        "db:init:sample": "node --env-file=.env.sample scripts/init-db.js",
+        "start:sample": "npm run build && node --env-file=.env.sample src/server.js",
         "test": "npm run test:init-db && npm run test:migration && npm run test:api && npm run test:kakao && npm run test:features && npm run test:social && npm run test:registration && npm run test:groups && npm run test:board-qa && npm run test:session-store && npm run test:page-editor && npm run test:pages && npm run test:page-migration && npm run test:auth-tabs",
         "format": "prettier --write .",
         "format:check": "prettier --check .",
@@ -49,6 +48,7 @@
         "dotenv": "^18.0.9",
         "express": "^5.3.0",
         "express-session": "^1.19.0",
+        "ffmpeg-static": "^5.3.0",
         "hls.js": "^1.7.4",
         "image-size": "2.3.0",
         "multer": "^2.5.0",
@@ -65,5 +65,8 @@
         "mocha": "12.0.3",
         "prettier": "3.9.10",
         "vite": "8.3.8"
+    },
+    "allowScripts": {
+        "ffmpeg-static@5.3.0": true
     }
 }

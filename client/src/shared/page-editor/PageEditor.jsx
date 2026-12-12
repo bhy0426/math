@@ -6,7 +6,7 @@ import { useStateWithHistory } from '@wordpress/compose';
 import { api } from '../api';
 import { uploadPageMedia } from './media';
 import { createContent, previewHtml } from './content.mjs';
-import WordPressBlocks from './WordPressBlocks';
+import GutenbergEditor from './GutenbergEditor';
 import './style.css';
 
 // 기존 페이지의 제목·소개 영역만 편집한다. 강좌·회원 등 React 기능 영역은 건드리지 않는다.
@@ -225,7 +225,7 @@ function PageEditing({ page, content, onClose, onSaved }) {
             {preview ? (
                 <>
                     <div
-                        className="wp-content page-editor-canvas is-preview"
+                        className="page-body page-editor-canvas is-preview"
                         onClick={(event) => {
                             if (event.target.closest('a')) event.preventDefault();
                         }}
@@ -236,7 +236,7 @@ function PageEditing({ page, content, onClose, onSaved }) {
                     {tools()}
                 </>
             ) : (
-                <WordPressBlocks
+                <GutenbergEditor
                     value={history.value.blocks}
                     onInput={(blocks) => history.setValue({ ...current.current, blocks }, true)}
                     onChange={(blocks) => history.setValue({ ...current.current, blocks })}
@@ -247,7 +247,7 @@ function PageEditing({ page, content, onClose, onSaved }) {
                     busy={busy}
                 >
                     {tools}
-                </WordPressBlocks>
+                </GutenbergEditor>
             )}
         </div>
     );

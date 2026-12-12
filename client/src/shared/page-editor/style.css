@@ -1,4 +1,4 @@
-/* 공개 페이지의 폭·글꼴을 유지하고 WordPress 도구만 위에 겹친다. */
+/* 공개 페이지의 폭·글꼴을 유지하고 Gutenberg 도구만 위에 겹친다. */
 .page-editor-heading:focus {
     outline: 1px solid #3858e9;
     outline-offset: 3px;

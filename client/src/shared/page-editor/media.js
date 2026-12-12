@@ -1,24 +1,13 @@
 import { api } from '../api.js';
-
-const maxImageMiB = 10;
-const formats = {
-    'image/jpeg': ['jpg', 'jpeg'],
-    'image/png': ['png'],
-    'image/webp': ['webp'],
-    'image/gif': ['gif'],
-};
+import { imageMimeTypes, maxImageBytes, maxImageMiB } from '../../../../shared/page-images.mjs';
 
 export const imageUploadSettings = {
-    maxUploadFileSize: maxImageMiB * 1024 * 1024,
-    allowedMimeTypes: Object.fromEntries(
-        Object.entries(formats).flatMap(([mime, extensions]) =>
-            extensions.map((ext) => [ext, mime]),
-        ),
-    ),
+    maxUploadFileSize: maxImageBytes,
+    allowedMimeTypes: { ...imageMimeTypes, jpeg: imageMimeTypes.jpg },
 };
 
 export async function uploadPageMedia(file, { alt = '', caption = '' } = {}) {
-    if (!Object.hasOwn(formats, file.type) || file.size > imageUploadSettings.maxUploadFileSize)
+    if (!Object.values(imageMimeTypes).includes(file.type) || file.size > maxImageBytes)
         throw new Error(`JPG·PNG·WebP·GIF 이미지(${maxImageMiB}MB 이하)를 선택해 주세요.`);
     const body = new FormData();
     body.append('title', file.name.replace(/\.[^.]+$/, '').slice(0, 255));
@@ -33,7 +22,6 @@ export function listPageImages(page, signal) {
 }
 
 // 구텐베르크의 기본 사진 블록이 선택된 사진의 크기를 조회할 때 Express 보관함을 사용한다.
-// 이 함수는 편집기 내부 요청을 처리하며 WordPress 서버로 요청을 전달하지 않는다.
 export async function gutenbergMediaRequest(options) {
     const url = new URL(options.path || options.url, window.location.origin);
     const method = options.method || 'GET';

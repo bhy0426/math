@@ -1,10 +1,10 @@
-import { publicWordPressMedia } from '../wordpress-media.mjs';
+import { normalizeLegacyImageUrls } from '../../../../shared/page-images.mjs';
 import { createBlock, parse, serialize } from '@wordpress/blocks';
 import DOMPurify from 'dompurify';
 
 // 편집 중에는 원문을 보존하고 미리보기로 DOM에 삽입하는 복사본만 정제한다.
 export function previewHtml(raw) {
-    return DOMPurify.sanitize(publicWordPressMedia(raw), {
+    return DOMPurify.sanitize(normalizeLegacyImageUrls(raw), {
         USE_PROFILES: { html: true },
         FORBID_TAGS: [
             'form',
@@ -44,7 +44,7 @@ const snapshot = (block) =>
         innerBlocks: (block.innerBlocks || []).map(snapshot),
     });
 
-// WordPress 주석·공백은 고치지 않은 구역의 원문으로 돌려준다.
+// Gutenberg 블록 주석·공백은 고치지 않은 구역의 원문으로 돌려준다.
 function splitContent(raw) {
     const parts = [];
     const stack = [];
@@ -125,7 +125,7 @@ function normalizeImage(block) {
     if (block.name === 'core/image' && typeof block.attributes.url === 'string')
         block.attributes = {
             ...block.attributes,
-            url: publicWordPressMedia(block.attributes.url),
+            url: normalizeLegacyImageUrls(block.attributes.url),
         };
     (block.innerBlocks || []).forEach(normalizeImage);
 }

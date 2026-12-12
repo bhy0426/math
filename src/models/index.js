@@ -1,25 +1,41 @@
 const { sequelize } = require('../database');
-const Role = require('./role');
-const User = require('./user');
-const ManagementPolicy = require('./management-policy');
-const SocialAccount = require('./social-account');
-const WebSession = require('./web-session');
-const LoginAttempt = require('./login-attempt');
-const MemberField = require('./member-field');
-const Group = require('./group');
-const GroupMember = require('./group-member');
-const Broadcast = require('./broadcast');
-const BroadcastDelivery = require('./broadcast-delivery');
-const Course = require('./course');
-const Lecture = require('./lecture');
-const LectureAccess = require('./lecture-access');
-const Board = require('./board');
-const BoardSubmission = require('./board-submission');
-const Question = require('./question');
-const PasswordReset = require('./password-reset');
-const SignupCode = require('./signup-code');
-const Page = require('./page');
-const PageImage = require('./page-image');
+// 모델 파일은 주로 사용하는 src/modules 폴더와 같은 이름의 하위 폴더에 둔다.
+// 테이블 이름은 각 파일의 tableName에 있다. (예: manager/group.js → student_groups)
+
+// 회원 핵심 (auth·manager·user 모듈이 함께 사용)
+const User = require('./user/user');
+const Role = require('./user/role');
+const MemberField = require('./user/member-field');
+
+// 로그인·가입
+const SocialAccount = require('./auth/social-account');
+const WebSession = require('./auth/web-session');
+const LoginAttempt = require('./auth/login-attempt');
+const PasswordReset = require('./auth/password-reset');
+const SignupCode = require('./auth/signup-code');
+
+// 학원 관리
+const ManagementPolicy = require('./manager/management-policy');
+const Group = require('./manager/group');
+const GroupMember = require('./manager/group-member');
+const Broadcast = require('./manager/broadcast');
+const BroadcastDelivery = require('./manager/broadcast-delivery');
+
+// 강좌·강의
+const Course = require('./courses/course');
+const Lecture = require('./courses/lecture');
+const LectureAccess = require('./courses/lecture-access');
+
+// 공지
+const Board = require('./boards/board');
+const BoardSubmission = require('./boards/board-submission');
+
+// 소개·Q&A
+const Question = require('./info/question');
+
+// 페이지 편집
+const Page = require('./pages/page');
+const PageImage = require('./pages/page-image');
 
 // 참조되는 모델부터 등록한다. 기존 DB 준비 코드도 이 순서로 모델을 읽는다.
 const models = {

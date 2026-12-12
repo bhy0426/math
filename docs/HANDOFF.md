@@ -100,7 +100,7 @@ npm.cmd run dev
 
 각 모델은 `Sequelize.Model`을 상속한다. `static init(sequelize)`에서 열·옵션을, `static associate(db)`에서 다른 모델과의 관계를 정의한다. [index.js](../src/models/index.js)가 기존 [database.js](../src/database.js)의 연결로 모든 모델의 `init`을 실행한 다음 `associate`를 호출한다. 관계 설정은 전달받은 `db`의 모델을 사용하고, 모델끼리 직접 불러오지 않는다. 공통 열 정의는 [attributes.js](../src/models/attributes.js)에 둔다.
 
-[세션 저장소](../src/modules/auth/session-store.js)는 [WebSession 모델](../src/models/web-session.js)을 통해 세션 ID의 해시, 세션 데이터, 만료 시각과 폐기 상태를 저장한다. 최초 저장부터 4시간 동안 유효하며, 읽기 전용 요청은 만료 시각을 연장하지 않는다. 로그아웃 시 데이터를 비우고 폐기 상태를 남겨 늦게 끝난 요청이 해당 세션을 되살리는 것을 막는다. 만료 행은 서버가 15분마다 정리한다.
+[세션 저장소](../src/modules/auth/session-store.js)는 [WebSession 모델](../src/models/auth/web-session.js)을 통해 세션 ID의 해시, 세션 데이터, 만료 시각과 폐기 상태를 저장한다. 최초 저장부터 4시간 동안 유효하며, 읽기 전용 요청은 만료 시각을 연장하지 않는다. 로그아웃 시 데이터를 비우고 폐기 상태를 남겨 늦게 끝난 요청이 해당 세션을 되살리는 것을 막는다. 만료 행은 서버가 15분마다 정리한다.
 
 서비스의 `require('../../models')`는 `src/models/index.js`를 읽어 같은 모델을 가져온다. 모델 클래스를 직접 불러와 새 연결을 만들거나 서비스에서 다시 `init`하지 않는다. `init`은 실행 중인 프로그램에 모델을 등록하며, 실제 DB 준비는 아래의 `migrate`와 `sync()`가 맡는다.
 
@@ -113,7 +113,7 @@ const user = await User.findByPk(userId);
 await user.update({ nickname: nextNickname });
 ```
 
-[회원 모델](../src/models/user.js)의 `User.nickname`은 기존 DB의 `name` 열에 `field: 'name'`으로 매핑된다. 화면과 API는 nickname을 쓴다. 기존 자료를 보존하기 위한 매핑이며 역할의 `Role.name`이나 강사 이름과는 다르다.
+[회원 모델](../src/models/user/user.js)의 `User.nickname`은 기존 DB의 `name` 열에 `field: 'name'`으로 매핑된다. 화면과 API는 nickname을 쓴다. 기존 자료를 보존하기 위한 매핑이며 역할의 `Role.name`이나 강사 이름과는 다르다.
 
 닉네임·아이디·이메일은 각각 고유하다. 꺼 둔 항목을 받지 않고 가입할 수 있도록 세 열은 NULL을 허용한다. NULL이 여러 개 있는 것은 중복 닉네임 사용과 다르다.
 
@@ -183,13 +183,13 @@ await user.update({ nickname: nextNickname });
 
 학생과 원장님은 같은 강좌 주소를 사용한다. 원장님은 **강좌 → 편집 모드**에서 강좌와 영상을 등록·수정할 수 있다. 학생별 시청 허가는 **학원 관리 → 회원 관리**에서 해당 학생을 선택해 처리한다. [영상 모듈 연결 위치](code-map.md)
 
-### 영상·Nginx
+### 영상
 
 ```text
 관리자 업로드 → 관리자 검사·Multer·파일 서명 검사 → Lecture 저장
   → PROCESSING → FFmpeg H.264/AAC HLS 변환 → READY 또는 FAILED
 학생 재생 → 현재 권한 검사 → 보호된 원본 또는 HLS 주소
-각 재생 목록·영상 조각 → 다시 권한 검사 → Express 또는 Nginx 내부 전송
+각 재생 목록·영상 조각 → 다시 권한 검사 → Express가 직접 전송
 ```
 
 영상은 MySQL에 넣지 않는다. 원본은 `UPLOAD_DIR`, 변환 결과는 `HLS_DIR` 또는 `UPLOAD_DIR/hls`에 보관한다. DB는 경로 식별자·상태·권한을 저장한다. 온라인 DB를 공유해도 각 PC 영상 파일은 자동 공유되지 않는다.
@@ -198,19 +198,11 @@ await user.update({ nickname: nextNickname });
 
 ```text
 .local/tools/ffmpeg/ffmpeg-9.0.2-essentials_build/bin/ffmpeg.exe
-.local/tools/nginx/nginx-1.30.6/nginx.exe
 ```
 
-새 PC는 [FFmpeg](https://ffmpeg.org/download.html), [Nginx](https://nginx.org/en/download.html)를 별도로 준비하고 FFMPEG_PATH, NGINX_PATH, NGINX_PORT를 설정한다. 실행 파일은 공유 ZIP에 넣지 않는다.
+FFmpeg는 `npm ci` 때 `ffmpeg-static` 패키지로 함께 받아지므로 새 PC에 따로 설치하지 않아도 된다. `.env`의 `FFMPEG_PATH`를 비우면 이 실행 파일을 쓰고, 값을 적으면 그 ffmpeg를 쓴다(NAS 운영은 `ffmpeg`).
 
-```powershell
-npm.cmd run media:check
-npm.cmd run media:start
-# http://127.0.0.1:8080/
-npm.cmd run media:stop
-```
-
-템플릿은 `server/nginx.conf.template`, 생성 설정은 `.local/nginx`다. 보호 폴더는 internal이므로 직접 열 수 없다. 업로드 제한은 MP4/WebM·250MiB다. 변환은 한 프로세스 안에서 순서대로 처리한다. 서버를 시작하면 공유 DB의 `PROCESSING` 강의 중 이 서버에 원본이 있는 작업을 재개한다. 다른 PC에만 원본이 있는 작업은 상태를 유지한다. 수동 재변환도 로컬 원본을 확인한다. 재생 요청은 로컬 HLS 목록이 있으면 HLS, 원본만 있으면 원본 재생을 선택한다. 둘 다 없으면 404다.
+업로드는 MP4/WebM만 받는다. 화면은 50MiB 조각으로 나눠 5GiB까지 올린다(`courses/chunk-upload.js`). 한 번에 보내는 방식은 250MiB까지다. 변환은 6시간이 지나면 멈춘다. 변환은 한 프로세스 안에서 순서대로 처리한다. 서버를 시작하면 공유 DB의 `PROCESSING` 강의 중 이 서버에 원본이 있는 작업을 재개한다. 다른 PC에만 원본이 있는 작업은 상태를 유지한다. 수동 재변환도 로컬 원본을 확인한다. 재생 요청은 로컬 HLS 목록이 있으면 HLS, 원본만 있으면 원본 재생을 선택한다. 둘 다 없으면 404다.
 
 교체 파일의 형식을 검사하고 변경을 DB에 저장한 후 기존 변환을 취소한다. 업로드 검증에서 잘못된 파일을 거절하면 기존 원본의 변환이 계속된다. 이 검사는 파일 헤더로 MP4·WebM을 구분한다. 파일 내용 전체의 재생 가능 여부는 FFmpeg 변환 결과에서 확인한다.
 
@@ -223,7 +215,7 @@ npm.cmd run format:check
 npm.cmd run db:stop
 ```
 
-회원·강좌·게시판·소셜 인증·닉네임 중복 확인·회원 그룹을 Mocha로 검사한다. 테스트는 로컬 `mathsite_test` 합성 자료를 재생성한다. `.env.local`의 DB_HOST는 localhost 또는 127.0.0.1이어야 하며 테스트가 DB_NAME을 mathsite_test로 강제한다. 테스트용 DB·권한·로컬 MySQL은 미리 준비한다. 새 PC에서는 자신의 MySQL 서비스로 켜도 된다. 이 PC의 db:start/stop은 전용 MySQL 경로와 `.local/mysql-admin.env`가 필요한 보조 도구다. NAS에는 `mathsite_test` DB와 전용 계정이 준비되어 있고, 빌드가 곧 운영 반영이므로 `npm test --ignore-scripts`로 실행한다. 기준 결과와 Workbench 연결은 [NAS 작업 안내](NAS.md#5-테스트)에 있다. Nginx가 없는 환경에서는 실제 Nginx 시험이 pending으로 표시된다.
+회원·강좌·게시판·소셜 인증·닉네임 중복 확인·회원 그룹을 Mocha로 검사한다. 테스트는 로컬 `mathsite_test` 합성 자료를 재생성한다. `.env.local`의 DB_HOST는 localhost 또는 127.0.0.1이어야 하며 테스트가 DB_NAME을 mathsite_test로 강제한다. 테스트용 DB·권한·로컬 MySQL은 미리 준비한다. 새 PC에서는 자신의 MySQL 서비스로 켜도 된다. 이 PC의 db:start/stop은 전용 MySQL 경로와 `.local/mysql-admin.env`가 필요한 보조 도구다. NAS에는 `mathsite_test` DB와 전용 계정이 준비되어 있고, 빌드가 곧 운영 반영이므로 `npm test --ignore-scripts`로 실행한다. 기준 결과와 Workbench 연결은 [NAS 작업 안내](NAS.md#5-테스트)에 있다.
 
 과거 Filess 공유 DB 연결 장애 당시 서버 쪽에는 유휴 상태(`Sleep`)인 세션 5개가 열려 있었다. 해당 세션을 정리한 후 API가 다시 응답했고 당시 가입을 검증했다. 유휴 세션도 계정의 동시 접속 한도를 사용한다.
 

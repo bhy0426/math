@@ -1,10 +1,21 @@
 const router = require('express').Router({ mergeParams: true });
 const { requireManagementAccess } = require('../../../middleware/authorize');
 const { uploadVideo } = require('../upload');
+const chunkUpload = require('../chunk-upload');
 const service = require('./service');
 
 router.get('/', async (req, res) =>
     res.json(await service.list(req.params.courseId, req.query, req.user)),
+);
+// 큰 영상은 조각으로 나눠 올린 뒤, 강의 등록·수정 요청에 uploadId를 보낸다.
+router.post('/uploads', requireManagementAccess, async (req, res) =>
+    res.status(201).json(await service.startUpload(req.params.courseId, req.body, req.user)),
+);
+router.put('/uploads/:uploadId/chunks/:index', requireManagementAccess, async (req, res) =>
+    res.json(await chunkUpload.saveChunk(req.params.uploadId, req.params.index, req, req.user)),
+);
+router.delete('/uploads/:uploadId', requireManagementAccess, async (req, res) =>
+    res.json(await chunkUpload.cancel(req.params.uploadId, req.user)),
 );
 router.post('/', requireManagementAccess, uploadVideo, async (req, res) =>
     res.status(201).json(await service.create(req.params.courseId, req.body, req.file, req.user)),
@@ -34,8 +45,6 @@ router.get('/:lectureId/hls/:key/:asset', async (req, res) => {
         req.user,
     );
     res.set('Cache-Control', 'private, no-store').type(result.contentType);
-    if (req.get('X-MathSite-Media-Proxy') === 'nginx')
-        return res.set('X-Accel-Redirect', result.redirect).end();
     res.sendFile(result.filename, { dotfiles: 'allow' });
 });
 router.get('/:lectureId', async (req, res) => {

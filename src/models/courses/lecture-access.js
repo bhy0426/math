@@ -1,5 +1,5 @@
 const { Model, DataTypes } = require('sequelize');
-const { required } = require('./attributes');
+const { required } = require('../attributes');
 
 module.exports = class LectureAccess extends Model {
     static init(sequelize) {
