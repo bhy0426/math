@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { maxBoxes, maxAltLength } from '../../../../shared/banner-layout.mjs';
-import { uploadPageMedia } from '../../shared/page-editor/media';
-import BannerImage from './BannerImage';
-import { BannerLinkFields } from './BannerOptions';
+import { uploadPageMedia } from '../page-editor/media';
+import ImagePicker from './ImagePicker';
+import LinkFields from './LinkFields';
 
 function BoxOrder({ index, count, reorder }) {
     const last = count - 1;
@@ -40,6 +40,7 @@ export default function BoxTools({
     add,
     change,
     setUploading,
+    allowInherit,
 }) {
     const [panel, setPanel] = useState('');
     const [message, setMessage] = useState('');
@@ -54,7 +55,7 @@ export default function BoxTools({
             (description || '')
                 .replace(/[<>\x00-\x1f]/g, ' ')
                 .trim()
-                .slice(0, maxAltLength) || '배너 사진';
+                .slice(0, maxAltLength) || '사진';
         if (panel === 'replace') change({ image: url, alt });
         else add({ image: url, alt });
         setPanel('');
@@ -120,13 +121,18 @@ export default function BoxTools({
             )}
             {panel === 'link' && box && (
                 <div className="box-link-panel">
-                    <BannerLinkFields key={index} forBox item={box.link} update={setLink} />
+                    <LinkFields
+                        key={index}
+                        forBox
+                        allowInherit={allowInherit}
+                        item={box.link}
+                        update={setLink}
+                    />
                 </div>
             )}
             {((panel === 'add' && !full) || (panel === 'replace' && image)) && (
                 <div className="box-photo-panel">
-                    <BannerImage
-                        forBox
+                    <ImagePicker
                         image={panel === 'replace' ? box.image : null}
                         onSelect={choose}
                         upload={upload}

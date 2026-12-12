@@ -8,7 +8,8 @@ import {
     maxButtonLength,
 } from '../../../../shared/banner-layout.mjs';
 
-import { rotationHandle } from './bannerGeometry.mjs';
+import { rotationHandle } from './geometry.mjs';
+import './canvas-view.css';
 
 const fonts = {
     sans: 'inherit',
@@ -16,10 +17,11 @@ const fonts = {
     mono: 'Consolas, "Courier New", monospace',
 };
 
-// 원본 배너의 좌표계를 그대로 축소해서 편집과 공개 화면의 줄바꿈·위치를 일치시킨다.
-export default function BannerCanvas({
+// 공통 작업 영역의 좌표계를 그대로 축소해서 편집과 공개 화면의 줄바꿈·위치를 일치시킨다.
+export default function CanvasView({
     boxes,
     controls,
+    preview = false,
     background,
     pause,
     defaultTarget = background?.to,
@@ -28,7 +30,9 @@ export default function BannerCanvas({
     const [scale, setScale] = useState(1);
     useLayoutEffect(() => {
         const element = frame.current;
-        const fit = () => setScale(element.clientWidth / canvasWidth);
+        const fit = () => {
+            if (element.clientWidth) setScale(element.clientWidth / canvasWidth);
+        };
         fit();
         const observer = new ResizeObserver(fit);
         observer.observe(element);
@@ -36,9 +40,9 @@ export default function BannerCanvas({
     }, []);
     const guides = controls?.guides;
     return (
-        <div className={background ? 'banner-frame layer-links' : 'banner-frame'} ref={frame}>
+        <div className={background ? 'canvas-frame canvas-links' : 'canvas-frame'} ref={frame}>
             <div
-                className="banner-canvas"
+                className="canvas-surface"
                 style={{
                     width: canvasWidth,
                     height: canvasHeight,
@@ -47,13 +51,19 @@ export default function BannerCanvas({
                 onPointerDown={controls?.clear}
             >
                 {boxes.map((box, i) => (
-                    <BannerBox
+                    <CanvasBox
                         key={i}
                         index={i}
                         box={box}
                         controls={controls}
                         scale={scale}
-                        background={background}
+                        link={
+                            controls || preview
+                                ? null
+                                : box.link === undefined
+                                  ? background
+                                  : box.link
+                        }
                         pause={pause}
                         defaultTarget={defaultTarget}
                     />
@@ -65,7 +75,7 @@ export default function BannerCanvas({
     );
 }
 
-function BannerBox({ box, index, controls, scale, background, pause, defaultTarget }) {
+function CanvasBox({ box, index, controls, scale, link, pause, defaultTarget }) {
     const label = useRef(null);
     const picked = controls?.selected.includes(index);
     const writing = controls?.writing === index;
@@ -73,10 +83,10 @@ function BannerBox({ box, index, controls, scale, background, pause, defaultTarg
     const photo = box.kind === 'image';
     const inherited = box.link === undefined;
     const showArrow = button && (inherited ? defaultTarget : box.link?.to);
-    const link = background && (inherited ? background : box.link);
+    // #courses 등은 다른 페이지에서도 메인 화면의 같은 위치를 가리킨다.
     const Tag = link?.to ? Link : 'div';
     const navigation = link?.to && {
-        to: link.to,
+        to: link.to.startsWith('#') ? '/' + link.to : link.to,
         target: link.newTab ? '_blank' : undefined,
         rel: link.newTab ? 'noopener noreferrer' : undefined,
         onFocus: pause,
@@ -141,7 +151,7 @@ function BannerBox({ box, index, controls, scale, background, pause, defaultTarg
         <Tag
             {...navigation}
             className={
-                'banner-box' +
+                'canvas-box' +
                 (picked ? ' is-picked' : '') +
                 (showArrow ? ' action-box' : '') +
                 (photo ? ' photo-box' : '')

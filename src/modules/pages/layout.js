@@ -1,4 +1,5 @@
 const { parse } = require('@wordpress/block-serialization-default-parser');
+const { canvasBlockName } = require('../../../shared/page-canvas.mjs');
 const { fail } = require('../../shared/helpers');
 
 const groups = new Set(['core/group', 'core/columns', 'core/column', 'core/buttons']);
@@ -67,11 +68,16 @@ function layoutFor(block) {
     return { className: 'is-layout-' + type, css: { ...css, ...gapStyles(gap) } };
 }
 
-function publicBlocks(source) {
+function publicBlocks(source, renderCanvas) {
     const layouts = [];
-    if (!source.includes('<!-- wp:')) return { html: source, layouts };
+    if (!/<!--\s+wp:/.test(source)) return { html: source, layouts };
     function render(block, depth) {
         if (depth > 64) fail(400, '블록 중첩이 너무 깊습니다.');
+        if (block.blockName === canvasBlockName) {
+            if (!block.attrs || Object.keys(block.attrs).length !== 1 || block.innerContent.length)
+                fail(400, '자유 배치 영역의 저장 형식을 확인하세요.');
+            return renderCanvas(block.attrs.boxes);
+        }
         let next = 0;
         const html = block.innerContent
             .map((part) => part ?? render(block.innerBlocks[next++], depth + 1))

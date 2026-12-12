@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { defaultSections } from '../../../shared/home-sections.mjs';
 import { useAuth } from '../shared/auth';
@@ -9,9 +9,9 @@ import play from '../assets/site/play.svg';
 import question from '../assets/site/qna.svg';
 import news from '../assets/site/news.svg';
 import Banner from './home/Banner';
-import SectionEditor from './home/SectionEditor';
 import './home.css';
 
+const SectionEditor = lazy(() => import('./home/SectionEditor'));
 const icons = { '/info': school, '/courses': play, '/info#qna': question, '/boards': news };
 const labels = {
     banners: '배너',
@@ -53,26 +53,28 @@ export default function HomePage() {
     function editor(area) {
         if (draft?.area !== area || !editable) return null;
         return (
-            <SectionEditor
-                area={area}
-                label={labels[area]}
-                original={current}
-                sections={sections}
-                onChange={(next) => setDraft({ area, sections: next })}
-                slide={slide % sections.banners.length}
-                setSlide={setSlide}
-                previewSlide={previewSlide}
-                setPreviewSlide={setPreviewSlide}
-                onClose={(result) => {
-                    if (result) {
-                        setSaved(result);
-                        setNotice(labels[area] + ' 변경 사항을 저장했습니다.');
-                    }
-                    if (area === 'banners' && !result) setSlide(0);
-                    setPreviewSlide(null);
-                    setDraft(null);
-                }}
-            />
+            <Suspense fallback={<p role="status">편집 도구를 불러오는 중…</p>}>
+                <SectionEditor
+                    area={area}
+                    label={labels[area]}
+                    original={current}
+                    sections={sections}
+                    onChange={(next) => setDraft({ area, sections: next })}
+                    slide={slide % sections.banners.length}
+                    setSlide={setSlide}
+                    previewSlide={previewSlide}
+                    setPreviewSlide={setPreviewSlide}
+                    onClose={(result) => {
+                        if (result) {
+                            setSaved(result);
+                            setNotice(labels[area] + ' 변경 사항을 저장했습니다.');
+                        }
+                        if (area === 'banners' && !result) setSlide(0);
+                        setPreviewSlide(null);
+                        setDraft(null);
+                    }}
+                />
+            </Suspense>
         );
     }
 

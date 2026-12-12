@@ -1,4 +1,6 @@
 const { normalizeLegacyImageUrls } = require('../../../shared/page-images.mjs');
+const { canvasBlockName, canvasPayload } = require('../../../shared/page-canvas.mjs');
+const { randomUUID } = require('node:crypto');
 const sanitizeHtml = require('sanitize-html');
 const { fail } = require('../../shared/helpers');
 const { publicBlocks } = require('./layout');
@@ -99,6 +101,7 @@ const policy = {
     ],
     allowedAttributes: {
         '*': ['class', 'id', 'style', 'dir', 'lang', 'aria-label'],
+        div: ['data-mathsite-canvas'],
         a: ['href', 'target', 'rel', 'title'],
         img: ['src', 'srcset', 'sizes', 'alt', 'width', 'height', 'loading', 'decoding', 'title'],
         ol: ['type', 'start', 'reversed'],
@@ -112,7 +115,7 @@ const policy = {
     allowProtocolRelative: false,
 };
 
-function renderPageHtml(source, previousHtml = '') {
+function renderPageHtml(source, previousHtml = '', canvases = []) {
     const normalized = normalizeLegacyImageUrls(source);
     // 기존 공개 본문에만 있던 반응형 이미지 주소도 같은 사진을 편집할 때 이어 쓴다.
     const variants = new Map();
@@ -127,11 +130,27 @@ function renderPageHtml(source, previousHtml = '') {
             },
         });
     }
-    const { html, layouts } = publicBlocks(normalized);
+    // 원문 HTML이 직접 상자 데이터를 지정하지 못하도록 이번 렌더에서 발급한 표식만 교체한다.
+    const slots = new Map();
+    const { html, layouts } = publicBlocks(normalized, (boxes) => {
+        const key = randomUUID();
+        try {
+            slots.set(key, canvasPayload(boxes));
+        } catch (error) {
+            fail(400, error.message);
+        }
+        canvases.push({ boxes });
+        return `<div data-mathsite-canvas="${key}"></div>`;
+    });
     return sanitizeHtml(html, {
         ...policy,
         transformTags: {
             '*': (tagName, attrs) => {
+                if (Object.hasOwn(attrs, 'data-mathsite-canvas')) {
+                    const payload = slots.get(attrs['data-mathsite-canvas']);
+                    if (!payload) fail(400, '자유 배치 영역은 편집기 블록으로 추가하세요.');
+                    attrs['data-mathsite-canvas'] = payload;
+                }
                 const layout = layouts[Number(attrs['data-mathsite-layout'])];
                 if (layout) {
                     attrs.class = [attrs.class, layout.className].filter(Boolean).join(' ');
@@ -155,7 +174,10 @@ function buttonActions(source) {
     for (const [, name, attributes] of source.matchAll(/<!--\s*wp:([\w/-]+)([\s\S]*?)-->/g)) {
         if (name === 'button' || name === 'buttons') actions.push('block:' + name);
         // PHP가 HTML을 생성하는 확장 블록은 원문만으로 재현할 수 없다. 기존 저장본은 유지한다.
-        if (/\/\s*$/.test(attributes))
+        const selfClosing = /\/\s*$/.test(attributes);
+        if (name === canvasBlockName && !selfClosing)
+            fail(400, '자유 배치 영역의 저장 형식을 확인하세요.');
+        if (selfClosing && name !== canvasBlockName)
             fail(
                 422,
                 '서버 확장 블록이 있어 본문을 다시 만들 수 없습니다. 기존 내용은 보존됩니다.',

@@ -219,3 +219,28 @@
         width: 20px;
     }
 }
+
+.intro-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 20px;
+}
+.intro-links a {
+    color: #123d77;
+    border: 1px solid #b0c3d7;
+    padding: 7px 12px;
+    font-size: 14px;
+    font-weight: 600;
+}
+.intro-links a:hover {
+    background: #edf5ff;
+}
+.intro-login .page-body:not(.editor-styles-wrapper),
+.intro-register .page-body:not(.editor-styles-wrapper) {
+    max-width: 500px;
+    margin-inline: auto;
+}
+.intro-login .page-body:not(.editor-styles-wrapper) {
+    max-width: 440px;
+}

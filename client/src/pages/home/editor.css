@@ -1,7 +1,4 @@
-/* 영역별 편집 표시와 저장 도구 — 편집창이 열려도 실제 콘텐츠가 같은 위치에 보인다. */
-.home-region {
-    position: relative;
-}
+/* 영역별 편집 표시와 저장 도구 */
 .home .section-editor button,
 .home .upload-option {
     margin: 0;
@@ -13,31 +10,6 @@
     font-size: 14px;
     font-weight: 560;
     white-space: nowrap;
-}
-.home-region .section-edit {
-    position: absolute;
-    right: 14px;
-    top: 14px;
-    z-index: 1;
-    box-shadow: 0 1px 5px #1c355322;
-}
-.home-region:has(.home-shortcuts + .section-edit) {
-    padding-top: 38px;
-}
-.home-region .home-shortcuts + .section-edit {
-    top: 2px;
-    right: 0;
-}
-.home-list-heading {
-    flex-wrap: wrap;
-    gap: 14px;
-}
-.home-list-heading a {
-    margin-left: auto;
-    flex-shrink: 0;
-}
-.home-list-heading h2 {
-    overflow-wrap: anywhere;
 }
 .home .section-editor button:hover:not(:disabled),
 .home .upload-option:hover {
@@ -57,7 +29,6 @@
 .home .editor-caption,
 .home .banner-order,
 .home .editor-actions,
-.home .banner-library,
 .home .shortcut-options > div {
     display: flex;
     align-items: center;
@@ -69,13 +40,16 @@
     color: #586a7f;
     margin-bottom: 16px;
 }
-.home .banner-order {
+.home .banner-order,
+.home .image-picker {
     margin-block: 10px;
 }
-.home .banner-order b {
+.home .banner-order b,
+.home .image-picker b {
     margin-right: 12px;
 }
-.home .banner-order small {
+.home .banner-order small,
+.home .image-picker small {
     font-size: 13px;
     color: #53677d;
 }
@@ -126,33 +100,6 @@
 .shortcut-options label:nth-child(3) {
     flex: 2;
 }
-.home .upload-option {
-    position: relative;
-    cursor: pointer;
-    overflow: hidden;
-}
-.home .upload-option input[type='file'] {
-    position: absolute;
-    inset: 0;
-    opacity: 0;
-    cursor: pointer;
-    margin: 0;
-}
-.home .upload-option:focus-within {
-    outline: 2px solid var(--accent);
-}
-.home .banner-library {
-    padding-block: 10px;
-}
-.home .banner-library button:has(img) {
-    padding: 3px;
-}
-.home .banner-library img {
-    width: 86px;
-    height: 46px;
-    display: block;
-    object-fit: cover;
-}
 .home .section-editor [role='alert'] {
     color: #ad2020;
     margin-top: 10px;
@@ -166,24 +113,9 @@
 .home .editor-actions button {
     min-width: 78px;
 }
-.home .home-saved {
-    color: #0457a5;
-    margin-bottom: 8px;
-}
 @media (max-width: 780px) {
-    .home-region:has(.section-edit) {
-        padding-top: 43px;
-    }
-    .home-region .section-edit {
-        right: 0;
-        top: 3px;
-        box-shadow: none;
-    }
     .home .section-editor {
         padding: 12px;
-    }
-    .home-list-heading {
-        gap: 6px;
     }
     .home .shortcut-options > div {
         display: grid;
@@ -263,16 +195,16 @@
     margin-top: 6px;
 }
 .banner-timing,
-.banner-target {
+.link-target {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
 }
 
-.banner-target:not(.custom-url):has(> :nth-child(3)) {
+.link-target:not(.custom-url):has(> :nth-child(3)) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 100px;
 }
-.banner-target .link-address {
+.link-target .link-address {
     grid-column: 1 / -1;
     grid-row: 2;
 }
@@ -300,15 +232,17 @@
     .home .banner-choices {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    .home .banner-target,
-    .home .banner-target:not(.custom-url):has(> :nth-child(3)),
+    .home .link-target,
+    .home .link-target:not(.custom-url):has(> :nth-child(3)),
     .home .banner-timing {
         grid-template-columns: minmax(0, 1fr);
     }
-    .home .banner-order b {
+    .home .banner-order b,
+    .home .image-picker b {
         width: 100%;
     }
-    .home .section-editor .banner-order button {
+    .home .section-editor .banner-order button,
+    .home .section-editor .image-picker button {
         padding-inline: 8px;
     }
     .home .section-editor fieldset {

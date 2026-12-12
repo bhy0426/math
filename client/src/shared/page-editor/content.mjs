@@ -1,10 +1,23 @@
 import { normalizeLegacyImageUrls } from '../../../../shared/page-images.mjs';
 import { createBlock, parse, serialize } from '@wordpress/blocks';
+import {
+    canvasBlockName,
+    canvasMarkup,
+    validateCanvasBoxes,
+} from '../../../../shared/page-canvas.mjs';
 import DOMPurify from 'dompurify';
 
 // 편집 중에는 원문을 보존하고 미리보기로 DOM에 삽입하는 복사본만 정제한다.
 export function previewHtml(raw) {
-    return DOMPurify.sanitize(normalizeLegacyImageUrls(raw), {
+    // 자유 배치 원문은 Gutenberg 주석이므로 HTML 정제 전에 공개 화면과 같은 자리표시자로 바꾼다.
+    const html = raw.replace(/<!--\s*wp:mathsite\/canvas\s+(\{[\s\S]*?\})\s*\/-->/g, (_, json) => {
+        try {
+            return canvasMarkup(JSON.parse(json).boxes);
+        } catch {
+            return '';
+        }
+    });
+    return DOMPurify.sanitize(normalizeLegacyImageUrls(html), {
         USE_PROFILES: { html: true },
         FORBID_TAGS: [
             'form',
@@ -20,8 +33,20 @@ export function previewHtml(raw) {
     });
 }
 
+// 본문에는 상자 데이터만 저장하고 공개 화면에서 보여 줄 HTML은 서버가 생성한다.
+export const canvasSettings = {
+    apiVersion: 3,
+    title: '자유 배치',
+    icon: 'layout',
+    category: 'design',
+    attributes: { boxes: { type: 'array' } },
+    supports: { html: false, customClassName: false, reusable: false },
+    save: () => null,
+};
+
 // 페이지 본문만 편집한다. 로그인·회원·강좌 기능은 기존 React/API가 담당한다.
 export const CONTENT_BLOCKS = [
+    canvasBlockName,
     'core/paragraph',
     'core/heading',
     'core/image',
@@ -219,6 +244,7 @@ export function createContent(raw) {
                 for (const block of items) {
                     if (seen.has(block.clientId)) throw new Error('중복된 블록을 확인해 주세요.');
                     seen.add(block.clientId);
+                    if (block.name === canvasBlockName) validateCanvasBoxes(block.attributes.boxes);
                     const record = records.get(block.clientId);
                     if (
                         retainedButtons.has(block.clientId) &&

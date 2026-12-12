@@ -55,12 +55,12 @@ async function openEditor(slug) {
     return { slug, title: pageTitles[slug], content: '', status: 'draft', revision: 0 };
 }
 
-// 배경과 상자에 사용한 사진을 모아서 한 번만 조회한다.
-async function validateBannerImages(banners) {
+// 배너와 본문 자유 배치 영역에 사용한 사진을 모아서 한 번만 조회한다.
+async function validateImages(areas) {
     const urls = new Set();
-    for (const banner of banners) {
-        if (banner.image.startsWith('/')) urls.add(banner.image);
-        for (const box of banner.boxes || []) {
+    for (const { image, boxes = [] } of areas) {
+        if (image?.startsWith('/')) urls.add(image);
+        for (const box of boxes) {
             if (box.kind === 'image') urls.add(box.image);
         }
     }
@@ -84,7 +84,7 @@ async function sectionContent(content) {
             error instanceof SyntaxError ? '메인 영역의 저장 형식을 확인하세요.' : error.message,
         );
     }
-    await validateBannerImages(sections.banners);
+    await validateImages(sections.banners);
     return JSON.stringify(sections);
 }
 
@@ -118,7 +118,9 @@ async function savePage(slug, body) {
         html = current.html;
     } else {
         validatePageContent(current?.content || '', content);
-        html = renderPageHtml(content, current?.html);
+        const canvases = [];
+        html = renderPageHtml(content, current?.html, canvases);
+        await validateImages(canvases);
     }
 
     await writePage({ ...page, html }, current);

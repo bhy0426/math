@@ -25,6 +25,7 @@ const {
     fitsCanvas,
     validateBoxes,
 } = require('../shared/banner-layout.mjs');
+const { canvasMarkup, validateCanvasBoxes } = require('../shared/page-canvas.mjs');
 
 const png = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8zwAAAgEBAM+X2XkAAAAASUVORK5CYII=',
@@ -32,6 +33,32 @@ const png = Buffer.from(
 );
 const paragraph =
     '<!-- wp:paragraph --><p style="text-align:center">안내입니다.</p><!-- /wp:paragraph -->';
+const headline = {
+    kind: 'text',
+    text: '수학 특강\n함께 시작해요',
+    x: 0,
+    y: 0,
+    width: 780,
+    height: 200,
+    font: 'serif',
+    size: 96,
+    bold: true,
+    italic: false,
+    underline: true,
+    align: 'left',
+    color: '#124A9E',
+    highlight: 'transparent',
+};
+const photo = {
+    kind: 'image',
+    image: '/api/pages/media/' + randomUUID() + '.png',
+    alt: '수업 사진',
+    x: 45,
+    y: 40,
+    width: 180,
+    height: 120,
+    rotation: 6,
+};
 let server, base, guest, admin, student;
 
 function upload(bytes, type = 'image/png') {
@@ -276,6 +303,69 @@ describe('같은 학원 화면에서 안내문·사진 편집', function () {
         assert.equal(await PageImage.count(), count);
     });
 
+    describe('본문 자유 배치 영역', function () {
+        const url = '/pages/info';
+        const block = (boxes) => `<!-- wp:mathsite/canvas ${JSON.stringify({ boxes })} /-->`;
+
+        it('본문과 그룹 안의 두 영역을 개별 편집해도 기존 글·사진·링크가 유지된다', async () => {
+            const { json: page } = await admin('GET', url + '/edit');
+            const { json: image } = await admin('POST', '/pages/media', upload(png));
+            const picture = { ...photo, image: image.url, link: { to: '/courses', newTab: true } };
+            const first = [headline, picture];
+            const second = [{ ...headline, x: 120, y: 80, rotation: -5, link: null }];
+            const source = (boxes) =>
+                paragraph +
+                block(first) +
+                '<!-- wp:group --><div class="wp-block-group">' +
+                block(boxes) +
+                '</div><!-- /wp:group -->';
+            const body = { ...page, content: source(second), status: 'publish' };
+            assert.equal((await student('PUT', url, body)).status, 403);
+            const saved = await admin('PUT', url, body);
+            assert.equal(saved.status, 200);
+            assert.equal((await admin('GET', url + '/edit')).json.content, body.content);
+            assert.equal((await admin('PUT', url, body)).status, 409);
+
+            const moved = [{ ...second[0], x: 180, fillOpacity: 50 }, picture];
+            const edited = { ...saved.json, content: source(moved) };
+            assert.equal((await admin('PUT', url, edited)).status, 200);
+            assert.equal((await admin('GET', url + '/edit')).json.content, edited.content);
+            assert.equal(
+                (await guest('GET', url)).json.html,
+                '<p style="text-align:center">안내입니다.</p>' +
+                    canvasMarkup(first) +
+                    '<div class="wp-block-group">' +
+                    canvasMarkup(moved) +
+                    '</div>',
+            );
+        });
+
+        it('잘못된 상자·링크·사진·직접 넣은 HTML 표식은 기존 저장본을 변경하지 않는다', async () => {
+            const { json: page } = await admin('GET', url + '/edit');
+            for (const invalid of [
+                block([]),
+                block(Array(17).fill(headline)),
+                block([{ ...headline, kind: 'button', text: '버튼' }]),
+                block([{ ...headline, x: -1 }]),
+                block([{ ...headline, link: { to: '/manager', newTab: false } }]),
+                block([photo]),
+                canvasMarkup([headline]),
+                block([headline]) + canvasMarkup([headline]),
+                '<!-- wp:mathsite/canvas {} /-->',
+                '<!-- wp:mathsite/canvas -->문단<!-- /wp:mathsite/canvas -->',
+            ]) {
+                const response = await admin('PUT', url, { ...page, content: paragraph + invalid });
+                assert.equal(response.status, 400, invalid.slice(0, 80));
+            }
+            assert.deepEqual((await admin('GET', url + '/edit')).json, page);
+        });
+
+        it('본문은 기능 버튼 없이 최대 16개를 허용하고 기존 배너는 버튼을 유지한다', () => {
+            assert.equal(validateCanvasBoxes(Array(16).fill(headline)).length, 16);
+            assert.throws(() => validateBoxes([headline], '강좌 보기'));
+        });
+    });
+
     describe('홈 영역 편집', function () {
         const slug = 'home-sections';
         const url = '/pages/' + slug;
@@ -365,22 +455,6 @@ describe('같은 학원 화면에서 안내문·사진 편집', function () {
             assert.deepEqual((await student('GET', url)).json.sections, result.json.sections);
         });
 
-        const headline = {
-            kind: 'text',
-            text: '수학 특강\n함께 시작해요',
-            x: 0,
-            y: 0,
-            width: 780,
-            height: 200,
-            font: 'serif',
-            size: 96,
-            bold: true,
-            italic: false,
-            underline: true,
-            align: 'left',
-            color: '#124A9E',
-            highlight: 'transparent',
-        };
         const cta = {
             ...headline,
             kind: 'button',
@@ -411,17 +485,6 @@ describe('같은 학원 화면에서 안내문·사진 편집', function () {
             assert.equal((await save(defaultSections, 1)).status, 200);
             assert.deepEqual((await student('GET', url)).json.sections, defaultSections);
         });
-
-        const photo = {
-            kind: 'image',
-            image: '/api/pages/media/' + randomUUID() + '.png',
-            alt: '수업 사진',
-            x: 45,
-            y: 40,
-            width: 180,
-            height: 120,
-            rotation: 6,
-        };
 
         it('사진과 글·버튼 순서, 상속·이동 안 함·개별 링크를 그대로 저장하고 다시 연다', async () => {
             const { json: image } = await admin('POST', '/pages/media', upload(png));

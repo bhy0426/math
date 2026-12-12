@@ -6,8 +6,8 @@ import {
     validSeconds,
 } from '../../../../shared/home-sections.mjs';
 import { uploadPageMedia } from '../../shared/page-editor/media';
-import BannerImage, { UploadButton } from './BannerImage';
-import { bannerPhoto } from './Banner';
+import ImagePicker, { UploadButton } from '../../shared/canvas-editor/ImagePicker';
+import { bannerImages, bannerPhoto } from './Banner';
 import BannerOptions from './BannerOptions';
 
 function newBanner(image) {
@@ -160,7 +160,8 @@ export default function BannerFields({ sections, onChange, slide, setSlide, setU
                     배너 삭제
                 </button>
             </div>
-            <BannerImage
+            <ImagePicker
+                presets={bannerImages}
                 key={slide}
                 image={item.image}
                 onSelect={(image) => {

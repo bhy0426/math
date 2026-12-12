@@ -30,7 +30,7 @@ function contain(box) {
     return { ...box, x: clamp(box.x, left, right), y: clamp(box.y, top, bottom) };
 }
 
-// 회전한 상자가 배너보다 큰 경우에만 비율을 줄인다. 드래그 도중에는 원래 크기에서 다시 계산한다.
+// 회전한 상자가 작업 영역보다 큰 경우에만 비율을 줄인다. 드래그 도중에는 원래 크기에서 다시 계산한다.
 function fitSize(box) {
     let { width, height } = box;
     let limits = positionLimits(box);
@@ -100,7 +100,7 @@ function bounds(boxes, axis) {
     return [start, (start + end) / 2, end];
 }
 
-// 하나는 배너를 기준으로, 여러 개는 선택한 상자들의 바깥선을 기준으로 정렬한다.
+// 하나는 작업 영역을 기준으로, 여러 개는 선택한 상자들의 바깥선을 기준으로 정렬한다.
 export function alignBoxes(boxes, selected, axis, edge) {
     const frames = boxes.map(boxBounds);
     const target =

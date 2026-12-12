@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { defaultSeconds } from '../../../../shared/home-sections.mjs';
-import BannerCanvas from './BannerCanvas';
+import CanvasView from '../../shared/canvas-editor/CanvasView';
 import textbooks from '../../assets/site/textbooks.webp';
 import questions from '../../assets/site/questions.webp';
 
@@ -122,7 +122,9 @@ export function BannerContent({ item, editing, pause, children }) {
             {item.image.startsWith('/') && <div className="banner-shade" />}
             {children ||
                 (item.boxes ? (
-                    !layered && <BannerCanvas boxes={item.boxes} defaultTarget={item.to} />
+                    !layered && (
+                        <CanvasView boxes={item.boxes} defaultTarget={item.to} preview={editing} />
+                    )
                 ) : (
                     <div className={compact ? 'banner-copy wide-text' : 'banner-copy'}>
                         {item.kicker && <span>{item.kicker}</span>}
@@ -167,7 +169,7 @@ export function BannerContent({ item, editing, pause, children }) {
     return (
         <>
             {background}
-            {layered && <BannerCanvas boxes={item.boxes} background={item} pause={pause} />}
+            {layered && <CanvasView boxes={item.boxes} background={item} pause={pause} />}
         </>
     );
 }

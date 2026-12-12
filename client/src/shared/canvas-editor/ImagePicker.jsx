@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { listPageImages } from '../../shared/page-editor/media';
-import { bannerImages } from './Banner';
+import { listPageImages } from '../page-editor/media';
 
 export function UploadButton({ multiple = false, upload, label }) {
     return (
@@ -16,7 +15,8 @@ export function UploadButton({ multiple = false, upload, label }) {
     );
 }
 
-export default function BannerImage({ image, onSelect, upload, forBox = false }) {
+export default function ImagePicker({ image, onSelect, upload, presets }) {
+    const forBox = !presets;
     const [page, setPage] = useState(0);
     const [library, setLibrary] = useState(null);
     const [message, setMessage] = useState('');
@@ -39,19 +39,18 @@ export default function BannerImage({ image, onSelect, upload, forBox = false })
 
     return (
         <>
-            <div className="banner-order">
+            <div className="image-picker">
                 <b>{forBox ? '상자에 넣을 사진' : '배경 사진'}</b>
-                {!forBox &&
-                    bannerImages.map(({ value, label }) => (
-                        <button
-                            key={value}
-                            type="button"
-                            aria-pressed={image === value}
-                            onClick={() => onSelect(value)}
-                        >
-                            {label}
-                        </button>
-                    ))}
+                {presets?.map(({ value, label }) => (
+                    <button
+                        key={value}
+                        type="button"
+                        aria-pressed={image === value}
+                        onClick={() => onSelect(value)}
+                    >
+                        {label}
+                    </button>
+                ))}
                 <button
                     type="button"
                     aria-expanded={Boolean(page)}
@@ -69,7 +68,7 @@ export default function BannerImage({ image, onSelect, upload, forBox = false })
             </div>
             {message && <p role="status">{message}</p>}
             {page > 0 && library && (
-                <div className="banner-library">
+                <div className="image-library">
                     <button type="button" disabled={page === 1} onClick={() => setPage(page - 1)}>
                         이전
                     </button>

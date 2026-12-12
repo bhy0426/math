@@ -1,5 +1,5 @@
 import BoxAppearance, { NumberField } from './BoxAppearance';
-import { positionLimits } from './bannerGeometry.mjs';
+import { positionLimits } from './geometry.mjs';
 import {
     maxBoxes,
     minSize,
@@ -35,7 +35,8 @@ function Tool({ label, active, onClick, children, disabled }) {
     );
 }
 
-export default function BannerToolbar({
+export default function CanvasToolbar({
+    label,
     boxes,
     selected,
     select,
@@ -70,7 +71,7 @@ export default function BannerToolbar({
     const canRemove = selected.some((i) => boxes[i].kind !== 'button');
     const textOnly = box && selected.every((i) => boxes[i].kind !== 'image');
     return (
-        <div className="banner-ribbon" role="group" aria-label="배너 편집 도구">
+        <div className="canvas-ribbon" role="group" aria-label={label + ' 편집 도구'}>
             <div className="ribbon-main">
                 <div className="ribbon-group">
                     <div>
@@ -235,7 +236,7 @@ export default function BannerToolbar({
                             )),
                         )}
                     </div>
-                    <small>상자 정렬 · {selected.length > 1 ? '선택 영역' : '배너'} 기준</small>
+                    <small>상자 정렬 · {selected.length > 1 ? '선택 영역' : label} 기준</small>
                 </div>
                 <fieldset className="ribbon-group position-fields" disabled={!position}>
                     <div>

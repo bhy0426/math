@@ -113,7 +113,7 @@ export function Page({
                             <h2>{heading}</h2>
                             {canEdit && (
                                 <AdminEditButton
-                                    title="페이지 제목과 글·사진 편집"
+                                    title="페이지 제목과 글·사진·자유 배치 편집"
                                     onClick={() => {
                                         setNotice('');
                                         setEditing(true);

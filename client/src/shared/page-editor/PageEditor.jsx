@@ -6,6 +6,8 @@ import { useStateWithHistory } from '@wordpress/compose';
 import { api } from '../api';
 import { uploadPageMedia } from './media';
 import { createContent, previewHtml } from './content.mjs';
+import { CanvasEditing, InsertCanvas } from './CanvasBlock';
+import { PageHtml } from '../page-content';
 import GutenbergEditor from './GutenbergEditor';
 import './style.css';
 
@@ -52,6 +54,7 @@ function PageEditing({ page, content, onClose, onSaved }) {
     });
     const current = useRef(history.value);
     current.current = history.value;
+    const [activeCanvas, setActiveCanvas] = useState(null);
     const [preview, setPreview] = useState(false);
     const [settingsOpen, setSettingsOpen] = useState(false);
     const [busy, setBusy] = useState(false);
@@ -66,7 +69,7 @@ function PageEditing({ page, content, onClose, onSaved }) {
         invalid = error.message;
     }
     const changed = Boolean(invalid || history.value.title !== page.title || raw !== page.content);
-    const dirty = useEditingGuard(changed, busy || uploads > 0);
+    const dirty = useEditingGuard(changed || Boolean(activeCanvas), busy || uploads > 0);
 
     const upload = useCallback(async ({ filesList, onFileChange, onError }) => {
         setUploads((count) => count + 1);
@@ -120,6 +123,7 @@ function PageEditing({ page, content, onClose, onSaved }) {
         if (!changed || window.confirm('편집 내용을 취소하고 원래 화면으로 돌아갈까요?')) onClose();
     }
     function keyboard(event) {
+        if (activeCanvas) return;
         if (
             !(event.ctrlKey || event.metaKey) ||
             event.altKey ||
@@ -133,6 +137,7 @@ function PageEditing({ page, content, onClose, onSaved }) {
         else history.undo();
     }
     function tools(inserter = null) {
+        if (activeCanvas) return null;
         return (
             <aside className="page-editor-tools" aria-label="페이지 편집 도구">
                 <strong className="admin-caption">
@@ -141,6 +146,7 @@ function PageEditing({ page, content, onClose, onSaved }) {
                 <Toolbar label="페이지 편집 작업">
                     <ToolbarGroup>
                         {!preview && inserter}
+                        {!preview && <InsertCanvas disabled={busy || uploads > 0} />}
                         {!preview && (
                             <ToolbarButton
                                 disabled={busy || uploads > 0}
@@ -228,30 +234,37 @@ function PageEditing({ page, content, onClose, onSaved }) {
             <p />
             {preview ? (
                 <>
-                    <div
+                    <PageHtml
+                        preview
                         className="page-body page-editor-canvas is-preview"
                         onClick={(event) => {
                             if (event.target.closest('a')) event.preventDefault();
                         }}
-                        dangerouslySetInnerHTML={{
-                            __html: previewHtml(raw),
-                        }}
+                        html={previewHtml(raw)}
                     />
                     {tools()}
                 </>
             ) : (
-                <GutenbergEditor
-                    value={history.value.blocks}
-                    onInput={(blocks) => history.setValue({ ...current.current, blocks }, true)}
-                    onChange={(blocks) => history.setValue({ ...current.current, blocks })}
-                    upload={upload}
-                    settingsOpen={settingsOpen}
-                    protectedIds={content.protectedIds}
-                    protectedHtml={content.protectedHtml}
-                    busy={busy}
+                <CanvasEditing.Provider
+                    value={{
+                        active: activeCanvas,
+                        select: setActiveCanvas,
+                        busy: busy || uploads > 0,
+                    }}
                 >
-                    {tools}
-                </GutenbergEditor>
+                    <GutenbergEditor
+                        value={history.value.blocks}
+                        onInput={(blocks) => history.setValue({ ...current.current, blocks }, true)}
+                        onChange={(blocks) => history.setValue({ ...current.current, blocks })}
+                        upload={upload}
+                        settingsOpen={settingsOpen && !activeCanvas}
+                        protectedIds={content.protectedIds}
+                        protectedHtml={content.protectedHtml}
+                        busy={busy}
+                    >
+                        {tools}
+                    </GutenbergEditor>
+                </CanvasEditing.Provider>
             )}
         </div>
     );

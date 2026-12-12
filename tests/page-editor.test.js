@@ -83,6 +83,7 @@ describe('Gutenberg의 글·사진 저장과 기존 기능 보존', function () 
             pathToFileURL(__filename).href,
         );
         content = await import('../client/src/shared/page-editor/content.mjs');
+        blocks.registerBlockType('mathsite/canvas', content.canvasSettings);
     });
     after(function () {
         dom?.window.close();
@@ -120,6 +121,49 @@ describe('Gutenberg의 글·사진 저장과 기존 기능 보존', function () 
             make('core/button', { text: '기존 강좌 보기', url: '/courses' }),
         ]);
     }
+
+    it('자유 배치 영역을 여러 개 넣고 다시 열어도 다른 본문과 사진을 그대로 유지한다', () => {
+        const photo = {
+            kind: 'image',
+            image: '/wp-content/uploads/notice.jpg',
+            alt: '겨울 수업 & 방학 -- 시간표',
+            x: 30,
+            y: 30,
+            width: 180,
+            height: 100,
+            link: { to: '/courses', newTab: true },
+        };
+        const area = make('mathsite/canvas', { boxes: [photo] });
+        const source = paragraph + native(area) + native(image(71, 'summer')) + native(area);
+        const page = content.createContent(source);
+        assert.equal(page.protectedIds.size, 0);
+        assert.equal(page.serialize(page.blocks), source);
+        const [intro, first, picture, last] = page.blocks;
+        const updated = change(last, { boxes: [{ ...photo, x: 360, rotation: 10 }] });
+        const saved = page.serialize([intro, first, picture, updated]);
+        assert.ok(saved.includes(paragraph));
+        assert.ok(saved.includes(native(image(71, 'summer'))));
+        const preview = parsed(content.previewHtml(saved)).querySelectorAll(
+            '[data-mathsite-canvas]',
+        );
+        assert.equal(preview.length, 2);
+        const [a, b] = [...preview].map(
+            (node) => JSON.parse(decodeURIComponent(node.dataset.mathsiteCanvas))[0],
+        );
+        assert.deepEqual(a, photo);
+        assert.equal(b.x, 360);
+        assert.equal(b.rotation, 10);
+        assert.deepEqual(content.createContent(saved).blocks[3].attributes.boxes, [b]);
+    });
+    it('잘못된 자유 배치 영역은 저장하지 않고 기존 버튼과 본문을 유지한다', () => {
+        const source = paragraph + native(buttons());
+        const page = content.createContent(source);
+        for (const boxes of [[], [{ kind: 'button' }], [{ kind: 'image', image: '/bad.png' }]]) {
+            const invalid = make('mathsite/canvas', { boxes });
+            assert.throws(() => page.serialize([...page.blocks, invalid]));
+        }
+        assert.equal(page.serialize(page.blocks), source);
+    });
 
     it('사진 보관함은 JPG와 JPEG를 허용하고 크기 초과·미지원 파일은 전송 전에 거절한다', async () => {
         const { imageUploadSettings, uploadPageMedia } =

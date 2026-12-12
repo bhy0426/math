@@ -114,6 +114,8 @@ function validateImageBox({ image, alt }) {
 
 function validateTextBox(box, button) {
     const { kind, text, size } = box;
+    if (kind === 'button' && button === undefined)
+        throw new Error('자유 배치 영역에는 글과 사진만 넣을 수 있습니다.');
     if (kind !== 'text' && kind !== 'button')
         throw new Error('글·사진·버튼 상자만 사용할 수 있습니다.');
     if (
@@ -165,17 +167,22 @@ function validateBox(box, button) {
         height > canvasHeight ||
         !fitsCanvas(box)
     )
-        throw new Error('상자의 크기와 배너 안의 위치를 확인하세요.');
+        throw new Error('상자의 크기와 작업 영역 안의 위치를 확인하세요.');
     if (Object.hasOwn(box, 'link')) validateLink(box.link);
     if (isImage) validateImageBox(box);
     else validateTextBox(box, button);
     return { ...box };
 }
 
-export function validateBoxes(boxes, button) {
+// 배너와 본문 편집기가 상자의 위치·서식·링크 규칙을 공유한다.
+export function validateBoxList(boxes, button) {
     if (!Array.isArray(boxes) || boxes.length < 1 || boxes.length > maxBoxes)
-        throw new Error('배너의 상자 개수를 확인하세요.');
-    const checked = Array.from(boxes, (box) => validateBox(box, button));
+        throw new Error(`상자는 1~${maxBoxes}개까지 사용할 수 있습니다.`);
+    return Array.from(boxes, (box) => validateBox(box, button));
+}
+
+export function validateBoxes(boxes, button) {
+    const checked = validateBoxList(boxes, button);
     if (checked.filter((box) => box.kind === 'button').length !== 1)
         throw new Error('배너마다 기존 버튼 한 개를 유지하세요.');
     return checked;
