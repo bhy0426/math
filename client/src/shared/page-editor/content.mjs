@@ -1,5 +1,24 @@
 import { publicWordPressMedia } from '../wordpress-media.mjs';
 import { createBlock, parse, serialize } from '@wordpress/blocks';
+import DOMPurify from 'dompurify';
+
+// 편집 중에는 원문을 보존하고 미리보기로 DOM에 삽입하는 복사본만 정제한다.
+export function previewHtml(raw) {
+    return DOMPurify.sanitize(publicWordPressMedia(raw), {
+        USE_PROFILES: { html: true },
+        FORBID_TAGS: [
+            'form',
+            'input',
+            'button',
+            'style',
+            'iframe',
+            'object',
+            'embed',
+            'link',
+            'meta',
+        ],
+    });
+}
 
 // 페이지 본문만 편집한다. 로그인·회원·강좌 기능은 기존 React/API가 담당한다.
 export const CONTENT_BLOCKS = [

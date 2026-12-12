@@ -68,6 +68,20 @@
     height: 75px;
     object-fit: contain;
 }
+.page-image-crop canvas {
+    display: block;
+    max-width: 100%;
+    margin: 0 auto 1rem;
+}
+.page-image-crop fieldset {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+}
+.page-image-crop input {
+    display: block;
+    width: 100%;
+}
 .page-editor-tools p {
     margin: 6px 0 0;
 }

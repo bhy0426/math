@@ -37,14 +37,20 @@ async function detail(questionId, user) {
     return { question: await getQuestion(questionId, user) };
 }
 async function edit(questionId, body, user) {
-    const question = await getQuestion(questionId, user);
-    if (question.user_id !== user.id) fail(403, '작성자만 질문을 수정할 수 있습니다.');
-    const changes = {};
-    if (body.title !== undefined) changes.title = parseRequiredText(body.title, '질문 제목');
-    if (body.content !== undefined)
-        changes.content = parseRequiredText(body.content, '질문 내용', 10000);
-    if (body.isPrivate !== undefined) changes.is_private = parseBoolean(body.isPrivate);
-    await question.update(changes);
+    const question = await sequelize.transaction(async (transaction) => {
+        const current = await getQuestion(questionId, user, {
+            transaction,
+            lock: transaction.LOCK.UPDATE,
+        });
+        if (current.user_id !== user.id) fail(403, '작성자만 질문을 수정할 수 있습니다.');
+        const changes = {};
+        if (body.title !== undefined) changes.title = parseRequiredText(body.title, '질문 제목');
+        if (body.content !== undefined)
+            changes.content = parseRequiredText(body.content, '질문 내용', 10000);
+        if (body.isPrivate !== undefined) changes.is_private = parseBoolean(body.isPrivate);
+        if (!Object.keys(changes).length) fail(400, '수정할 질문 항목을 입력하세요.');
+        return current.update(changes, { transaction });
+    });
     return { message: '질문 수정 완료', question };
 }
 async function remove(questionId, user) {

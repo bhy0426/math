@@ -2,6 +2,8 @@ const { Op } = require('sequelize');
 const { Course, Lecture, LectureAccess } = require('../../models');
 const { fail, parsePositiveInteger } = require('../../shared/helpers');
 
+const defaultAccessDays = 30;
+
 function accessWhere(userId) {
     const now = new Date();
     return { user_id: userId, starts_at: { [Op.lte]: now }, expires_at: { [Op.gt]: now } };
@@ -11,7 +13,7 @@ function accessPeriod(body) {
     const starts = body.startsAt ? new Date(body.startsAt) : new Date(Date.now() - 1000);
     const expires = body.expiresAt
         ? new Date(body.expiresAt)
-        : new Date(Date.now() + 30 * 86400000);
+        : new Date(Date.now() + defaultAccessDays * 24 * 60 * 60 * 1000);
     if (
         !Number.isFinite(starts.getTime()) ||
         !Number.isFinite(expires.getTime()) ||

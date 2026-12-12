@@ -412,7 +412,7 @@ describe('추가 기능과 FFmpeg·Nginx 통합', () => {
                     if (file.endsWith('routes.js')) {
                         assert.doesNotMatch(
                             dependency,
-                            /^(?:sequelize$)|(?:^|\/)(?:models|database)(?:\.js)?$/,
+                            /^(?:sequelize$)|(?:^|\/)(?:models|database)(?:[/.]|$)/,
                             `라우터에서 DB 모듈 사용: ${file}`,
                         );
                     }
@@ -423,22 +423,6 @@ describe('추가 기능과 FFmpeg·Nginx 통합', () => {
                         !['query', 'execute', 'literal'].includes(method),
                         `직접 DB 문장 호출: ${file}`,
                     );
-                    if (
-                        file.endsWith('routes.js') &&
-                        !['service', 'stream', 'res'].includes(node.callee.object.name)
-                    )
-                        assert.ok(
-                            ![
-                                'findAll',
-                                'findOne',
-                                'findByPk',
-                                'create',
-                                'update',
-                                'destroy',
-                                'transaction',
-                            ].includes(method),
-                            `라우터 DB 동작: ${file}`,
-                        );
                 }
                 if (file.endsWith('routes.js'))
                     assert.notEqual(

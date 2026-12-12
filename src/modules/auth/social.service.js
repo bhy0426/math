@@ -86,7 +86,18 @@ function createSocialService(name, getConfig, client, accounts) {
             parseRequiredText(req.query.code, '인가 코드', 2048),
             flow,
         );
-        const result = await sequelize.transaction(async (transaction) => {
+        const result = await resolveAccount(flow, identity, req.session.version);
+        if (result.login) await loginSession(req, result.login.id, result.login.session_version);
+        else if (result.recovery || 'registration' in result) {
+            await regenerateSession(req);
+            if (result.recovery) req.session.passwordRecovery = result.recovery;
+            if (result.registration) req.session[registrationKey] = result.registration;
+            await saveSession(req);
+        }
+        return result.redirect;
+    }
+    async function resolveAccount(flow, identity, sessionVersion) {
+        return sequelize.transaction(async (transaction) => {
             const options = { transaction, lock: transaction.LOCK.UPDATE };
             await listFields(options);
             const current = await requireProviderProof(name, flow, options);
@@ -95,7 +106,7 @@ function createSocialService(name, getConfig, client, accounts) {
                 if (
                     !account ||
                     account.status !== 'active' ||
-                    account.session_version !== req.session.version
+                    account.session_version !== sessionVersion
                 )
                     fail(401, '연결을 시작한 계정으로 다시 로그인하세요.');
                 await accounts.linkAccount(current.config.appKeyHash, identity, flow.userId, {
@@ -137,14 +148,6 @@ function createSocialService(name, getConfig, client, accounts) {
                 redirect: `/register?${name}=register`,
             };
         });
-        if (result.login) await loginSession(req, result.login.id, result.login.session_version);
-        else if (result.recovery || 'registration' in result) {
-            await regenerateSession(req);
-            if (result.recovery) req.session.passwordRecovery = result.recovery;
-            if (result.registration) req.session[registrationKey] = result.registration;
-            await saveSession(req);
-        }
-        return result.redirect;
     }
     async function register(req, body) {
         const accountId = await sequelize.transaction(async (transaction) => {

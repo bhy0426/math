@@ -1,4 +1,4 @@
-import { publicWordPressMedia } from '../wordpress-media.mjs';
+import apiFetch from '@wordpress/api-fetch';
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import {
     BlockEditorProvider,
@@ -27,12 +27,16 @@ import { init as buttons } from '@wordpress/block-library/build-module/buttons/i
 import { init as button } from '@wordpress/block-library/build-module/button/index.mjs';
 import { init as html } from '@wordpress/block-library/build-module/html/index.mjs';
 import { init as missing } from '@wordpress/block-library/build-module/missing/index.mjs';
-import { CONTENT_BLOCKS } from './content.mjs';
-import { imageUploadSettings, listPageImages } from './media';
+import { CONTENT_BLOCKS, previewHtml } from './content.mjs';
+import { gutenbergMediaRequest, imageUploadSettings, listPageImages } from './media';
+import ImageCrop from './ImageCrop';
 import '@wordpress/format-library';
 import '@wordpress/components/build-style/style.css';
 import '@wordpress/block-editor/build-style/style.css';
 import '@wordpress/block-library/build-style/editor.css';
+
+apiFetch.use(gutenbergMediaRequest);
+if (import.meta.hot) import.meta.hot.dispose(() => apiFetch.unregister(gutenbergMediaRequest));
 
 // 기본 글·사진 블록만 등록한다. 기존 버튼은 읽기 위해 등록하되 새로 삽입할 수 없다.
 const blocks = {
@@ -71,7 +75,7 @@ addFilter(
                     className="page-editor-preserved"
                     aria-label="기존 내용 · 읽기 전용"
                     dangerouslySetInnerHTML={{
-                        __html: publicWordPressMedia(preserved.get(props.clientId)),
+                        __html: previewHtml(preserved.get(props.clientId)),
                     }}
                 />
             );
@@ -83,11 +87,12 @@ function ImageLibrary({ onSelect, render }) {
     const [open, setOpen] = useState(false);
     const [page, setPage] = useState(1);
     const [result, setResult] = useState(null);
+    const [editing, setEditing] = useState(null);
     useEffect(() => {
         if (!open) return;
         const request = new AbortController();
         listPageImages(page, request.signal).then(
-            (images) => !request.signal.aborted && setResult({ images }),
+            (data) => !request.signal.aborted && setResult(data),
             (error) => !request.signal.aborted && setResult({ error: error.message }),
         );
         return () => request.abort();
@@ -96,36 +101,60 @@ function ImageLibrary({ onSelect, render }) {
         setResult(null);
         setPage(next);
     }
+    function select(image) {
+        setOpen(false);
+        onSelect(image);
+    }
     return (
         <>
             {render({
                 open: () => {
                     changePage(1);
+                    setEditing(null);
                     setOpen(true);
                 },
             })}
             {open && (
-                <Modal title="미디어 라이브러리" onRequestClose={() => setOpen(false)}>
-                    {!result && <Spinner />}
-                    {result?.error && <p role="alert">{result.error}</p>}
-                    {result?.images?.length === 0 && <p>선택할 사진이 없습니다.</p>}
-                    <div className="page-image-library">
-                        {result?.images?.map((image) => (
-                            <Button
-                                key={image.id}
-                                onClick={() => {
-                                    setOpen(false);
-                                    onSelect(image);
-                                }}
-                            >
-                                <img src={image.sizes.thumbnail?.url || image.url} alt="" />
-                                <span>{image.alt || `사진 ${image.id}`}</span>
-                            </Button>
-                        ))}
-                    </div>
-                    {page > 1 && <Button onClick={() => changePage(page - 1)}>이전 사진</Button>}
-                    {result?.images?.length === 20 && (
-                        <Button onClick={() => changePage(page + 1)}>다음 사진</Button>
+                <Modal
+                    title={editing ? '사진 자르기·회전' : '사진 보관함'}
+                    onRequestClose={() => setOpen(false)}
+                >
+                    {editing ? (
+                        <ImageCrop
+                            photo={editing}
+                            onSelect={select}
+                            onBack={() => setEditing(null)}
+                        />
+                    ) : (
+                        <>
+                            {!result && <Spinner />}
+                            {result?.error && <p role="alert">{result.error}</p>}
+                            {result?.images?.length === 0 && <p>선택할 사진이 없습니다.</p>}
+                            <div className="page-image-library">
+                                {result?.images?.map((image) => (
+                                    <div key={image.id}>
+                                        <Button onClick={() => select(image)}>
+                                            <img
+                                                src={image.sizes?.thumbnail?.url || image.url}
+                                                alt=""
+                                            />
+                                            <span>
+                                                {image.alt || image.title || `사진 ${image.id}`}
+                                            </span>
+                                        </Button>
+                                        <Button onClick={() => setEditing(image)}>
+                                            자르기·회전
+                                        </Button>
+                                    </div>
+                                ))}
+                            </div>
+                            {page > 1 && (
+                                <Button onClick={() => changePage(page - 1)}>이전 사진</Button>
+                            )}
+                            {result?.hasNext && (
+                                <Button onClick={() => changePage(page + 1)}>다음 사진</Button>
+                            )}
+                        </>
                     )}
                 </Modal>
             )}

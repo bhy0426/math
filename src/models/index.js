@@ -18,6 +18,8 @@ const BoardSubmission = require('./board-submission');
 const Question = require('./question');
 const PasswordReset = require('./password-reset');
 const SignupCode = require('./signup-code');
+const Page = require('./page');
+const PageImage = require('./page-image');
 
 // 참조되는 모델부터 등록한다. 기존 DB 준비 코드도 이 순서로 모델을 읽는다.
 const models = {
@@ -40,6 +42,8 @@ const models = {
     Question,
     PasswordReset,
     SignupCode,
+    Page,
+    PageImage,
 };
 
 for (const model of Object.values(models)) model.init(sequelize);

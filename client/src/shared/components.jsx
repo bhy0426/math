@@ -1,17 +1,15 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useAuth } from './auth';
-import { useWordPressPage, WordPressContent } from './wordpress';
+import { usePageContent, PageContent } from './page-content';
 const PageEditor = lazy(() => import('./page-editor/PageEditor'));
 
-// slug가 있으면 WordPress 관리자에서 같은 슬러그로 공개한 페이지의 제목과 본문을 보여 준다.
-// 페이지가 없거나 WordPress에 연결할 수 없으면 코드에 적힌 제목과 fallback을 보여 준다.
+// slug가 있는 화면은 공통 안내 콘텐츠를 사용한다. 학원 업무 화면은 children으로 받는다.
 export function Page({ title, slug, fallback, message, children, className = '' }) {
     const { user } = useAuth();
     const [editing, setEditing] = useState(false);
     const [version, setVersion] = useState(0);
     const [notice, setNotice] = useState('');
-    const wordpress = useWordPressPage(slug, version);
-    const page = wordpress.status === 'ready' ? wordpress.page : null;
+    const { page, status } = usePageContent(slug, version);
     const heading = page?.title || title;
     const canEdit = Boolean(slug && user?.canManage && user?.role === 'admin');
     useEffect(() => {
@@ -22,9 +20,9 @@ export function Page({ title, slug, fallback, message, children, className = '' 
         setNotice('');
     }, [slug, canEdit]);
     const content = page ? (
-        <WordPressContent html={page.html} />
+        <PageContent html={page.html} />
     ) : (
-        ['missing', 'error'].includes(wordpress.status) && fallback
+        ['missing', 'error'].includes(status) && fallback
     );
     return (
         <article className={`page-layout ${className}`} data-page={slug}>

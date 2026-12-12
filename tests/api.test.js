@@ -166,6 +166,14 @@ describe('학원 사이트 API 통합 테스트', function () {
         });
         assert.equal(created.status, 201);
         const number = created.json.course.id;
+        for (const body of [{}, { titel: '오타' }])
+            assert.equal((await admin('PATCH', '/courses/' + number, body)).status, 400);
+        const unchanged = await admin('PATCH', '/courses/' + number, {
+            title: '검증용 강좌',
+            extra: '기존 호출 호환',
+        });
+        assert.equal(unchanged.status, 200);
+        assert.equal(unchanged.json.course.title, '검증용 강좌');
         assert.equal(
             (await Course.findAll({ where: { id: number }, raw: true }))[0].title,
             '검증용 강좌',

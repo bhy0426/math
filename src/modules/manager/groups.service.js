@@ -27,7 +27,7 @@ function ids(values) {
 async function getGroup(groupId, transaction) {
     const group = await Group.findByPk(parsePositiveInteger(groupId), {
         transaction,
-        lock: transaction?.LOCK.UPDATE,
+        lock: transaction.LOCK.UPDATE,
     });
     if (!group) fail(404, '회원 그룹이 없습니다.');
     return group;
@@ -73,14 +73,8 @@ async function remove(groupId) {
     return { message: '그룹을 삭제했습니다. 기존 회원과 시청 권한은 유지됩니다.' };
 }
 
-// 선택한 ID를 서버에서 다시 확인한다. null은 목록 조회 시에만 전체 학생을 뜻한다.
-async function selectedStudents(
-    groupId,
-    userIds,
-    { transaction, attributes = ['id'], allowSuspended = false } = {},
-) {
-    const selected = userIds === null ? null : ids(userIds);
-    if (selected?.length === 0) fail(400, '학생을 한 명 이상 선택하세요.');
+// 선택된 학생의 소속과 승인 상태를 권한 변경과 같은 트랜잭션에서 확인한다.
+async function assertEligibleStudents(groupId, userIds, { transaction, allowSuspended = false }) {
     const include = [
         { model: Role, as: 'roleRecord', where: { can_manage: false }, attributes: [] },
     ];
@@ -95,16 +89,15 @@ async function selectedStudents(
     }
     const status = allowSuspended ? { [Op.in]: groupRevokeStatuses } : 'active';
     const students = await User.findAll({
-        attributes,
-        where: { status, ...(selected && { id: { [Op.in]: selected } }) },
+        attributes: ['id'],
+        where: { status, id: { [Op.in]: userIds } },
         include,
         order: [['id', 'ASC']],
         transaction,
-        lock: transaction?.LOCK.UPDATE,
+        lock: transaction.LOCK.UPDATE,
     });
-    if (selected && students.length !== selected.length)
+    if (students.length !== userIds.length)
         fail(409, '소속 또는 승인 상태가 바뀐 학생이 있습니다. 목록을 새로 확인하세요.');
-    return students;
 }
 
 async function editMembers(groupId, body) {
@@ -117,7 +110,7 @@ async function editMembers(groupId, body) {
     await sequelize.transaction(async (transaction) => {
         const group = await getGroup(groupId, transaction);
         if (add.length) {
-            await selectedStudents(null, add, { transaction });
+            await assertEligibleStudents(null, add, { transaction });
             await GroupMember.bulkCreate(
                 add.map((userId) => ({ group_id: group.id, user_id: userId })),
                 {
@@ -145,7 +138,7 @@ async function editAccess(groupId, body, adminId) {
     const grant = body.action === 'grant';
     const period = grant && accessPeriod(body);
     await sequelize.transaction(async (transaction) => {
-        await selectedStudents(groupId, userIds, { transaction, allowSuspended: !grant });
+        await assertEligibleStudents(groupId, userIds, { transaction, allowSuspended: !grant });
         const lectures = await Lecture.findAll({
             attributes: ['id'],
             where: { id: { [Op.in]: lectureIds } },
@@ -182,6 +175,5 @@ module.exports = {
     remove,
     editMembers,
     editAccess,
-    selectedStudents,
     groupRevokeStatuses,
 };

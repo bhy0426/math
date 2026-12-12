@@ -142,3 +142,18 @@ playback은 {lecture,format,playbackUrl}을 반환한다. 서버 저장소에 HL
 400 입력·인증 오류, 401 로그인 필요·자격 불일치, 403 승인 대기·작업 또는 시청 권한 없음, 404 대상·소속·가입 방식 없음, 409 중복·상태 충돌, 413 파일 초과, 416 범위 오류, 429 인증 시도 횟수 초과, 502 공급자 통신 실패, 503 외부 설정 미준비 또는 DB 동시 접속 한도 초과. DB 접속 한도 오류에는 Retry-After 헤더를 보낸다. 실패 본문은 {message}다.
 
 공식 채팅·채널 설정 API는 제거했다. 회원 응답에서는 OFF인 프로필 속성과 비밀번호 해시·세션 버전을 제외한다. 상세 동작은 [인수인계서](HANDOFF.md), 실제 공급자 설정은 [소셜 로그인 안내](social-login.md)를 본다.
+
+## 페이지 본문과 사진
+
+6개 화면이 공유하는 보조 라우터다. 수업 발표의 강좌·강의·Q&A·공지 29개와 따로 센다. 학원 로그인 세션을 사용한다. 편집과 사진 목록은 `canManage`가 참인 `admin` 역할만 사용할 수 있다.
+
+| 메서드 | 경로                         | 요청                                                                          | 성공 응답                                                          |
+| ------ | ---------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| GET    | `/api/pages/:slug`           | 화면 식별자                                                                   | 200 공개된 `{title, html}`, 미게시 404                             |
+| GET    | `/api/pages/:slug/edit`      | 화면 식별자                                                                   | 200 `{slug,title,content,status,revision}`. 첫 편집의 revision은 0 |
+| PUT    | `/api/pages/:slug`           | title 문자열, content 블록 원문, status(publish/draft/private), revision 정수 | 200 편집 결과, 동시 변경 409                                       |
+| GET    | `/api/pages/media`           | page(기본 1) 또는 id                                                          | 200 `{images,hasNext}` 목록                                        |
+| POST   | `/api/pages/media`           | multipart file, 선택 title·alt·caption                                        | 201 사진 ID, URL, MIME, 가로·세로, 크기별 주소                     |
+| GET    | `/api/pages/media/:filename` | 서버가 발급한 파일명                                                          | 200 이미지 바이너리                                                |
+
+화면 식별자는 home, info, courses, boards, login, register다. 기존 사진 주소 `/wp-content/uploads/…`도 같은 Express가 읽기 전용으로 제공한다. [API 시험](../tests/pages.test.js) · [이관 시험](../tests/page-migration.test.js)

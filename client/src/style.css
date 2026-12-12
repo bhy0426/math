@@ -645,6 +645,14 @@ video {
     max-width: 100%;
     height: auto;
 }
+.wp-content .is-layout-constrained > :where(:not(.alignwide, .alignfull)) {
+    max-width: var(--mathsite-content-width, none);
+    margin-inline: auto;
+}
+.wp-content .is-layout-constrained > .alignwide {
+    max-width: var(--mathsite-wide-width, none);
+    margin-inline: auto;
+}
 .wp-content :first-child {
     margin-top: 0;
 }

@@ -75,6 +75,8 @@ POST /api/manager/groups/:groupId/access
 | 모델 파일                                                    | 클래스              | DB 테이블                   |
 | ------------------------------------------------------------ | ------------------- | --------------------------- |
 | [user.js](../src/models/user.js)                             | `User`              | `users`                     |
+| [page.js](../src/models/page.js)                             | `Page`              | `site_pages`                |
+| [page-image.js](../src/models/page-image.js)                 | `PageImage`         | `page_images`               |
 | [web-session.js](../src/models/web-session.js)               | `WebSession`        | `web_sessions`              |
 | [login-attempt.js](../src/models/login-attempt.js)           | `LoginAttempt`      | `login_attempts`            |
 | [role.js](../src/models/role.js)                             | `Role`              | `roles`                     |
@@ -100,12 +102,13 @@ POST /api/manager/groups/:groupId/access
 
 ## 데이터 관계
 
-현재 모델은 19개 테이블을 다음 기능 묶음으로 나누어 읽는다. 각 테이블은 한 종류의 정보나 관계를 저장한다.
+현재 모델 21개를 기능별로 묶었다. 페이지 원문 안의 사진은 URL로 참조하므로 같은 사진을 여러 페이지에서 쓸 수 있다.
 
 | 기능 묶음               | 테이블                                                                                                                    |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | 회원·인증               | `users`, `roles`, `social_accounts`, `member_fields`, `signup_codes`, `password_resets`, `web_sessions`, `login_attempts` |
 | 학원 관리 정책          | `management_policies`                                                                                                     |
+| 페이지 편집             | `site_pages`, `page_images`                                                                                               |
 | 회원 그룹               | `student_groups`, `group_members`                                                                                         |
 | 강좌·시청 권한          | `courses`, `lectures`, `lecture_access`                                                                                   |
 | 게시판                  | `boards`, `board_submissions`, `questions`                                                                                |
@@ -141,3 +144,7 @@ member_fields는 사이트 전체의 회원 항목 정책이다. 회원별 권�
 ## 강좌 아래에 강의 라우터를 연결하는 이유
 
 `courses/routes.js`의 `router.use('/:courseId/lectures', ...)`가 강의 Router를 연결한다. 따라서 주소는 `/api/courses/1/lectures/2`지만 코드는 강좌 함수와 강의 함수로 나뉜다. `mergeParams:true`로 상위 courseId를 전달하고 서버에서 해당 강의가 그 강좌에 속하는지도 검사한다.
+
+## 학원 소개 한 문장을 고치려면
+
+`Page → PageEditor → PUT /api/pages/info → pages/routes.js → pages/service.js → Page 모델(site_pages)` 순서다. 화면에서 굵게·사진·미리보기는 Gutenberg가, 원장 권한·버전 확인·저장은 Express가 맡는다. 사진은 [PageImage 모델](../src/models/page-image.js)에 메타데이터를 두고 실제 파일은 전용 사진 폴더에 저장한다. [파일별 역할](page-editor.md) · [기존 데이터 옮기기](pages-migration.md)

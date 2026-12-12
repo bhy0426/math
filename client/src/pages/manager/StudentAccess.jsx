@@ -44,7 +44,7 @@ export default function StudentAccess({ student }) {
                 disabled={action.busy}
             />
             <button disabled={action.busy || !lecture} onClick={() => access(true)}>
-                30일 시청 허용
+                기본 기간으로 시청 허용
             </button>
             <button disabled={action.busy || !lecture} onClick={() => access(false)}>
                 권한 회수

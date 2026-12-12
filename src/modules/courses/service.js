@@ -1,6 +1,6 @@
 const { Op, col } = require('sequelize');
 const { Course, Lecture, LectureAccess } = require('../../models');
-const { parseRequiredText, parseBoolean } = require('../../shared/helpers');
+const { parseRequiredText, parseBoolean, fail } = require('../../shared/helpers');
 const { removeVideo } = require('../../shared/media-files');
 const { getCourse, accessWhere } = require('./access');
 const { cancelConversion, removeHls } = require('./video');
@@ -59,6 +59,7 @@ async function edit(courseId, body, user) {
         changes.teacher =
             body.teacher === '' ? '' : parseRequiredText(body.teacher, '강사 이름', 80);
     if (body.isPublished !== undefined) changes.is_published = parseBoolean(body.isPublished);
+    if (!Object.keys(changes).length) fail(400, '수정할 강좌 항목을 입력하세요.');
     await course.update(changes);
     return { message: '강좌 수정 완료', course };
 }

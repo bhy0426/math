@@ -121,6 +121,58 @@ describe('WordPress 기본 편집 도구: 글·사진 저장과 기존 기능 �
         ]);
     }
 
+    it('구텐베르크 기본 사진 블록은 Express 보관함에서 선택한 사진 크기를 조회한다', async function () {
+        const { gutenbergMediaRequest, listPageImages } =
+            await import('../client/src/shared/page-editor/media.js');
+        const originalFetch = global.fetch;
+        const requests = [];
+        const image = {
+            id: 9,
+            url: '/api/pages/media/example.png',
+            alt: '교실',
+            caption: '학원 안내',
+            title: '학원',
+            mime: 'image/png',
+            width: 500,
+            height: 250,
+            sizes: {
+                thumbnail: { url: '/wp-content/uploads/legacy-thumb.png', width: 120, height: 60 },
+            },
+        };
+        global.fetch = async (path, options) => {
+            requests.push([path, options.method, options.credentials]);
+            return Response.json({ images: [image], hasNext: false });
+        };
+        try {
+            const types = await gutenbergMediaRequest({ path: '/wp/v2/types?context=view' });
+            assert.equal(types.attachment.rest_base, 'media');
+            const response = await gutenbergMediaRequest({
+                path: '/wp/v2/media/9?context=view',
+                parse: false,
+            });
+            const photo = await response.json();
+            assert.equal(photo.source_url, image.url);
+            assert.equal(photo.media_details.sizes.thumbnail.source_url, image.sizes.thumbnail.url);
+            assert.equal((await listPageImages(3)).hasNext, false);
+            assert.deepEqual(requests, [
+                ['/api/pages/media?id=9', 'GET', 'same-origin'],
+                ['/api/pages/media?page=3', 'GET', 'same-origin'],
+            ]);
+        } finally {
+            global.fetch = originalFetch;
+        }
+    });
+
+    it('기존 블록 원문을 보존하면서 미리보기의 비지원 요소는 표시하지 않는다', function () {
+        const raw =
+            '<!-- wp:html --><p>남길 안내</p><form><input value="이전 폼"></form><!-- /wp:html -->';
+        const original = content.createContent(raw);
+        assert.equal(original.serialize(original.blocks), raw);
+        const preview = parsed(content.previewHtml(raw));
+        assert.equal(preview.querySelector('p').textContent, '남길 안내');
+        assert.equal(preview.querySelector('input,form'), null);
+    });
+
     it('무변경 저장은 공백·엔티티·속성 따옴표까지 원문 그대로 유지', function () {
         const raw =
             '\n<!-- wp:paragraph {"align":"center"} -->\n<p class=has-text-align-center>수학 &#38; 영어</p>\n<!-- /wp:paragraph -->\n\t';

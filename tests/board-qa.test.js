@@ -114,6 +114,30 @@ describe('공지·Q&A 저장과 페이지 호환', function () {
         }
     }
 
+    it('질문 수정은 유효한 필드가 필요하며 삭제가 먼저 끝나면 404다', async () => {
+        const created = await admin('POST', '/info/qna', {
+            title: '작성자 질문',
+            content: '합성 본문',
+        });
+        assert.equal(created.status, 201);
+        const id = created.json.question.id;
+        const url = '/info/qna/' + id;
+        for (const body of [{}, { titel: '오타' }])
+            assert.equal((await admin('PATCH', url, body)).status, 400);
+        const unchanged = await admin('PATCH', url, { title: '작성자 질문', extra: true });
+        assert.equal(unchanged.status, 200);
+        assert.equal(unchanged.json.question.title, '작성자 질문');
+        const result = await editWhileDeleting(
+            Question,
+            id,
+            (transaction) => Question.destroy({ where: { id }, transaction }),
+            url,
+            { title: '늦은 수정' },
+        );
+        assert.equal(result.status, 404);
+        assert.equal((await admin('GET', url)).status, 404);
+    });
+
     it('동시 삭제로 답변이 사라지면 늦은 수정은 404이고 삭제 상태가 유지된다', async () => {
         const created = await admin('POST', '/info/qna', {
             title: '충돌 질문',

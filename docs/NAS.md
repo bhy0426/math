@@ -13,26 +13,17 @@ NAS의 `app/` 폴더는 **운영 사이트가 직접 읽는 폴더**다. 여기�
 ## 1. 구성과 포트
 
 ```text
-브라우저 → Cloudflare → Caddy(4000) ─┬→ Express 앱(4010)  : React 화면, /api, /auth
-                                     └→ WordPress(4001)   : 페이지 편집기, 공개 페이지 본문
-                     Express·WordPress → MySQL(3307)
+브라우저 → Cloudflare → Caddy(4000) → Express(4010) → MySQL(3307)
+                                      └→ .local/page-media (편집 사진)
 ```
 
-| 프로그램          | 포트 | systemd 서비스 (`systemctl --user`) | 설정                     |
-| ----------------- | ---- | ----------------------------------- | ------------------------ |
-| Caddy (공개 입구) | 4000 | `mathsite-headless-gateway`         | `../deploy/Caddyfile`    |
-| Express 앱        | 4010 | `mathsite-app`                      | `app/.env`               |
-| WordPress         | 4001 | `mathsite-wordpress`                | `../wordpress/Caddyfile` |
-| MySQL             | 3307 | `mathsite-mysql`                    | `../mysql-dev/my.cnf`    |
+| 프로그램 | 포트 | systemd 사용자 서비스     | 설정                  |
+| -------- | ---- | ------------------------- | --------------------- |
+| Caddy    | 4000 | mathsite-headless-gateway | `../deploy/Caddyfile` |
+| Express  | 4010 | mathsite-app              | `.env`                |
+| MySQL    | 3307 | mathsite-mysql            | `../mysql-dev/my.cnf` |
 
-세 포트(4010·4001·3307)는 모두 `127.0.0.1`에서만 열려 있어 NAS 밖에서 직접 접속할 수 없다. 밖에서 DB를 보려면 SSH 터널을 쓴다. (6절)
-
-`../deploy/Caddyfile`에는 `{$MATHSITE_EDGE_PORT:4100}`, `{$MATHSITE_APP_PORT:4000}`처럼 다른 숫자가 보인다. 이것은 환경변수가 없을 때 쓰는 **기본값**이다. 운영에서는 systemd가 `MATHSITE_EDGE_PORT=4000`, `MATHSITE_APP_PORT=4010`을 넣어 주므로 실제 값은 위 표와 같다. 지금 값은 아래처럼 확인한다.
-
-```bash
-systemctl --user show mathsite-headless-gateway -p Environment
-systemctl --user show mathsite-app -p Environment
-```
+위 도식은 전환 후 구성이다. 기존 버전은 페이지와 사진을 WordPress(4001)로 보낸다. [이관 절차](pages-migration.md)에 따라 기존 편집을 닫고, 원본 백업·사진 해시·초안 및 공개 본문을 검증한 뒤 게이트웨이에 [Express용 설정](../server/Caddyfile)을 적용한다. 이미 새 편집기에서 저장한 내용을 보존해야 할 경우 복구 전에 새 DB와 사진도 백업한다. 이전 WordPress DB와 파일은 별도로 보관한다.
 
 `3000`번은 이 프로젝트가 아닌 다른 프로그램이 쓰고 있다. NAS에서 `npm run dev`(기본 3000번)를 실행하지 않는다.
 
@@ -55,8 +46,6 @@ node -v        # 운영에서 확인한 버전은 v24.22.3
 | 형식 검사                 | `npm run format:check`                    | —                                                              |
 
 운영 Caddy는 공개 HTTPS 요청의 프로토콜을 Express에 전달한다. Express는 루프백 프록시를 신뢰하고 HTTPS 세션에 `Secure`를 적용한다. 로컬 HTTP 개발 환경에서도 로그인이 가능하다.
-
-WordPress와 Express를 다른 포트로 연결할 때는 WordPress 서비스에도 `MATHSITE_APP_PORT`를 설정한다. WordPress 편집기의 로그인 복귀 주소는 WordPress 홈 주소 설정을 사용한다.
 
 MySQL 세션으로 처음 전환할 때 서버가 `web_sessions`를 준비한다. 이전 메모리 세션으로 접속한 회원은 한 번 다시 로그인한다.
 

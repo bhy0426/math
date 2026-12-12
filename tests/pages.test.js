@@ -1,0 +1,258 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const os = require('node:os');
+const { randomUUID } = require('node:crypto');
+require('./database-env');
+process.env.SESSION_SECRET = randomUUID();
+process.env.TEST_PASSWORD = randomUUID();
+const imageTestRoot = path.join(os.tmpdir(), 'mathsite-images-' + randomUUID());
+process.env.PAGE_IMAGES_DIR = path.join(imageTestRoot, '.local', 'page-media', 'images');
+process.env.UPLOAD_DIR = path.resolve('.local/page-api-test');
+const { sequelize, Page, PageImage } = require('../src/models');
+const { resetData } = require('./reset-data');
+const { client } = require('./http-client');
+const app = require('../src/app');
+
+const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8zwAAAgEBAM+X2XkAAAAASUVORK5CYII=',
+    'base64',
+);
+const paragraph =
+    '<!-- wp:paragraph --><p style="text-align:center">안내입니다.</p><!-- /wp:paragraph -->';
+let server, base, guest, admin, student;
+
+function upload(bytes, type = 'image/png') {
+    const form = new FormData();
+    form.append('file', new Blob([bytes], { type }), 'picture.png');
+    form.append('title', '수업 사진');
+    form.append('alt', '칠판');
+    return form;
+}
+
+describe('같은 학원 화면에서 안내문·사진 편집', function () {
+    before(async function () {
+        await resetData();
+        server = app.listen(0, '127.0.0.1');
+        await new Promise((resolve) => server.once('listening', resolve));
+        base = 'http://127.0.0.1:' + server.address().port;
+        guest = client(() => base);
+        admin = client(() => base);
+        student = client(() => base);
+        for (const [request, email] of [
+            [admin, 'admin@mathsite.local'],
+            [student, 'student@mathsite.local'],
+        ]) {
+            assert.equal(
+                (
+                    await request('POST', '/auth/login', {
+                        email,
+                        password: process.env.TEST_PASSWORD,
+                    })
+                ).status,
+                200,
+            );
+        }
+    });
+
+    after(async function () {
+        if (server) await new Promise((resolve) => server.close(resolve));
+        await sequelize.close();
+        await fs.rm(imageTestRoot, { recursive: true, force: true });
+    });
+
+    it('편집 원문·사진 보관함·변경 요청은 관리자만 접근한다', async () => {
+        for (const [request, code] of [
+            [guest, 401],
+            [student, 403],
+        ]) {
+            assert.equal((await request('GET', '/pages/home/edit')).status, code);
+            assert.equal((await request('GET', '/pages/media')).status, code);
+            assert.equal((await request('PUT', '/pages/home', {})).status, code);
+            assert.equal((await request('POST', '/pages/media', upload(png))).status, code);
+        }
+        assert.equal((await admin('GET', '/pages/unknown/edit')).status, 404);
+    });
+
+    it('초안의 원문을 유지하고 공개하면 같은 페이지의 정리된 본문만 반환한다', async () => {
+        const before = await admin('GET', '/pages/info/edit');
+        assert.equal(before.json.revision, 0);
+        const draft = { title: '학원 소개', content: paragraph, revision: 0, status: 'draft' };
+        const saved = await admin('PUT', '/pages/info', draft);
+        assert.equal(saved.status, 200);
+        assert.equal(saved.json.content, paragraph);
+        assert.equal((await guest('GET', '/pages/info')).status, 404);
+        assert.equal(
+            (
+                await admin('PUT', '/pages/info', {
+                    ...draft,
+                    revision: saved.json.revision,
+                    status: 'publish',
+                })
+            ).status,
+            200,
+        );
+        assert.deepEqual((await guest('GET', '/pages/info')).json, {
+            title: '학원 소개',
+            html: '<p style="text-align:center">안내입니다.</p>',
+        });
+    });
+
+    it('같은 수정 버전으로 두 번 저장하면 한 요청만 반영된다', async () => {
+        const { json: open } = await admin('GET', '/pages/info/edit');
+        const results = await Promise.all(
+            ['첫 화면', '둘째 화면'].map((title) =>
+                admin('PUT', '/pages/info', { ...open, title }),
+            ),
+        );
+        assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
+        const published = await guest('GET', '/pages/info');
+        assert.equal(published.json.title, results.find((r) => r.status === 200).json.title);
+    });
+
+    it('열 폭과 행·그리드 배치를 편집 화면에서 저장한 그대로 공개한다', async () => {
+        const raw =
+            '<!-- wp:columns --><div class="wp-block-columns">' +
+            '<!-- wp:column --><div class="wp-block-column" style="flex-basis:40%">' +
+            '<!-- wp:group {"layout":{"type":"flex","orientation":"vertical","justifyContent":"center"},"style":{"spacing":{"blockGap":"12px"}}} -->' +
+            '<div class="wp-block-group">' +
+            paragraph +
+            '</div><!-- /wp:group -->' +
+            '</div><!-- /wp:column --></div><!-- /wp:columns -->' +
+            '<!-- wp:group {"layout":{"type":"grid","columnCount":2}} --><div class="wp-block-group">' +
+            paragraph +
+            '</div><!-- /wp:group -->';
+        const { json: initial } = await admin('GET', '/pages/login/edit');
+        assert.equal(
+            (await admin('PUT', '/pages/login', { ...initial, content: raw, status: 'publish' }))
+                .status,
+            200,
+        );
+        const { json: shown } = await guest('GET', '/pages/login');
+        for (const expected of [
+            'flex-basis:40%',
+            'is-layout-flex',
+            'flex-direction:column',
+            'justify-content:center',
+            'gap:12px',
+            'is-layout-grid',
+            'grid-template-columns:repeat(2, minmax(0, 1fr))',
+        ])
+            assert.ok(shown.html.includes(expected), expected);
+        assert.ok(!shown.html.includes('data-mathsite-layout'));
+    });
+
+    it('빈 페이지를 동시에 처음 공개해도 한 버전만 생긴다', async () => {
+        const { json: initial } = await admin('GET', '/pages/home/edit');
+        assert.equal(initial.revision, 0);
+        assert.equal(await Page.count({ where: { slug: 'home' } }), 0);
+        const body = { ...initial, content: paragraph, status: 'publish' };
+        const results = await Promise.all([
+            admin('PUT', '/pages/home', body),
+            admin('PUT', '/pages/home', body),
+        ]);
+        assert.deepEqual(results.map((result) => result.status).sort(), [200, 409]);
+        assert.equal((await admin('GET', '/pages/home/edit')).json.revision, 1);
+    });
+
+    it('기존 버튼 연결을 유지하고 새 기능 폼을 차단한다', async () => {
+        const original =
+            '<div class="wp-block-button"><a class="wp-block-button__link" href="/courses">강좌</a></div>';
+        await Page.create({
+            slug: 'boards',
+            title: '안내',
+            status: 'publish',
+            revision: 1,
+            content: original,
+            html: original,
+        });
+        const { json: open } = await admin('GET', '/pages/boards/edit');
+        const replace = (content) => admin('PUT', '/pages/boards', { ...open, content });
+        assert.equal((await replace(original.replace('/courses', '/login'))).status, 400);
+        assert.equal((await replace(original + '<form></form>')).status, 400);
+        assert.equal((await replace(original.replace('강좌', '강좌 보기'))).status, 200);
+    });
+
+    it('기존 글을 그대로 저장하면 이관한 공개 HTML과 블록 원문을 모두 유지한다', async () => {
+        const content = '<!-- wp:example/archived /-->';
+        const html = '<p>이관한 안내</p>';
+        await Page.create({
+            slug: 'courses',
+            title: '강좌',
+            status: 'publish',
+            revision: 1,
+            content,
+            html,
+        });
+        const { json: open } = await admin('GET', '/pages/courses/edit');
+        assert.equal(
+            (await admin('PUT', '/pages/courses', { ...open, title: '강좌 안내' })).status,
+            200,
+        );
+        assert.equal((await guest('GET', '/pages/courses')).json.html, html);
+        assert.equal((await admin('GET', '/pages/courses/edit')).json.content, content);
+        const changed = await admin('PUT', '/pages/courses', {
+            ...open,
+            revision: 2,
+            content: content + paragraph,
+        });
+        assert.equal(changed.status, 422);
+        assert.equal((await guest('GET', '/pages/courses')).json.html, html);
+    });
+
+    it('본문을 수정해도 기존 사진의 주소와 공개된 크기별 이미지 목록이 유지된다', async () => {
+        const file = '/wp-content/uploads/board.png';
+        const content =
+            '<!-- wp:image --><figure><img src="' + file + '"></figure><!-- /wp:image -->';
+        const variants = '/wp-content/uploads/board-small.png 300w, ' + file + ' 1200w';
+        await Page.create({
+            slug: 'register',
+            title: '가입',
+            status: 'publish',
+            revision: 1,
+            content,
+            html:
+                '<figure><img src="' + file + '" srcset="' + variants + '" sizes="100vw"></figure>',
+        });
+        const { json: before } = await admin('GET', '/pages/register/edit');
+        assert.equal(
+            (await admin('PUT', '/pages/register', { ...before, content: content + paragraph }))
+                .status,
+            200,
+        );
+        const { json: updated } = await guest('GET', '/pages/register');
+        assert.ok(updated.html.includes('srcset="' + variants + '"'));
+        assert.ok(updated.html.includes('sizes="100vw"'));
+        assert.ok(updated.html.includes('안내입니다.'));
+    });
+
+    it('관리자는 사진을 업로드·재선택하고 학생은 .local에 저장된 사진을 영구 주소로 볼 수 있다', async () => {
+        const saved = await admin('POST', '/pages/media', upload(png));
+        assert.equal(saved.status, 201);
+        const image = saved.json;
+        assert.equal(image.title, '수업 사진');
+        assert.equal(image.alt, '칠판');
+        assert.equal(image.type, 'image');
+        assert.equal(image.width, 1);
+        assert.deepEqual((await admin('GET', '/pages/media?page=1')).json, {
+            images: [image],
+            hasNext: false,
+        });
+        assert.deepEqual((await admin('GET', '/pages/media?id=' + image.id)).json.images, [image]);
+        const published = await fetch(base + image.url);
+        assert.equal(published.status, 200);
+        assert.equal(published.headers.get('x-content-type-options'), 'nosniff');
+        assert.deepEqual(Buffer.from(await published.arrayBuffer()), png);
+        assert.equal((await guest('GET', '/pages/media/없는파일.png')).status, 404);
+    });
+
+    it('이미지 형식 또는 내용이 잘못되면 파일·DB에 추가하지 않는다', async () => {
+        const count = await PageImage.count();
+        assert.equal(
+            (await admin('POST', '/pages/media', upload(Buffer.from('not an image')))).status,
+            415,
+        );
+        assert.equal((await admin('POST', '/pages/media', upload(png, 'image/gif'))).status, 415);
+        assert.equal(await PageImage.count(), count);
+    });
+});

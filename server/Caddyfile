@@ -1,0 +1,33 @@
+{
+    admin off
+    auto_https off
+}
+
+http://:{$MATHSITE_EDGE_PORT:4100} {
+    bind 127.0.0.1
+
+    @cleartext_public {
+        host math.cresero.com
+        not header X-Forwarded-Proto https
+    }
+    handle @cleartext_public {
+        redir https://math.cresero.com{uri} 308
+    }
+
+    @public_https {
+        host math.cresero.com
+        header X-Forwarded-Proto https
+    }
+    handle @public_https {
+        reverse_proxy 127.0.0.1:{$MATHSITE_APP_PORT:4000} {
+            header_up X-Forwarded-Proto https
+            header_up -X-MathSite-Media-Proxy
+        }
+    }
+    handle {
+        reverse_proxy 127.0.0.1:{$MATHSITE_APP_PORT:4000} {
+            header_up -X-MathSite-Media-Proxy
+        }
+    }
+}
+

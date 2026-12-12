@@ -151,7 +151,7 @@ function LectureSelection({ courseId, groupId, userIds, canGrant, action, disabl
                 ))}
             </fieldset>
             <Pagination list={list} label="강의 페이지" />
-            <Field label="시청 만료일 (기본 30일)" name="expiresAt" type="datetime-local" />
+            <Field label="시청 만료일 (비우면 기본 기간)" name="expiresAt" type="datetime-local" />
             <p>
                 선택한 학생 {userIds.length}명 · 강의 {lectureIds.length}개
             </p>

@@ -61,6 +61,8 @@ app.use('/api/manager', require('./modules/manager/routes'));
 app.use('/api/info', require('./modules/info/routes'));
 app.use('/api/courses', require('./modules/courses/routes'));
 app.use('/api/boards', require('./modules/boards/routes'));
+app.use('/api/pages', require('./modules/pages/routes'));
+app.use('/wp-content/uploads', require('./modules/pages/legacy-media').legacyImages);
 
 // API는 JSON으로, 화면은 React로 응답한다.
 app.use('/api', (req, res) => res.status(404).json({ message: '등록되지 않은 API입니다.' }));

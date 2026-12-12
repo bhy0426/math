@@ -2,7 +2,7 @@
 
 팀 저장소는 `bhy0426/math`다. 로컬 검토본의 변경 상태는 `git status`로 확인한다.
 
-2026-11-30 NAS 운영본은 현재 화면의 글·사진을 WordPress 편집 도구로 수정한다. 공통 Page에서 도구를 불러오며 기존 Express 라우터·API·데이터는 유지한다. 이 PC의 `C:\project\MathSite`와 별도 작업본이며, 아래 과거 Filess 개발 DB 기록을 NAS 접속 설정으로 사용하지 않는다. 현재 경로·구조·검증 범위는 [페이지 편집 인계](page-editor.md)를 먼저 읽는다.
+이 버전에서 페이지 편집은 React의 Gutenberg와 Express의 `/api/pages`가 맡는다. 운영 전환 전에는 원본 WordPress 페이지와 미디어를 먼저 이관한다. [편집기 코드](page-editor.md) · [이관과 복구](pages-migration.md). 이전 개발 DB와 NAS 운영 DB는 별개다.
 
 같은 날짜에 가입·로그인 설정에 카카오/구글 사용 체크를 추가했다. 이번에는 화면뿐 아니라 기존 인증 서비스의 정책 검사도 변경했다. API 주소와 기존 회원·소셜 연결은 유지하며, 새 테이블 없이 `member_fields.revision`·`users.password_login_enabled` 두 열과 소셜 설정 두 행만 추가한다. 자동 준비는 Sequelize 마이그레이션을 사용한다. 이전 이관의 동시 실행에서 롤백된 트랜잭션을 재사용하던 오류도 보완했고, MySQL 교착 상태만 새 트랜잭션으로 최대 3회 재시도한다.
 

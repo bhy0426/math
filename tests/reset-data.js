@@ -20,6 +20,8 @@ const {
     Course,
     User,
     Role,
+    Page,
+    PageImage,
 } = require('../src/models');
 const { initialize } = require('./seed');
 
@@ -29,6 +31,8 @@ async function resetData() {
     await initialize();
     await ManagementPolicy.update({ master_user_id: null }, { where: { id: 1 } });
     for (const model of [
+        Page,
+        PageImage,
         WebSession,
         LoginAttempt,
         SocialAccount,

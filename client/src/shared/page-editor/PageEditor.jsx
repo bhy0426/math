@@ -1,39 +1,33 @@
-import { publicWordPressMedia } from '../wordpress-media.mjs';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useBlocker } from 'react-router-dom';
 import { RichText } from '@wordpress/block-editor';
 import { Toolbar, ToolbarButton, ToolbarGroup } from '@wordpress/components';
 import { useStateWithHistory } from '@wordpress/compose';
-import { openPageEditor, savePageEditor } from '../wordpress';
-import { configurePageMedia, uploadPageMedia } from './media';
-import { createContent } from './content.mjs';
+import { api } from '../api';
+import { uploadPageMedia } from './media';
+import { createContent, previewHtml } from './content.mjs';
 import WordPressBlocks from './WordPressBlocks';
 import './style.css';
 
 // 기존 페이지의 제목·소개 영역만 편집한다. 강좌·회원 등 React 기능 영역은 건드리지 않는다.
 export default function PageEditor({ slug, heading, fallback, onClose, onSaved }) {
-    const [session, setSession] = useState(null);
+    const [editor, setEditor] = useState(null);
     const [error, setError] = useState('');
     useEffect(() => {
-        let active = true;
-        let closeMedia;
-        openPageEditor(slug)
-            .then((result) => {
-                const content = createContent(result.page.content.raw);
-                if (active) {
-                    closeMedia = configurePageMedia(result);
-                    setSession({ ...result, content });
-                }
+        const controller = new AbortController();
+        api('GET', '/pages/' + encodeURIComponent(slug) + '/edit', undefined, {
+            signal: controller.signal,
+        })
+            .then((page) => {
+                if (!controller.signal.aborted)
+                    setEditor({ page, content: createContent(page.content) });
             })
             .catch((reason) => {
-                if (active) setError(reason.message);
+                if (!controller.signal.aborted) setError(reason.message);
             });
-        return () => {
-            active = false;
-            closeMedia?.();
-        };
+        return () => controller.abort();
     }, [slug]);
-    if (!session)
+    if (!editor || editor.page.slug !== slug)
         return (
             <>
                 <div className="page-heading">
@@ -46,13 +40,12 @@ export default function PageEditor({ slug, heading, fallback, onClose, onSaved }
                 </aside>
             </>
         );
-    return <PageEditing session={session} onClose={onClose} onSaved={onSaved} />;
+    return <PageEditing {...editor} onClose={onClose} onSaved={onSaved} />;
 }
 
-function PageEditing({ session, onClose, onSaved }) {
-    const content = session.content;
+function PageEditing({ page, content, onClose, onSaved }) {
     const history = useStateWithHistory({
-        title: session.page.title.raw,
+        title: page.title,
         blocks: content.blocks,
     });
     const current = useRef(history.value);
@@ -70,11 +63,7 @@ function PageEditing({ session, onClose, onSaved }) {
     } catch (error) {
         invalid = error.message;
     }
-    const changed = Boolean(
-        invalid ||
-        history.value.title !== session.page.title.raw ||
-        raw !== session.page.content.raw,
-    );
+    const changed = Boolean(invalid || history.value.title !== page.title || raw !== page.content);
     const dirty = useRef(false);
     dirty.current = changed || busy || uploads > 0;
     const blocker = useBlocker(() => dirty.current);
@@ -104,7 +93,7 @@ function PageEditing({ session, onClose, onSaved }) {
             if (
                 link.matches('a') &&
                 link.origin === window.location.origin &&
-                !/^\/wp-/.test(link.pathname)
+                !/^\/(?:api\/|wp-)/.test(link.pathname)
             )
                 return;
             if (
@@ -124,26 +113,22 @@ function PageEditing({ session, onClose, onSaved }) {
         };
     }, []);
 
-    const upload = useCallback(
-        async ({ filesList, onFileChange, onError }) => {
-            setUploads((count) => count + 1);
-            try {
-                const media = [];
-                for (const file of Array.from(filesList))
-                    media.push(await uploadPageMedia(session, file));
-                onFileChange(media);
-                setMessage('사진을 불러왔습니다. 페이지 저장 후 공개됩니다.');
-            } catch (error) {
-                setMessage(error.message);
-                onError?.(error.message);
-            } finally {
-                setUploads((count) => count - 1);
-            }
-        },
-        [session],
-    );
+    const upload = useCallback(async ({ filesList, onFileChange, onError }) => {
+        setUploads((count) => count + 1);
+        try {
+            const media = [];
+            for (const file of Array.from(filesList)) media.push(await uploadPageMedia(file));
+            onFileChange(media);
+            setMessage('사진을 불러왔습니다. 페이지 저장 후 공개됩니다.');
+        } catch (error) {
+            setMessage(error.message);
+            onError?.(error.message);
+        } finally {
+            setUploads((count) => count - 1);
+        }
+    }, []);
 
-    async function save() {
+    async function save(status) {
         if (saving.current || uploads) return;
         if (invalid) {
             setMessage(invalid);
@@ -153,7 +138,7 @@ function PageEditing({ session, onClose, onSaved }) {
             setMessage('페이지 제목을 입력해 주세요.');
             return;
         }
-        if (!changed && session.page.status === 'publish') {
+        if (!changed && page.status === status) {
             onClose();
             return;
         }
@@ -161,7 +146,12 @@ function PageEditing({ session, onClose, onSaved }) {
         setBusy(true);
         setMessage('저장 중…');
         try {
-            await savePageEditor(session, history.value.title, raw);
+            await api('PUT', '/pages/' + encodeURIComponent(page.slug), {
+                title: history.value.title,
+                content: raw,
+                status,
+                revision: page.revision,
+            });
             dirty.current = false;
             onSaved();
         } catch (error) {
@@ -190,9 +180,7 @@ function PageEditing({ session, onClose, onSaved }) {
     function tools(inserter = null) {
         return (
             <aside className="page-editor-tools" aria-label="페이지 편집 도구">
-                <strong>
-                    {preview ? '미리보기 · 아직 저장되지 않았습니다' : 'WordPress 페이지 편집'}
-                </strong>
+                <strong>{preview ? '미리보기 · 아직 저장되지 않았습니다' : '페이지 편집'}</strong>
                 <Toolbar label="페이지 편집 작업">
                     <ToolbarGroup>
                         {!preview && inserter}
@@ -226,11 +214,19 @@ function PageEditing({ session, onClose, onSaved }) {
                         </ToolbarButton>
                     </ToolbarGroup>
                     <ToolbarGroup>
+                        {page.status === 'draft' && (
+                            <ToolbarButton
+                                disabled={busy || uploads > 0 || Boolean(invalid)}
+                                onClick={() => save('draft')}
+                            >
+                                초안 저장
+                            </ToolbarButton>
+                        )}
                         <ToolbarButton
                             disabled={busy || uploads > 0 || Boolean(invalid)}
-                            onClick={save}
+                            onClick={() => save('publish')}
                         >
-                            {session.page.status === 'publish' ? '저장' : '저장하고 공개'}
+                            {page.status === 'publish' ? '저장' : '저장하고 공개'}
                         </ToolbarButton>
                         <ToolbarButton disabled={busy || uploads > 0} onClick={cancel}>
                             취소
@@ -281,7 +277,7 @@ function PageEditing({ session, onClose, onSaved }) {
                             if (event.target.closest('a')) event.preventDefault();
                         }}
                         dangerouslySetInnerHTML={{
-                            __html: publicWordPressMedia(raw),
+                            __html: previewHtml(raw),
                         }}
                     />
                     {tools()}

@@ -91,7 +91,8 @@ export function AuthProvider({ children }) {
                     if (controller.signal.aborted) return;
                     const next = result.user ?? null;
                     displayUser(next);
-                    if (!checkedSession.current && next) signalChange(sessionChangedKey);
+                    // 새 탭 또는 소셜 로그인에서 돌아오면 다른 탭은 실제 계정이 바뀌었는지 조회한다.
+                    if (!checkedSession.current && next) signalChange(sessionCheckEvent);
                     checkedSession.current = true;
                 });
                 const settings =
@@ -167,6 +168,8 @@ export function AuthProvider({ children }) {
                 displayUser(null);
                 setLoading(true);
                 scheduleCheck(true);
+            } else if (event.key === sessionCheckEvent) {
+                scheduleCheck();
             } else if (event.key === fieldsChangedKey) {
                 scheduleCheck(true);
             }
@@ -194,6 +197,7 @@ export function AuthProvider({ children }) {
 
     return (
         <AuthContext.Provider
+            key={user?.id ?? 'guest'}
             value={{
                 user,
                 setUser: updateUser,
