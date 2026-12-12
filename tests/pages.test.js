@@ -13,7 +13,13 @@ const { sequelize, Page, PageImage } = require('../src/models');
 const { resetData } = require('./reset-data');
 const { client } = require('./http-client');
 const app = require('../src/app');
-const { defaultSections, maxBanners, textLimits } = require('../shared/home-sections.mjs');
+const {
+    defaultSections,
+    maxBanners,
+    textLimits,
+    bannerDestination,
+} = require('../shared/home-sections.mjs');
+const { validateBoxes } = require('../shared/banner-layout.mjs');
 
 const png = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8zwAAAgEBAM+X2XkAAAAASUVORK5CYII=',
@@ -316,6 +322,201 @@ describe('같은 학원 화면에서 안내문·사진 편집', function () {
             assert.deepEqual((await guest('GET', url)).json, { sections, revision: 2 });
         });
 
+        it('이전 배너는 DB를 수정하지 않고 7초·자동 넘김·현재 탭으로 표시한다', async () => {
+            const old = structuredClone(defaultSections);
+            old.autoPlay = false;
+            for (const item of old.banners) {
+                delete item.seconds;
+                delete item.autoAdvance;
+                delete item.newTab;
+            }
+            const content = JSON.stringify(old);
+            await Page.create({
+                slug,
+                title: '메인 영역',
+                content,
+                html: '',
+                status: 'publish',
+                revision: 3,
+            });
+            const result = await guest('GET', url);
+            assert.equal(result.json.revision, 3);
+            assert.equal(result.json.sections.autoPlay, false);
+            const [first] = result.json.sections.banners;
+            assert.equal(first.seconds, 7);
+            assert.equal(first.autoAdvance, true);
+            assert.equal(first.newTab, false);
+            assert.equal(Object.hasOwn(first, 'boxes'), false);
+            assert.equal((await Page.findByPk(slug)).content, content);
+            assert.equal((await save(old, 3)).status, 200);
+            assert.deepEqual((await student('GET', url)).json.sections, result.json.sections);
+        });
+
+        const headline = {
+            kind: 'text',
+            text: '수학 특강\n함께 시작해요',
+            x: 0,
+            y: 0,
+            width: 780,
+            height: 200,
+            font: 'serif',
+            size: 96,
+            bold: true,
+            italic: false,
+            underline: true,
+            align: 'left',
+            color: '#124A9E',
+            highlight: 'transparent',
+        };
+        const cta = {
+            ...headline,
+            kind: 'button',
+            text: defaultSections.banners[0].button,
+            x: 1020,
+            y: 375,
+            width: 160,
+            height: 46,
+            font: 'sans',
+            size: 16,
+            align: 'center',
+            underline: false,
+            color: '#ffffff',
+            highlight: '#142031',
+        };
+
+        it('배너 안의 여러 줄 글·버튼 위치와 서식을 저장하고 기존 배너는 그대로 둔다', async () => {
+            const sections = structuredClone(defaultSections);
+            sections.banners[0].boxes = [
+                headline,
+                { ...headline, y: 200, font: 'mono', size: 12, italic: true, align: 'right' },
+                cta,
+            ];
+            const saved = await save(sections);
+            assert.equal(saved.status, 200);
+            assert.deepEqual(JSON.parse(saved.json.content), sections);
+            assert.deepEqual((await guest('GET', url)).json, { sections, revision: 1 });
+            assert.equal((await save(defaultSections, 1)).status, 200);
+            assert.deepEqual((await student('GET', url)).json.sections, defaultSections);
+        });
+
+        it('버튼 추가·삭제·문구 불일치와 잘못된 상자 설정을 거부한다', async () => {
+            const sections = structuredClone(defaultSections);
+            for (const boxes of [
+                null,
+                [],
+                [headline],
+                [cta, cta],
+                [{ ...cta, text: '다른 버튼' }],
+                [headline, { ...cta, to: '/manager' }],
+                [cta, { ...headline, x: 401 }],
+                [cta, { ...headline, text: '<b>제목</b>' }],
+            ]) {
+                sections.banners[0].boxes = boxes;
+                const response = await save(sections);
+                assert.equal(response.status, 400);
+                assert.match(response.json.message, /^1번 배너/);
+            }
+            assert.equal((await guest('GET', url)).json.revision, 0);
+        });
+
+        it('상자 개수·좌표·문구와 서식의 경계를 검사한다', () => {
+            const small = { ...headline, text: '가'.repeat(180), width: 32, height: 16 };
+            const full = [cta, ...Array(15).fill(small)];
+            assert.equal(validateBoxes(full, cta.text).length, 16);
+            assert.throws(() => validateBoxes([...full, small], cta.text));
+            for (const text of ['가'.repeat(15), '첫째\n둘째'])
+                assert.throws(() => validateBoxes([{ ...cta, text }], text));
+            const { font, ...noFont } = headline;
+            assert.throws(() => validateBoxes([cta, noFont], cta.text));
+            for (const changes of [
+                { kind: 'link' },
+                { text: '  ' },
+                { text: '가'.repeat(181) },
+                { x: -1 },
+                { y: 222 },
+                { width: 31 },
+                { height: 15 },
+                { x: 0.5 },
+                { size: 11 },
+                { size: 97 },
+                { size: 12.5 },
+                { font: 'unknown' },
+                { bold: 1 },
+                { italic: 'false' },
+                { underline: null },
+                { align: 'start' },
+                { color: 'red' },
+                { highlight: 'url(x)' },
+            ])
+                assert.throws(() => validateBoxes([cta, { ...headline, ...changes }], cta.text));
+        });
+
+        it('배너별 시간·수동 전환·새 탭과 메인 내 이동을 저장한다', async () => {
+            const sections = structuredClone(defaultSections);
+            const [first, second] = sections.banners;
+            Object.assign(first, {
+                seconds: 1,
+                autoAdvance: false,
+                newTab: true,
+                to: 'https://example.org/math?grade=1#intro',
+            });
+            Object.assign(second, { seconds: 300, to: '#courses' });
+            assert.equal((await save(sections)).status, 200);
+            assert.deepEqual((await guest('GET', url)).json, { sections, revision: 1 });
+            for (const to of [
+                '#shortcuts',
+                '#courses',
+                '#boards',
+                '#intro',
+                '/courses/3',
+                '/courses/3/lectures/5',
+                '/boards?boardId=9',
+            ])
+                assert.equal(bannerDestination(to), to);
+        });
+
+        it('잘못된 선택은 배너 번호와 함께 거절하고 바로가기 링크 범위는 유지한다', async () => {
+            const { banners, shortcuts } = defaultSections;
+            for (const changes of [
+                { seconds: 0 },
+                { seconds: 301 },
+                { seconds: 1.5 },
+                { seconds: '7' },
+                { autoAdvance: null },
+                { newTab: 1 },
+                { to: '#intro', newTab: true },
+                { to: 'https://user:pass@example.org' },
+            ]) {
+                const response = await save({
+                    ...defaultSections,
+                    banners: [banners[0], { ...banners[1], ...changes }],
+                });
+                assert.equal(response.status, 400);
+                assert.match(response.json.message, /^2번 배너/);
+            }
+            for (const to of [
+                '#other',
+                '/courses/0',
+                '/courses/1/lectures/-1',
+                '/boards?boardId=2&other=1',
+                '//example.org',
+                'http://example.org',
+                'https:///example.org',
+                'https://@example.org',
+                'https://example.org/a b',
+                'https://example.org/\\path',
+                'https://example.org/\npath',
+            ])
+                assert.throws(() => bannerDestination(to));
+            const external = { ...shortcuts[0], to: 'https://example.org' };
+            assert.equal(
+                (await save({ ...defaultSections, shortcuts: [external, ...shortcuts.slice(1)] }))
+                    .status,
+                400,
+            );
+            assert.equal((await guest('GET', url)).json.revision, 0);
+        });
+
         it('잘못된 배너·이동 경로·사진·바로가기·목록은 덮어쓰지 않는다', async () => {
             const { banners, courses, shortcuts } = defaultSections;
             const slide = (changes) => ({ banners: [{ ...banners[0], ...changes }] });
@@ -327,7 +528,7 @@ describe('같은 학원 화면에서 안내문·사진 편집', function () {
                 slide({ title: '가'.repeat(textLimits.title + 1) }),
                 slide({ text: '<b>공통수학</b>' }),
                 slide({ to: '/manager' }),
-                slide({ to: 'https://example.org' }),
+                slide({ to: 'http://example.org' }),
                 slide({ image: 'https://example.org/book.png' }),
                 slide({ image: '/api/pages/media/' + randomUUID() + '.png' }),
                 slide({ extraButton: '버튼' }),

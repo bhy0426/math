@@ -1,0 +1,306 @@
+.home .home-banner.free-banner {
+    aspect-ratio: 1180 / 421;
+    min-height: 0;
+    width: 100%;
+}
+.home-banner.free-banner img {
+    object-position: center;
+}
+.banner-frame {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+}
+.banner-canvas {
+    position: absolute;
+    transform-origin: 0 0;
+    letter-spacing: -0.04em;
+    line-height: 1.15;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+.banner-box,
+.banner-box .box-label {
+    display: grid;
+    align-items: center;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+}
+.banner-box {
+    position: absolute;
+}
+.banner-box .box-label {
+    display: block;
+    height: 100%;
+    align-content: center;
+    white-space: pre-wrap;
+    overflow: hidden;
+}
+.banner-box.action-box .box-label {
+    padding: 0 12px;
+}
+.banner-box.action-box .box-label::after {
+    content: ' →';
+}
+.banner-studio {
+    color: #213653;
+    font-size: 14px;
+    background: white;
+}
+.banner-studio .banner-box {
+    user-select: none;
+    cursor: move;
+    touch-action: none;
+    outline: 1px dashed #1b4b7666;
+    outline-offset: -1px;
+}
+.banner-studio .banner-box:hover {
+    outline-color: #0067ba;
+}
+.banner-studio .banner-box.is-picked {
+    outline: 2px solid #0763d2;
+    outline-offset: -1px;
+    z-index: 1;
+}
+.banner-box .box-resize {
+    position: absolute;
+    width: 13px;
+    height: 13px;
+    bottom: 0;
+    right: 0;
+    transform-origin: right bottom;
+    background: white;
+    border: 2px solid #0763d2;
+    cursor: nwse-resize;
+}
+.home .banner-box textarea {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    display: block;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    color: inherit;
+    text-align: inherit;
+    font-family: inherit;
+    font-weight: inherit;
+    font-style: inherit;
+    letter-spacing: inherit;
+    line-height: inherit;
+    text-decoration: inherit;
+    align-content: center;
+    background: transparent;
+    resize: none;
+    user-select: text;
+}
+.banner-canvas > i {
+    position: absolute;
+    background: #ce3084;
+    pointer-events: none;
+    z-index: 2;
+}
+.guide-horizontal {
+    left: 0;
+    width: 100%;
+    height: 2px;
+}
+.guide-vertical {
+    top: 0;
+    height: 100%;
+    width: 2px;
+}
+.studio-help {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    background: #f5f8fb;
+    border: 1px solid #c6d1dc;
+    border-top: 0;
+    padding: 7px 12px;
+    color: #4a6074;
+    font-size: 13px;
+}
+.studio-help span:last-child {
+    margin-left: auto;
+}
+.home .banner-ribbon {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 0;
+    background: #f4f6f8;
+    border: 1px solid #bfcad5;
+    border-bottom: 0;
+    padding: 8px 3px 6px;
+}
+.home .ribbon-group {
+    display: grid;
+    align-content: start;
+    gap: 4px;
+    margin: 0;
+    padding: 0 12px;
+    border: 0;
+    border-right: 1px solid #d5dce3;
+    min-width: 0;
+    flex: 0 1 auto;
+}
+.home .ribbon-group:last-child {
+    border-right: 0;
+}
+.ribbon-group > div {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+}
+.home .ribbon-group :is(button, select, input, label) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font: inherit;
+    color: inherit;
+    font-size: 13px;
+    line-height: 1;
+    margin: 0;
+    padding: 0 6px;
+    background: transparent;
+    height: 28px;
+    min-height: 0;
+    min-width: 29px;
+    width: auto;
+    border: 1px solid transparent;
+    border-radius: 2px;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.home .ribbon-group button:disabled,
+.home .ribbon-group:disabled {
+    opacity: 0.48;
+    cursor: default;
+}
+.home .ribbon-group :is(select, input) {
+    display: block;
+    background: white;
+    border-color: #c5cfdb;
+}
+.home .ribbon-group select {
+    flex: 1;
+    width: 70px;
+}
+.home .ribbon-group input[type='number'] {
+    width: 60px;
+}
+.home .ribbon-group button:not(:disabled):hover,
+.home .ribbon-group .ribbon-color:hover {
+    background: #e3effc;
+    border-color: #acc9ed;
+}
+.home .ribbon-group button[aria-pressed='true'] {
+    background: #d9eaff;
+    border-color: #729fd5;
+    color: #004da0;
+}
+.ribbon-group b {
+    font-size: 19px;
+}
+.ribbon-group strong,
+.ribbon-group em,
+.ribbon-group u {
+    font:
+        16px Georgia,
+        serif;
+}
+.ribbon-group strong {
+    font-weight: 800;
+}
+.ribbon-group em {
+    font-style: italic;
+}
+.ribbon-group small {
+    margin-top: 2px;
+    color: #536378;
+    font-size: 12px;
+    text-align: center;
+}
+.home .ribbon-group .ribbon-color {
+    position: relative;
+    font-weight: 700;
+    padding-bottom: 5px;
+}
+.home .ribbon-group input[type='color'] {
+    position: absolute;
+    inset: 0;
+    border: 0;
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    padding: 0;
+    min-width: 0;
+}
+.ribbon-color input::-webkit-color-swatch-wrapper {
+    padding: 20px 5px 2px;
+}
+.ribbon-color input::-webkit-color-swatch {
+    border: 0;
+}
+.ribbon-color input::-moz-color-swatch {
+    border: 0;
+    height: 4px;
+    margin-top: 20px;
+}
+.ribbon-group .lines {
+    width: 16px;
+    height: 2px;
+    background: currentColor;
+    box-shadow: 0 -6px currentColor;
+}
+.lines:after {
+    content: '';
+    display: block;
+    width: 11px;
+    height: 2px;
+    background: currentColor;
+    transform: translateY(6px);
+}
+.lines.center:after {
+    margin: auto;
+}
+.lines.right:after {
+    margin-left: auto;
+}
+@media (max-width: 780px) {
+    .home .banner-ribbon {
+        overflow-x: auto;
+        flex-wrap: nowrap;
+    }
+    .home .ribbon-group {
+        flex: none;
+        padding-inline: 7px;
+    }
+    .studio-help span:last-child {
+        display: none;
+    }
+    .banner-studio .banner-box.is-picked {
+        outline-width: 4px;
+    }
+}
+
+.home .ribbon-group.position-fields input {
+    width: 68px;
+}
+.position-fields span {
+    font-size: 12px;
+    min-width: 12px;
+}
+.position-fields span:nth-of-type(2) {
+    margin-left: 8px;
+}
+@media (min-width: 781px) and (max-width: 1100px) {
+    .home .banner-ribbon {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+    }
+    .home .ribbon-group {
+        flex: none;
+    }
+}

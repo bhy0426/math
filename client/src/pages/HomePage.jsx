@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { defaultSections } from '../../../shared/home-sections.mjs';
 import { useAuth } from '../shared/auth';
 import { Page, canEditPage } from '../shared/components';
@@ -27,6 +27,9 @@ export default function HomePage() {
     const [draft, setDraft] = useState(null);
     const [editingBody, setEditingBody] = useState(false);
     const [slide, setSlide] = useState(0);
+    const [previewSlide, setPreviewSlide] = useState(null);
+    const preview = previewSlide !== null;
+    const { hash } = useLocation();
     const [notice, setNotice] = useState('');
     const current = saved ?? data;
     const sections = draft?.sections ?? current?.sections ?? defaultSections;
@@ -58,12 +61,15 @@ export default function HomePage() {
                 onChange={(next) => setDraft({ area, sections: next })}
                 slide={slide % sections.banners.length}
                 setSlide={setSlide}
+                previewSlide={previewSlide}
+                setPreviewSlide={setPreviewSlide}
                 onClose={(result) => {
                     if (result) {
                         setSaved(result);
                         setNotice(labels[area] + ' 변경 사항을 저장했습니다.');
                     }
                     if (area === 'banners' && !result) setSlide(0);
+                    setPreviewSlide(null);
                     setDraft(null);
                 }}
             />
@@ -83,19 +89,23 @@ export default function HomePage() {
                         {notice}
                     </p>
                 )}
-                <div className="home-region">
-                    <Banner
-                        banners={sections.banners}
-                        slide={slide}
-                        setSlide={setSlide}
-                        autoPlay={sections.autoPlay}
-                        editing={Boolean(draft) || editingBody}
-                    />
-                    {editButton('banners')}
-                </div>
+                {(draft?.area !== 'banners' || preview || !editable) && (
+                    <div className="home-region">
+                        <Banner
+                            key={preview ? 'preview' : 'home'}
+                            banners={sections.banners}
+                            slide={previewSlide ?? slide}
+                            setSlide={preview ? setPreviewSlide : setSlide}
+                            preview={preview}
+                            autoPlay={sections.autoPlay}
+                            editing={Boolean(draft) || editingBody}
+                        />
+                        {editButton('banners')}
+                    </div>
+                )}
                 {editor('banners')}
                 <div className="home-region">
-                    <nav className="home-shortcuts" aria-label="바로가기">
+                    <nav id="shortcuts" className="home-shortcuts" aria-label="바로가기">
                         {sections.shortcuts.map(({ to, label, text }) => (
                             <Link key={to} to={to}>
                                 <img src={icons[to]} alt="" />
@@ -109,6 +119,12 @@ export default function HomePage() {
                     {editButton('shortcuts')}
                 </div>
                 {editor('shortcuts')}
+                {!user && (hash === '#courses' || hash === '#boards') && (
+                    <p id={hash.slice(1)} className="home-login-note">
+                        {hash === '#courses' ? '수강 가능 강좌' : '공지사항'} 목록은 로그인 후 볼 수
+                        있습니다. <Link to="/login">로그인</Link>
+                    </p>
+                )}
                 {user && (
                     <MemberLists
                         canManage={user.canManage}
@@ -118,14 +134,16 @@ export default function HomePage() {
                     />
                 )}
             </div>
-            <Page
-                title="MathSite"
-                slug="home"
-                className="home-intro"
-                editDisabled={Boolean(draft)}
-                onEditingChange={setEditingBody}
-                fallback={<p>관리자가 허용한 수학 강의를 온라인으로 학습할 수 있습니다.</p>}
-            />
+            <div id="intro">
+                <Page
+                    title="MathSite"
+                    slug="home"
+                    className="home-intro"
+                    editDisabled={Boolean(draft)}
+                    onEditingChange={setEditingBody}
+                    fallback={<p>관리자가 허용한 수학 강의를 온라인으로 학습할 수 있습니다.</p>}
+                />
+            </div>
         </>
     );
 }
@@ -136,7 +154,7 @@ function MemberLists({ canManage, sections, editButton, editor }) {
     const boards = useResource('/boards?limit=' + sections.boards.limit);
     return (
         <div className="home-lists">
-            <section>
+            <section id="courses">
                 <ListHeading
                     title={
                         canManage && sections.courses.title === defaultSections.courses.title
@@ -170,7 +188,7 @@ function MemberLists({ canManage, sections, editButton, editor }) {
                     />
                 </div>
             </section>
-            <section>
+            <section id="boards">
                 <ListHeading
                     title={sections.boards.title}
                     to="/boards"

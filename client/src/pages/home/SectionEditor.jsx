@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { listLimits, textLimits, validateSections } from '../../../../shared/home-sections.mjs';
 import { api } from '../../shared/api';
 import useEditingGuard from '../../shared/page-editor/useEditingGuard';
+import BannerStudio from './BannerStudio';
 import BannerFields from './BannerFields';
 import './editor.css';
 
@@ -14,6 +15,8 @@ export default function SectionEditor({
     onChange,
     slide,
     setSlide,
+    previewSlide,
+    setPreviewSlide,
     onClose,
 }) {
     const [saving, setSaving] = useState(false);
@@ -25,6 +28,19 @@ export default function SectionEditor({
     const value = sections[area];
     function update(next) {
         onChange({ ...sections, [area]: next });
+    }
+
+    function startPreview() {
+        try {
+            validateSections(sections);
+            setError('');
+            setPreviewSlide(slide);
+            requestAnimationFrame(() =>
+                document.querySelector('.banner-carousel')?.scrollIntoView({ block: 'nearest' }),
+            );
+        } catch (reason) {
+            setError(reason.message);
+        }
     }
 
     async function save(event) {
@@ -48,62 +64,95 @@ export default function SectionEditor({
         }
     }
 
+    if (previewSlide !== null) {
+        const item = sections.banners[previewSlide];
+        const timed = sections.autoPlay && sections.banners.length > 1 && item.autoAdvance;
+        return (
+            <div className="section-editor editor-caption">
+                <strong>배너 미리보기</strong>
+                <span>
+                    {previewSlide + 1} / {sections.banners.length} ·{' '}
+                    {timed ? '표시 시간 ' + item.seconds + '초' : '자동 전환 없음'} · 미리보기
+                    중에는 링크로 이동하지 않습니다.
+                </span>
+                <button type="button" onClick={() => setPreviewSlide(null)}>
+                    편집으로 돌아가기
+                </button>
+            </div>
+        );
+    }
+
     return (
-        <form className="section-editor" aria-label={label + ' 수정'} onSubmit={save}>
-            <fieldset disabled={busy}>
-                <div className="editor-caption">
-                    <strong>{label} 수정</strong>
-                    <span>화면에 미리 표시됩니다. 저장하면 모두에게 적용됩니다.</span>
-                </div>
-                {area === 'banners' ? (
-                    <BannerFields
-                        sections={sections}
-                        onChange={onChange}
-                        setUploading={setUploading}
-                        slide={slide}
-                        setSlide={setSlide}
-                    />
-                ) : area === 'shortcuts' ? (
-                    <ShortcutFields items={value} update={update} />
-                ) : (
-                    <div className="list-options">
-                        <label>
-                            목록 제목
-                            <input
-                                required
-                                maxLength={textLimits.listTitle}
-                                value={value.title}
-                                onChange={(e) => update({ ...value, title: e.target.value })}
-                            />
-                        </label>
-                        <label>
-                            표시 개수
-                            <select
-                                value={value.limit}
-                                onChange={(e) =>
-                                    update({ ...value, limit: Number(e.target.value) })
-                                }
-                            >
-                                {Array.from({ length: listLimits[area] }, (_, i) => (
-                                    <option value={i + 1} key={i}>
-                                        {i + 1}개
-                                    </option>
-                                ))}
-                            </select>
-                        </label>
+        <>
+            {area === 'banners' && (
+                <BannerStudio
+                    key={slide + '-' + value.length}
+                    item={value[slide]}
+                    busy={busy}
+                    update={(next) => update(value.map((item, i) => (i === slide ? next : item)))}
+                />
+            )}
+            <form className="section-editor" aria-label={label + ' 수정'} onSubmit={save}>
+                <fieldset disabled={busy}>
+                    <div className="editor-caption">
+                        <strong>{label} 수정</strong>
+                        <span>저장하면 모두에게 적용됩니다.</span>
+                        {area === 'banners' && (
+                            <button type="button" onClick={startPreview}>
+                                미리보기
+                            </button>
+                        )}
                     </div>
-                )}
-                {error && <p role="alert">{error}</p>}
-                <div className="editor-actions">
-                    <button type="button" onClick={() => onClose(null)}>
-                        취소
-                    </button>
-                    <button type="submit" disabled={!changed}>
-                        {saving ? '저장 중…' : '저장'}
-                    </button>
-                </div>
-            </fieldset>
-        </form>
+                    {area === 'banners' ? (
+                        <BannerFields
+                            sections={sections}
+                            onChange={onChange}
+                            setUploading={setUploading}
+                            slide={slide}
+                            setSlide={setSlide}
+                        />
+                    ) : area === 'shortcuts' ? (
+                        <ShortcutFields items={value} update={update} />
+                    ) : (
+                        <div className="list-options">
+                            <label>
+                                목록 제목
+                                <input
+                                    required
+                                    maxLength={textLimits.listTitle}
+                                    value={value.title}
+                                    onChange={(e) => update({ ...value, title: e.target.value })}
+                                />
+                            </label>
+                            <label>
+                                표시 개수
+                                <select
+                                    value={value.limit}
+                                    onChange={(e) =>
+                                        update({ ...value, limit: Number(e.target.value) })
+                                    }
+                                >
+                                    {Array.from({ length: listLimits[area] }, (_, i) => (
+                                        <option value={i + 1} key={i}>
+                                            {i + 1}개
+                                        </option>
+                                    ))}
+                                </select>
+                            </label>
+                        </div>
+                    )}
+                    {error && <p role="alert">{error}</p>}
+                    <div className="editor-actions">
+                        <button type="button" onClick={() => onClose(null)}>
+                            취소
+                        </button>
+                        <button type="submit" disabled={!changed}>
+                            {saving ? '저장 중…' : '저장'}
+                        </button>
+                    </div>
+                </fieldset>
+            </form>
+        </>
     );
 }
 

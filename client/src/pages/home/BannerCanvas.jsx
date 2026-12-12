@@ -1,0 +1,130 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+import {
+    canvasWidth,
+    canvasHeight,
+    maxTextLength,
+    maxButtonLength,
+} from '../../../../shared/banner-layout.mjs';
+
+const fonts = {
+    sans: 'inherit',
+    serif: 'Batang, "Noto Serif KR", serif',
+    mono: 'Consolas, "Courier New", monospace',
+};
+
+// 원본 배너의 좌표계를 그대로 축소해서 편집과 공개 화면의 줄바꿈·위치를 일치시킨다.
+export default function BannerCanvas({ boxes, controls }) {
+    const frame = useRef(null);
+    const [scale, setScale] = useState(1);
+    useLayoutEffect(() => {
+        const element = frame.current;
+        const fit = () => setScale(element.clientWidth / canvasWidth);
+        fit();
+        const observer = new ResizeObserver(fit);
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, []);
+    const guides = controls?.guides;
+    return (
+        <div className="banner-frame" ref={frame}>
+            <div
+                className="banner-canvas"
+                style={{
+                    width: canvasWidth,
+                    height: canvasHeight,
+                    transform: 'scale(' + scale + ')',
+                }}
+                onPointerDown={controls?.clear}
+            >
+                {boxes.map((box, i) => (
+                    <TextBox key={i} index={i} box={box} controls={controls} scale={scale} />
+                ))}
+                {guides?.x != null && <i className="guide-vertical" style={{ left: guides.x }} />}
+                {guides?.y != null && <i className="guide-horizontal" style={{ top: guides.y }} />}
+            </div>
+        </div>
+    );
+}
+
+function TextBox({ box, index, controls, scale }) {
+    const label = useRef(null);
+    const picked = controls?.selected.includes(index);
+    const writing = controls?.writing === index;
+    const button = box.kind === 'button';
+    const style = {
+        left: box.x,
+        top: box.y,
+        width: box.width,
+        height: box.height,
+        fontFamily: fonts[box.font],
+        fontWeight: box.bold ? 750 : 450,
+        fontStyle: box.italic ? 'italic' : 'normal',
+        textDecoration: box.underline ? 'underline' : 'none',
+        textAlign: box.align,
+        color: box.color,
+        backgroundColor: box.highlight,
+    };
+
+    // 지정한 크기로 들어가지 않는 긴 문구는 상자 안에 맞춰 표시한다.
+    useLayoutEffect(() => {
+        const node = label.current;
+        if (!node) return;
+        let size = box.size;
+        node.style.fontSize = size + 'px';
+        while (
+            size > 6 &&
+            (node.scrollWidth > node.clientWidth || node.scrollHeight > node.clientHeight)
+        ) {
+            size = Math.max(6, Math.floor(size * 0.9));
+            node.style.fontSize = size + 'px';
+        }
+    }, [box.size, box.width, box.height, box.text, box.font, box.bold, box.italic, writing]);
+
+    return (
+        <div
+            className={'banner-box' + (picked ? ' is-picked' : '') + (button ? ' action-box' : '')}
+            data-index={index}
+            style={style}
+            onPointerDown={controls && ((e) => controls.begin(e, index, scale))}
+            onDoubleClick={controls && (() => controls.edit(index))}
+        >
+            {writing ? (
+                <textarea
+                    autoFocus
+                    aria-label="상자 문구"
+                    value={box.text}
+                    maxLength={button ? maxButtonLength : maxTextLength}
+                    style={{ fontSize: box.size }}
+                    onFocus={(e) => e.target.select()}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onChange={(e) =>
+                        controls.write(button ? e.target.value.replace(/\n/g, ' ') : e.target.value)
+                    }
+                    onBlur={controls.finish}
+                    onKeyDown={(e) => {
+                        if (
+                            e.key === 'Escape' ||
+                            (e.key === 'Enter' && (e.ctrlKey || e.metaKey || button))
+                        ) {
+                            if (!e.nativeEvent.isComposing) {
+                                e.preventDefault();
+                                e.target.blur();
+                            }
+                        }
+                    }}
+                />
+            ) : (
+                <span className="box-label" ref={label}>
+                    {box.text}
+                </span>
+            )}
+            {picked && !writing && controls.selected.length === 1 && (
+                <span
+                    className="box-resize"
+                    title="크기 조절"
+                    style={{ transform: 'scale(' + 1 / scale + ')' }}
+                />
+            )}
+        </div>
+    );
+}
