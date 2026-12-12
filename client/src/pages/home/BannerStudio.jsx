@@ -3,6 +3,7 @@ import { maxBoxes, canvasHeight, canvasWidth } from '../../../../shared/banner-l
 import { BannerContent } from './Banner';
 import BannerCanvas from './BannerCanvas';
 import BannerToolbar from './BannerToolbar';
+import BoxTools from './BoxTools';
 import { alignBoxes, moveBoxes, resizeBox, rotateBox, updateBox } from './bannerGeometry.mjs';
 import './banner-studio.css';
 
@@ -50,7 +51,7 @@ function initialBoxes(item) {
     ].filter((box) => box.text);
 }
 
-export default function BannerStudio({ item, update, busy }) {
+export default function BannerStudio({ item, update, busy, setUploading }) {
     const [original] = useState(() => initialBoxes(item));
     const boxes = item.boxes ?? original;
     const [selected, select] = useState([0]);
@@ -94,10 +95,29 @@ export default function BannerStudio({ item, update, busy }) {
             }),
         );
     }
-    function add() {
+    function setLink(link) {
+        const next = boxes.slice();
+        const index = selected[0];
+        const box = { ...boxes[index] };
+        if (link === undefined) delete box.link;
+        else box.link = link;
+        next[index] = box;
+        apply(next);
+    }
+    // 배열의 끝에 가까운 상자가 앞에 그려진다. 별도의 순서 번호는 저장하지 않는다.
+    function reorder(target) {
+        const next = boxes.slice();
+        const [box] = next.splice(selected[0], 1);
+        next.splice(target, 0, box);
+        apply(next);
+        select([target]);
+    }
+    function add(photo) {
         if (boxes.length >= maxBoxes) return;
         const offset = (boxes.length % 6) * 22;
-        const box = textBox('텍스트 입력', 410 + offset, 130 + offset, 310, 64, 32);
+        const box = photo
+            ? { kind: 'image', ...photo, x: 555 + offset, y: 70 + offset, width: 256, height: 156 }
+            : textBox('텍스트 입력', 410 + offset, 130 + offset, 310, 64, 32);
         apply([...boxes, box]);
         select([boxes.length]);
     }
@@ -108,6 +128,7 @@ export default function BannerStudio({ item, update, busy }) {
         apply(next);
     }
     function edit(i) {
+        if (boxes[i].kind === 'image') return;
         select([i]);
         textStarted.current = false;
         setWriting(i);
@@ -235,14 +256,25 @@ export default function BannerStudio({ item, update, busy }) {
                 select={select}
                 multiple={multiple}
                 toggle={() => setMultiple(!multiple)}
-                add={add}
+                add={() => add()}
                 remove={remove}
                 edit={() => edit(selected[0])}
                 change={change}
                 undo={past.length ? () => restore(true) : null}
                 redo={future.length ? () => restore(false) : null}
                 align={(axis, edge) => apply(alignBoxes(boxes, selected, axis, edge))}
-            />
+            >
+                <BoxTools
+                    box={selected.length === 1 ? boxes[selected[0]] : null}
+                    index={selected.length === 1 ? selected[0] : -1}
+                    count={boxes.length}
+                    reorder={reorder}
+                    setLink={setLink}
+                    add={add}
+                    change={change}
+                    setUploading={setUploading}
+                />
+            </BannerToolbar>
             <div
                 ref={stage}
                 className="home-banner free-banner"
@@ -256,7 +288,7 @@ export default function BannerStudio({ item, update, busy }) {
                 onKeyDown={keyDown}
             >
                 <BannerContent item={item} editing>
-                    <BannerCanvas boxes={boxes} controls={controls} />
+                    <BannerCanvas boxes={boxes} controls={controls} defaultTarget={item.to} />
                 </BannerContent>
             </div>
             <div className="studio-help">

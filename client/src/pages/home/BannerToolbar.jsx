@@ -48,6 +48,7 @@ export default function BannerToolbar({
     undo,
     redo,
     align,
+    children,
 }) {
     const box = boxes[selected[0]];
     const position = selected.length === 1 ? box : null;
@@ -66,7 +67,8 @@ export default function BannerToolbar({
     function turn(delta) {
         change((entry) => ({ rotation: ((entry.rotation || 0) + delta + 360) % 360 }));
     }
-    const canRemove = selected.some((i) => boxes[i].kind === 'text');
+    const canRemove = selected.some((i) => boxes[i].kind !== 'button');
+    const textOnly = box && selected.every((i) => boxes[i].kind !== 'image');
     return (
         <div className="banner-ribbon" role="group" aria-label="배너 편집 도구">
             <div className="ribbon-main">
@@ -97,14 +99,17 @@ export default function BannerToolbar({
                             </option>
                             {boxes.map((b, i) => (
                                 <option key={i} value={i}>
-                                    {i + 1}. {b.text.slice(0, 14)}
+                                    {i + 1}.{' '}
+                                    {b.kind === 'image'
+                                        ? '사진 · ' + b.alt.slice(0, 10)
+                                        : b.text.slice(0, 14)}
                                 </option>
                             ))}
                         </select>
                     </div>
                     <small>삽입 및 선택</small>
                 </div>
-                <fieldset className="ribbon-group" disabled={!box}>
+                <fieldset className="ribbon-group" disabled={!textOnly}>
                     <div>
                         <select
                             aria-label="글꼴"
@@ -163,6 +168,7 @@ export default function BannerToolbar({
                             <Tool
                                 key={value}
                                 label={label}
+                                disabled={!textOnly}
                                 active={box?.align === value}
                                 onClick={() => change({ align: value })}
                             >
@@ -171,7 +177,11 @@ export default function BannerToolbar({
                         ))}
                     </div>
                     <div>
-                        <Tool label="문구 편집" onClick={edit} disabled={selected.length !== 1} />
+                        <Tool
+                            label="문구 편집"
+                            onClick={edit}
+                            disabled={!textOnly || selected.length !== 1}
+                        />
                         <Tool label="삭제" onClick={remove} disabled={!canRemove} />
                     </div>
                     <small>텍스트</small>
@@ -267,7 +277,12 @@ export default function BannerToolbar({
                     <small>회전</small>
                 </fieldset>
             </div>
-            <BoxAppearance box={box} change={change} />
+            <div className="object-tools">
+                {position?.kind !== 'image' && (
+                    <BoxAppearance box={textOnly ? box : null} change={change} />
+                )}
+                {children}
+            </div>
         </div>
     );
 }

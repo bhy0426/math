@@ -108,6 +108,8 @@ export function BannerContent({ item, editing, pause, children }) {
         item.button.length > 9 ||
         item.text.length > 34 ||
         item.kicker.length > 16;
+    // 상자별 링크가 있을 때는 배경과 상자를 형제로 배치한다. 링크 안에 다른 링크를 만들지 않는다.
+    const layered = !editing && item.boxes?.some((box) => box.link !== undefined);
     const content = (
         <>
             <img
@@ -120,7 +122,7 @@ export function BannerContent({ item, editing, pause, children }) {
             {item.image.startsWith('/') && <div className="banner-shade" />}
             {children ||
                 (item.boxes ? (
-                    <BannerCanvas boxes={item.boxes} />
+                    !layered && <BannerCanvas boxes={item.boxes} defaultTarget={item.to} />
                 ) : (
                     <div className={compact ? 'banner-copy wide-text' : 'banner-copy'}>
                         {item.kicker && <span>{item.kicker}</span>}
@@ -136,23 +138,36 @@ export function BannerContent({ item, editing, pause, children }) {
                         {item.text && <p>{item.text}</p>}
                         <span className="banner-button">
                             {item.button}
-                            <i aria-hidden="true" />
+                            {item.to && <i aria-hidden="true" />}
                         </span>
                     </div>
                 ))}
         </>
     );
-    if (editing) return <div className="banner-link">{content}</div>;
+
+    const background =
+        editing || !item.to ? (
+            <div className="banner-link">{content}</div>
+        ) : (
+            <Link
+                className="banner-link"
+                to={item.to}
+                target={item.newTab ? '_blank' : undefined}
+                rel={item.newTab ? 'noopener noreferrer' : undefined}
+                aria-label={
+                    (item.boxes?.some((b) => b.kind === 'button' && b.link !== undefined)
+                        ? item.title
+                        : item.button) + (item.newTab ? ' (새 탭)' : '')
+                }
+                onFocus={pause}
+            >
+                {content}
+            </Link>
+        );
     return (
-        <Link
-            className="banner-link"
-            to={item.to}
-            target={item.newTab ? '_blank' : undefined}
-            rel={item.newTab ? 'noopener noreferrer' : undefined}
-            aria-label={item.button + (item.newTab ? ' (새 탭)' : '')}
-            onFocus={pause}
-        >
-            {content}
-        </Link>
+        <>
+            {background}
+            {layered && <BannerCanvas boxes={item.boxes} background={item} pause={pause} />}
+        </>
     );
 }

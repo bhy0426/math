@@ -1,3 +1,5 @@
+import { bannerDestination, validatePhoto } from './banner-links.mjs';
+
 // 편집기와 서버 모두 원본 배너 픽셀을 기준으로 위치와 크기를 계산한다.
 export const canvasWidth = 1180;
 export const canvasHeight = 421;
@@ -8,6 +10,7 @@ export const minSize = 12;
 export const maxSize = 96;
 export const maxTextLength = 180;
 export const maxButtonLength = 14;
+export const maxAltLength = 80;
 export const maxBorderWidth = 6;
 export const appearanceDefaults = {
     rotation: 0,
@@ -17,13 +20,11 @@ export const appearanceDefaults = {
     fillOpacity: 100,
 };
 
-const fields = [
-    'kind',
+const positionFields = ['kind', 'x', 'y', 'width', 'height'];
+const imageFields = [...positionFields, 'image', 'alt'];
+const textFields = [
+    ...positionFields,
     'text',
-    'x',
-    'y',
-    'width',
-    'height',
     'font',
     'size',
     'bold',
@@ -33,6 +34,8 @@ const fields = [
     'color',
     'highlight',
 ];
+const imageKeys = new Set([...imageFields, 'rotation', 'link']);
+const textKeys = new Set([...textFields, ...Object.keys(appearanceDefaults), 'link']);
 
 function isColor(value) {
     return typeof value === 'string' && /^#[a-f\d]{6}$/i.test(value);
@@ -83,21 +86,36 @@ function validateAppearance(box) {
         throw new Error('채우기 불투명도는 0~100의 정수로 입력하세요.');
 }
 
-function validateBox(box, button) {
+function validateLink(link) {
+    // link 생략은 배너 링크 상속, null은 해당 상자에서만 이동 안 함.
+    if (link === null) return;
     if (
-        !box ||
-        typeof box !== 'object' ||
-        Array.isArray(box) ||
-        Object.keys(box).some(
-            (key) => !fields.includes(key) && !Object.hasOwn(appearanceDefaults, key),
-        ) ||
-        !fields.every((key) => Object.hasOwn(box, key))
+        !link ||
+        typeof link !== 'object' ||
+        Array.isArray(link) ||
+        Object.keys(link).length !== 2 ||
+        !Object.hasOwn(link, 'to') ||
+        typeof link.newTab !== 'boolean'
     )
-        throw new Error('상자 설정 항목을 확인하세요.');
+        throw new Error('상자의 이동 주소와 새 탭 설정을 확인하세요.');
+    bannerDestination(link.to, link.newTab);
+}
 
-    const { kind, text, x, y, width, height, size } = box;
+function validateImageBox({ image, alt }) {
+    validatePhoto(image);
+    if (
+        typeof alt !== 'string' ||
+        !alt.trim() ||
+        alt.length > maxAltLength ||
+        /[<>\p{Cc}\u2028\u2029]/u.test(alt)
+    )
+        throw new Error('사진 설명은 1~80자의 한 줄 문구로 입력하세요.');
+}
+
+function validateTextBox(box, button) {
+    const { kind, text, size } = box;
     if (kind !== 'text' && kind !== 'button')
-        throw new Error('글과 버튼 상자만 사용할 수 있습니다.');
+        throw new Error('글·사진·버튼 상자만 사용할 수 있습니다.');
     if (
         typeof text !== 'string' ||
         !text.trim() ||
@@ -111,16 +129,6 @@ function validateBox(box, button) {
     )
         throw new Error('버튼 상자에는 기존 버튼과 같은 한 줄 문구를 입력하세요.');
 
-    validateAppearance(box);
-    if (
-        ![x, y, width, height].every(Number.isInteger) ||
-        width < minWidth ||
-        width > canvasWidth ||
-        height < minHeight ||
-        height > canvasHeight ||
-        !fitsCanvas(box)
-    )
-        throw new Error('상자의 크기와 배너 안의 위치를 확인하세요.');
     if (
         !['sans', 'serif', 'mono'].includes(box.font) ||
         !Number.isInteger(size) ||
@@ -132,6 +140,35 @@ function validateBox(box, button) {
         (box.highlight !== 'transparent' && !isColor(box.highlight))
     )
         throw new Error('상자의 글꼴, 정렬, 색상 설정을 확인하세요.');
+}
+
+function validateBox(box, button) {
+    const isImage = box?.kind === 'image';
+    const required = isImage ? imageFields : textFields;
+    const allowed = isImage ? imageKeys : textKeys;
+    if (
+        !box ||
+        typeof box !== 'object' ||
+        Array.isArray(box) ||
+        Object.keys(box).some((key) => !allowed.has(key)) ||
+        !required.every((key) => Object.hasOwn(box, key))
+    )
+        throw new Error('상자 설정 항목을 확인하세요.');
+
+    const { x, y, width, height } = box;
+    validateAppearance(box);
+    if (
+        ![x, y, width, height].every(Number.isInteger) ||
+        width < minWidth ||
+        width > canvasWidth ||
+        height < minHeight ||
+        height > canvasHeight ||
+        !fitsCanvas(box)
+    )
+        throw new Error('상자의 크기와 배너 안의 위치를 확인하세요.');
+    if (Object.hasOwn(box, 'link')) validateLink(box.link);
+    if (isImage) validateImageBox(box);
+    else validateTextBox(box, button);
     return { ...box };
 }
 

@@ -1,16 +1,17 @@
 import { maxButtonLength, validateBoxes } from './banner-layout.mjs';
+import {
+    bannerDestination,
+    defaultShortcuts,
+    shortcutDestination,
+    validatePhoto,
+} from './banner-links.mjs';
+export { homeAnchors, destinations, bannerDestination } from './banner-links.mjs';
 
 // 화면과 저장 요청에서 같은 항목·길이·이동 경로를 사용한다.
 export const maxBanners = 6;
 export const minSeconds = 1;
 export const maxSeconds = 300;
 export const defaultSeconds = 7;
-export const homeAnchors = [
-    { to: '#shortcuts', label: '바로가기' },
-    { to: '#courses', label: '수강 가능 강좌' },
-    { to: '#boards', label: '공지사항' },
-    { to: '#intro', label: '학원 안내' },
-];
 export const listLimits = { courses: 4, boards: 6 };
 export const textLimits = {
     kicker: 26,
@@ -50,16 +51,10 @@ export const defaultSections = {
         },
     ],
     autoPlay: true,
-    shortcuts: [
-        { to: '/info', label: '학원 소개', text: '수업 방식과 교육 방향' },
-        { to: '/courses', label: '강좌 찾기', text: '수강 가능한 강좌 보기' },
-        { to: '/info#qna', label: '질문과 답변', text: '궁금한 내용 질문하기' },
-        { to: '/boards', label: '공지사항', text: '학원 소식과 일정 확인' },
-    ],
+    shortcuts: defaultShortcuts,
     courses: { title: '수강 가능 강좌', limit: 2 },
     boards: { title: '공지사항', limit: 4 },
 };
-export const destinations = defaultSections.shortcuts.map(({ to, label }) => ({ to, label }));
 
 function checkKeys(value, example) {
     if (
@@ -80,30 +75,6 @@ function text(value, max, optional = false) {
     return trimmed;
 }
 
-function destination(to) {
-    if (!destinations.some((item) => item.to === to))
-        throw new Error('기존 학원 메뉴에서 이동할 곳을 선택하세요.');
-    return to;
-}
-
-// 바로가기는 기존 메뉴만, 배너는 메인 내 위치·상세 화면·외부 HTTPS 주소도 허용한다.
-export function bannerDestination(to) {
-    if (typeof to !== 'string' || /[\s\\\p{Cc}\p{Cf}<>"]/u.test(to))
-        throw new Error('공백이나 제어 문자 없이 이동 주소를 입력하세요.');
-    if (homeAnchors.some((anchor) => anchor.to === to)) return to;
-    if (to.startsWith('/')) {
-        const detail =
-            to.match(/^\/courses\/([1-9]\d*)(?:\/lectures\/([1-9]\d*))?$/) ||
-            to.match(/^\/boards\?boardId=([1-9]\d*)$/);
-        if (detail && detail.slice(1).every((id) => !id || Number.isSafeInteger(Number(id))))
-            return to;
-        return destination(to);
-    }
-    if (!/^https:\/\/[^/?#@]+(?:[/?#]|$)/.test(to) || !URL.canParse(to))
-        throw new Error('외부 링크는 로그인 정보가 없는 https:// 주소를 입력하세요.');
-    return to;
-}
-
 export function validSeconds(value) {
     return Number.isInteger(value) && value >= minSeconds && value <= maxSeconds;
 }
@@ -116,19 +87,9 @@ function banner(item) {
         throw new Error(`표시 시간은 ${minSeconds}~${maxSeconds}초의 정수로 입력하세요.`);
     if (typeof autoAdvance !== 'boolean' || typeof newTab !== 'boolean')
         throw new Error('자동 넘김과 새 탭 설정을 확인하세요.');
-    const to = bannerDestination(item.to);
-    if (newTab && to.startsWith('#')) throw new Error('메인 안에서는 같은 탭에서 이동하세요.');
-    if (image !== '' && image !== 'qna') {
-        const upload = /^\/api\/pages\/media\/[\da-f-]{36}\.(jpg|png|webp|gif)$/;
-        const legacy = /^\/wp-content\/uploads\/[^?#\\]+\.(avif|gif|jpe?g|png|webp)$/i;
-        if (
-            typeof image !== 'string' ||
-            image.length > 512 ||
-            /\/\.|%2e|%2f|%5c|[\u0000-\u001f]/i.test(image) ||
-            (!upload.test(image) && !legacy.test(image))
-        )
-            throw new Error('기본 이미지나 사진 보관함의 파일을 선택하세요.');
-    }
+    const noLink = item.to === null && item.newTab === false;
+    const to = noLink ? null : bannerDestination(item.to, newTab);
+    if (image !== '' && image !== 'qna') validatePhoto(image);
     const result = {
         kicker: text(item.kicker, textLimits.kicker, true),
         title: text(item.title, textLimits.title),
@@ -152,7 +113,7 @@ function banner(item) {
 function shortcut(item) {
     checkKeys(item, defaultSections.shortcuts[0]);
     return {
-        to: destination(item.to),
+        to: shortcutDestination(item.to),
         label: text(item.label, textLimits.shortcutLabel),
         text: text(item.text, textLimits.shortcutText, true),
     };
@@ -171,7 +132,7 @@ export function validateSections(sections) {
     if (!Array.isArray(banners) || !banners.length || banners.length > maxBanners)
         throw new Error('배너 개수를 확인하세요.');
     if (typeof autoPlay !== 'boolean') throw new Error('자동 넘김 설정을 확인하세요.');
-    if (!Array.isArray(shortcuts) || shortcuts.length !== destinations.length)
+    if (!Array.isArray(shortcuts) || shortcuts.length !== defaultShortcuts.length)
         throw new Error('바로가기 개수를 확인하세요.');
     const links = shortcuts.map(shortcut);
     if (new Set(links.map((link) => link.to)).size !== links.length)

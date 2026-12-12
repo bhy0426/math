@@ -60,7 +60,6 @@
 .banner-studio .banner-box.is-picked {
     outline: 2px solid #0763d2;
     outline-offset: 2px;
-    z-index: 1;
 }
 .banner-box .box-rotate {
     position: absolute;
@@ -326,10 +325,11 @@
 .home .ribbon-group.rotation-fields input {
     width: 78px;
 }
-.home .appearance-row {
+.home .object-tools {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px 22px;
+    justify-content: space-between;
+    gap: 8px 14px;
     align-items: center;
     border: 0;
     border-top: 1px solid #d5dce3;
@@ -356,11 +356,114 @@
     padding: 0 3px;
 }
 @media (max-width: 780px) {
-    .home .appearance-row {
+    .home .object-tools {
         padding-inline: 8px;
     }
     .appearance-row > div {
         gap: 4px;
         flex-wrap: wrap;
     }
+}
+
+.home .object-tools :is(.appearance-row, .box-order, .box-actions, .photo-description) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    border: 0;
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+    gap: 4px;
+}
+.home .object-tools .appearance-row {
+    gap: 8px 18px;
+}
+.object-tools .photo-description {
+    order: -1;
+}
+.home .object-tools .box-actions button,
+.home .object-tools .photo-description button {
+    background: #fff;
+    border-color: #c5cfdb;
+    color: #084a9b;
+}
+.home .object-tools button[aria-pressed='true'] {
+    background: #dcecff;
+    border-color: #81a7da;
+}
+.home .banner-ribbon .photo-description label {
+    gap: 8px;
+    padding: 0;
+}
+.home .banner-ribbon .photo-description input {
+    width: clamp(118px, 23vw, 300px);
+}
+.box-order button {
+    font-weight: 500;
+}
+.home .object-tools :is(.box-link-panel, .box-photo-panel) {
+    width: 100%;
+    min-width: 0;
+    border-top: 1px solid #d5dce3;
+    padding-top: 8px;
+}
+.home .box-link-panel {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+}
+.home .box-link-panel .banner-target {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 20px;
+    min-width: 0;
+}
+.home .box-link-panel .banner-target label {
+    gap: 8px;
+    max-width: 100%;
+    padding: 0;
+}
+.home .box-link-panel .banner-target :is(select, input) {
+    flex: none;
+    width: clamp(116px, 13vw, 165px);
+}
+.home .box-link-panel .banner-target input {
+    width: clamp(121px, 32vw, 355px);
+    cursor: text;
+}
+.home .box-link-panel small {
+    font-size: 12px;
+    color: #52677e;
+}
+.home .box-photo-panel .banner-order {
+    margin: 0;
+}
+.home .box-photo-panel .banner-order button,
+.home .box-photo-panel .banner-order .upload-option {
+    border-color: #c5cfdb;
+    background: #fff;
+}
+.home .box-photo-panel .banner-library button:has(img) {
+    height: auto;
+}
+.home .box-photo-panel input[type='file'] {
+    width: 100%;
+    margin: 0;
+}
+.home .photo-box img {
+    pointer-events: none;
+    object-fit: contain;
+    object-position: center;
+    animation: none;
+}
+.layer-links {
+    pointer-events: none;
+}
+.layer-links .banner-box {
+    pointer-events: auto;
+}
+.layer-links a:focus-visible {
+    outline: 3px solid #0763d2;
+    outline-offset: -3px;
 }

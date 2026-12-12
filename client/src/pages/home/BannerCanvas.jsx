@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
     appearanceDefaults,
     canvasWidth,
@@ -16,7 +17,13 @@ const fonts = {
 };
 
 // 원본 배너의 좌표계를 그대로 축소해서 편집과 공개 화면의 줄바꿈·위치를 일치시킨다.
-export default function BannerCanvas({ boxes, controls }) {
+export default function BannerCanvas({
+    boxes,
+    controls,
+    background,
+    pause,
+    defaultTarget = background?.to,
+}) {
     const frame = useRef(null);
     const [scale, setScale] = useState(1);
     useLayoutEffect(() => {
@@ -29,7 +36,7 @@ export default function BannerCanvas({ boxes, controls }) {
     }, []);
     const guides = controls?.guides;
     return (
-        <div className="banner-frame" ref={frame}>
+        <div className={background ? 'banner-frame layer-links' : 'banner-frame'} ref={frame}>
             <div
                 className="banner-canvas"
                 style={{
@@ -40,7 +47,16 @@ export default function BannerCanvas({ boxes, controls }) {
                 onPointerDown={controls?.clear}
             >
                 {boxes.map((box, i) => (
-                    <TextBox key={i} index={i} box={box} controls={controls} scale={scale} />
+                    <BannerBox
+                        key={i}
+                        index={i}
+                        box={box}
+                        controls={controls}
+                        scale={scale}
+                        background={background}
+                        pause={pause}
+                        defaultTarget={defaultTarget}
+                    />
                 ))}
                 {guides?.x != null && <i className="guide-vertical" style={{ left: guides.x }} />}
                 {guides?.y != null && <i className="guide-horizontal" style={{ top: guides.y }} />}
@@ -49,11 +65,24 @@ export default function BannerCanvas({ boxes, controls }) {
     );
 }
 
-function TextBox({ box, index, controls, scale }) {
+function BannerBox({ box, index, controls, scale, background, pause, defaultTarget }) {
     const label = useRef(null);
     const picked = controls?.selected.includes(index);
     const writing = controls?.writing === index;
     const button = box.kind === 'button';
+    const photo = box.kind === 'image';
+    const inherited = box.link === undefined;
+    const showArrow = button && (inherited ? defaultTarget : box.link?.to);
+    const link = background && (inherited ? background : box.link);
+    const Tag = link?.to ? Link : 'div';
+    const navigation = link?.to && {
+        to: link.to,
+        target: link.newTab ? '_blank' : undefined,
+        rel: link.newTab ? 'noopener noreferrer' : undefined,
+        onFocus: pause,
+        tabIndex: inherited ? -1 : undefined,
+        'aria-label': (photo ? box.alt : box.text) + (link.newTab ? ' (새 탭)' : ''),
+    };
     const { rotation, borderStyle, borderColor, borderWidth, fillOpacity } = {
         ...appearanceDefaults,
         ...box,
@@ -76,7 +105,10 @@ function TextBox({ box, index, controls, scale }) {
         borderStyle,
         borderWidth,
         borderColor,
-        backgroundColor: box.highlight === 'transparent' ? 'transparent' : box.highlight + alpha,
+        backgroundColor:
+            !box.highlight || box.highlight === 'transparent'
+                ? 'transparent'
+                : box.highlight + alpha,
     };
 
     // 지정한 크기로 들어가지 않는 긴 문구는 상자 안에 맞춰 표시한다.
@@ -106,14 +138,22 @@ function TextBox({ box, index, controls, scale }) {
     ]);
 
     return (
-        <div
-            className={'banner-box' + (picked ? ' is-picked' : '') + (button ? ' action-box' : '')}
+        <Tag
+            {...navigation}
+            className={
+                'banner-box' +
+                (picked ? ' is-picked' : '') +
+                (showArrow ? ' action-box' : '') +
+                (photo ? ' photo-box' : '')
+            }
             data-index={index}
             style={style}
             onPointerDown={controls && ((e) => controls.begin(e, index, scale))}
             onDoubleClick={controls && (() => controls.edit(index))}
         >
-            {writing ? (
+            {photo ? (
+                <img src={box.image} alt={box.alt} draggable={false} />
+            ) : writing ? (
                 <textarea
                     autoFocus
                     aria-label="상자 문구"
@@ -153,7 +193,7 @@ function TextBox({ box, index, controls, scale }) {
                     />
                 </>
             )}
-        </div>
+        </Tag>
     );
 }
 

@@ -412,6 +412,105 @@ describe('같은 학원 화면에서 안내문·사진 편집', function () {
             assert.deepEqual((await student('GET', url)).json.sections, defaultSections);
         });
 
+        const photo = {
+            kind: 'image',
+            image: '/api/pages/media/' + randomUUID() + '.png',
+            alt: '수업 사진',
+            x: 45,
+            y: 40,
+            width: 180,
+            height: 120,
+            rotation: 6,
+        };
+
+        it('사진과 글·버튼 순서, 상속·이동 안 함·개별 링크를 그대로 저장하고 다시 연다', async () => {
+            const { json: image } = await admin('POST', '/pages/media', upload(png));
+            const sections = structuredClone(defaultSections);
+            const [first, second] = sections.banners;
+            first.image = image.url;
+            first.boxes = [
+                { ...photo, image: image.url, link: { to: '#intro', newTab: false } },
+                { ...headline, link: null },
+                cta,
+            ];
+            second.to = null;
+            second.boxes = [
+                { ...headline, link: { to: '/courses/3', newTab: false } },
+                { ...photo, image: image.url },
+                { ...cta, text: second.button, link: { to: 'https://example.org', newTab: true } },
+            ];
+            assert.equal((await save(sections)).status, 200);
+            assert.deepEqual((await guest('GET', url)).json, { sections, revision: 1 });
+            const draft = await admin('GET', url + '/edit');
+            assert.deepEqual(JSON.parse(draft.json.content), sections);
+
+            first.boxes.reverse();
+            assert.equal((await save(sections, 1)).status, 200);
+            assert.deepEqual((await student('GET', url)).json, { sections, revision: 2 });
+        });
+
+        it('등록되지 않은 상자 사진이나 잘못된 개별 링크로 기존 배너를 덮어쓰지 않는다', async () => {
+            const sections = structuredClone(defaultSections);
+            assert.equal((await save(defaultSections)).status, 200);
+            for (const boxes of [
+                [cta, photo],
+                [cta, { ...headline, link: { to: '#boards', newTab: true } }],
+                [{ ...cta, link: { to: '/manager', newTab: false } }],
+                [cta, { ...photo, image: 'qna' }],
+            ]) {
+                sections.banners[0].boxes = boxes;
+                assert.equal((await save(sections, 1)).status, 400);
+            }
+            assert.deepEqual((await guest('GET', url)).json, {
+                sections: defaultSections,
+                revision: 1,
+            });
+        });
+
+        it('사진은 보관함 경로·한 줄 설명·위치·회전·링크만 허용한다', () => {
+            const legacy = {
+                ...photo,
+                image: '/wp-content/uploads/2026/11/class.jpg',
+                alt: '가'.repeat(80),
+                link: null,
+            };
+            assert.deepEqual(validateBoxes([cta, legacy], cta.text), [cta, legacy]);
+            for (const changes of [
+                { image: '' },
+                { image: 'qna' },
+                { image: 'https://example.org/photo.jpg' },
+                { image: '/wp-content/uploads/../class.jpg' },
+                { image: '/api/pages/media/file.png' },
+                { alt: undefined },
+                { alt: ' ' },
+                { alt: '가'.repeat(81) },
+                { alt: '수업\n사진' },
+                { alt: '<b>사진</b>' },
+                { x: -1 },
+                { rotation: 361 },
+                { borderStyle: 'solid' },
+                { fillOpacity: 30 },
+                { highlight: 'transparent' },
+                { fit: 'cover' },
+                { text: '사진' },
+            ])
+                assert.throws(() => validateBoxes([cta, { ...photo, ...changes }], cta.text));
+        });
+
+        it('개별 링크에도 배너의 주소와 새 탭 규칙을 적용한다', () => {
+            for (const link of [
+                false,
+                '/courses',
+                { to: null, newTab: false },
+                { to: '/courses' },
+                { to: '/boards', newTab: 1 },
+                { to: '#courses', newTab: true },
+                { to: '/courses', newTab: false, extra: true },
+                { to: 'https://user:pass@example.org', newTab: false },
+            ])
+                assert.throws(() => validateBoxes([cta, { ...photo, link }], cta.text));
+        });
+
         it('기존 상자에는 속성을 추가하지 않고 회전·테두리·채우기 설정만 보존한다', async () => {
             assert.deepEqual(appearanceDefaults, {
                 rotation: 0,
@@ -583,6 +682,10 @@ describe('같은 학원 화면에서 안내문·사진 편집', function () {
                 { seconds: '7' },
                 { autoAdvance: null },
                 { newTab: 1 },
+                { to: '' },
+                { to: undefined },
+                { to: null, newTab: undefined },
+                { to: null, newTab: true },
                 { to: '#intro', newTab: true },
                 { to: 'https://user:pass@example.org' },
             ]) {

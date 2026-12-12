@@ -89,6 +89,7 @@ export default function SectionEditor({
                     key={slide + '-' + value.length}
                     item={value[slide]}
                     busy={busy}
+                    setUploading={setUploading}
                     update={(next) => update(value.map((item, i) => (i === slide ? next : item)))}
                 />
             )}

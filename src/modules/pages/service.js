@@ -65,18 +65,22 @@ async function sectionContent(content) {
             error instanceof SyntaxError ? '메인 영역의 저장 형식을 확인하세요.' : error.message,
         );
     }
-    // 같은 사진을 여러 배너에 사용해도 보관함 조회는 한 번이면 된다.
-    const urls = [
-        ...new Set(sections.banners.map((b) => b.image).filter((url) => url.startsWith('/'))),
-    ];
-    if (urls.length) {
+    // 배경과 상자에 사용한 사진을 모아서 한 번만 조회한다.
+    const urls = new Set();
+    for (const banner of sections.banners) {
+        if (banner.image.startsWith('/')) urls.add(banner.image);
+        for (const box of banner.boxes || []) {
+            if (box.kind === 'image') urls.add(box.image);
+        }
+    }
+    if (urls.size) {
         const images = await PageImage.findAll({
-            where: { url: urls },
+            where: { url: [...urls] },
             attributes: ['url'],
             raw: true,
         });
-        if (urls.some((url) => !images.some((image) => image.url === url)))
-            fail(400, '사진 보관함에 없는 이미지입니다.');
+        for (const image of images) urls.delete(image.url);
+        if (urls.size) fail(400, '사진 보관함에 없는 이미지입니다.');
     }
     return JSON.stringify(sections);
 }
