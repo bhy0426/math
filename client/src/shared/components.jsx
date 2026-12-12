@@ -8,6 +8,29 @@ export function canEditPage(user) {
     return Boolean(user?.canManage && user.role === 'admin');
 }
 
+// 편집 진입 버튼은 각 화면에서 권한을 확인한 뒤에만 표시한다.
+export function AdminEditButton({ children, className = '', ...props }) {
+    return (
+        <button type="button" className={`admin-edit ${className}`} {...props}>
+            <span aria-hidden="true">
+                <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinejoin="round"
+                >
+                    <path d="m3 13 10-10a2.8 2.8 0 0 1 4 4L7 17l-5 1zM11 5l4 4" />
+                </svg>
+                관리자
+            </span>
+            {children}
+        </button>
+    );
+}
+
 // slug가 있는 화면은 공통 안내 콘텐츠를 사용한다. 학원 업무 화면은 children으로 받는다.
 export function Page({
     title,
@@ -89,15 +112,15 @@ export function Page({
                         <div className="page-heading">
                             <h2>{heading}</h2>
                             {canEdit && (
-                                <button
-                                    type="button"
+                                <AdminEditButton
+                                    title="페이지 제목과 글·사진 편집"
                                     onClick={() => {
                                         setNotice('');
                                         setEditing(true);
                                     }}
                                 >
                                     페이지 편집
-                                </button>
+                                </AdminEditButton>
                             )}
                         </div>
                         <p role="status">{message || notice}</p>
@@ -112,7 +135,7 @@ export function Page({
 
 export function Field({ label, as: Control = 'input', children, ...props }) {
     return (
-        <label>
+        <label className="field">
             {label}
             <Control {...props}>{children}</Control>
         </label>
@@ -137,7 +160,7 @@ export function Form({ onSubmit, busy, children, ...props }) {
 export function Pagination({ list, label = '목록 페이지', disabled = false }) {
     if (list.page === 1 && !list.hasNext) return null;
     return (
-        <nav aria-label={label} className="section-toolbar">
+        <nav aria-label={label} className="pagination">
             <button
                 type="button"
                 disabled={disabled || list.page === 1}
@@ -167,6 +190,7 @@ export function DeleteButton({
     return (
         <button
             type="button"
+            className={armed ? 'action-confirm' : 'action-danger'}
             disabled={disabled}
             onClick={async () => {
                 if (!armed) return setArmed(true);

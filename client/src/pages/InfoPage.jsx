@@ -94,7 +94,9 @@ function Questions({ user }) {
                 </table>
             </div>
             <Pagination list={list} />
-            <button onClick={reset}>새 질문</button>
+            <button className="action-primary" onClick={reset}>
+                새 질문
+            </button>
             {(!selectedId || selected) && (
                 <>
                     <h3>{selected ? '질문 상세' : '질문 작성'}</h3>

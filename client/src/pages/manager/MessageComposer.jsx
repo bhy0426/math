@@ -130,26 +130,28 @@ function Students({ selected, onChange }) {
 function Groups({ selected, onChange }) {
     const { data, error } = useResource('/manager/groups');
     return (
-        <fieldset className="message-recipients">
+        <fieldset className="message-recipients selection-list">
             <legend>받는 그룹</legend>
             {!data && <p role="status">{error || '그룹을 불러오는 중…'}</p>}
             {data?.groups.length === 0 && <p>등록된 그룹이 없습니다.</p>}
-            {data?.groups.map(({ id, name }) => (
-                <label key={id}>
-                    <input
-                        type="checkbox"
-                        checked={selected.includes(id)}
-                        onChange={(event) =>
-                            onChange(
-                                event.target.checked
-                                    ? [...selected, id]
-                                    : selected.filter((value) => value !== id),
-                            )
-                        }
-                    />
-                    {name}
-                </label>
-            ))}
+            <div className="selection-grid">
+                {data?.groups.map(({ id, name }) => (
+                    <label key={id}>
+                        <input
+                            type="checkbox"
+                            checked={selected.includes(id)}
+                            onChange={(event) =>
+                                onChange(
+                                    event.target.checked
+                                        ? [...selected, id]
+                                        : selected.filter((value) => value !== id),
+                                )
+                            }
+                        />
+                        {name}
+                    </label>
+                ))}
+            </div>
         </fieldset>
     );
 }

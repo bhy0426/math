@@ -59,7 +59,7 @@ function RegistrationField({ checks, ...props }) {
         }
     }
     return (
-        <div>
+        <div className="registration-check">
             <Field {...props} onChange={clear} />
             <button type="button" aria-label={props.label + ' 중복 확인'} onClick={check}>
                 중복 확인

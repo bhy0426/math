@@ -43,14 +43,23 @@ export default function StudentAccess({ student }) {
                 options={lectures}
                 disabled={action.busy}
             />
-            <button disabled={action.busy || !lecture} onClick={() => access(true)}>
+            <button
+                className="action-primary"
+                disabled={action.busy || !lecture}
+                onClick={() => access(true)}
+            >
                 기본 기간으로 시청 허용
             </button>
-            <button disabled={action.busy || !lecture} onClick={() => access(false)}>
+            <button
+                className="action-danger"
+                disabled={action.busy || !lecture}
+                onClick={() => access(false)}
+            >
                 권한 회수
             </button>
             {lecture && (
                 <Form
+                    className="manage-row"
                     busy={action.busy}
                     onSubmit={(form) =>
                         access(true, lecture.id, new Date(form.get('expiresAt')).toISOString())
@@ -65,12 +74,15 @@ export default function StudentAccess({ student }) {
                     <button>지정한 만료일까지 허용</button>
                 </Form>
             )}
-            <ul>
+            <ul className="grant-list">
                 {grants.data?.access.map((item) => (
                     <li key={item.lecture_id}>
-                        {item.title} · {new Date(item.expires_at).toLocaleString()}까지 ·{' '}
-                        {item.valid ? '유효' : '만료·예정'}
+                        <span>
+                            {item.title} · {new Date(item.expires_at).toLocaleString()}까지 ·{' '}
+                            {item.valid ? '유효' : '만료·예정'}
+                        </span>
                         <button
+                            className="action-danger"
                             disabled={action.busy}
                             onClick={() => access(false, item.lecture_id)}
                         >

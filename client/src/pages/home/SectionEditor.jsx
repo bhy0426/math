@@ -69,7 +69,7 @@ export default function SectionEditor({
         const timed = sections.autoPlay && sections.banners.length > 1 && item.autoAdvance;
         return (
             <div className="section-editor editor-caption">
-                <strong>배너 미리보기</strong>
+                <strong className="admin-caption">관리자 · 배너 미리보기</strong>
                 <span>
                     {previewSlide + 1} / {sections.banners.length} ·{' '}
                     {timed ? '표시 시간 ' + item.seconds + '초' : '자동 전환 없음'} · 미리보기
@@ -96,7 +96,7 @@ export default function SectionEditor({
             <form className="section-editor" aria-label={label + ' 수정'} onSubmit={save}>
                 <fieldset disabled={busy}>
                     <div className="editor-caption">
-                        <strong>{label} 수정</strong>
+                        <strong className="admin-caption">관리자 · {label} 수정 중</strong>
                         <span>저장하면 모두에게 적용됩니다.</span>
                         {area === 'banners' && (
                             <button type="button" onClick={startPreview}>

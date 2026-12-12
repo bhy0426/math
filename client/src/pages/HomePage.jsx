@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { defaultSections } from '../../../shared/home-sections.mjs';
 import { useAuth } from '../shared/auth';
-import { Page, canEditPage } from '../shared/components';
+import { AdminEditButton, Page, canEditPage } from '../shared/components';
 import { useResource } from '../shared/hooks';
 import school from '../assets/site/school.svg';
 import play from '../assets/site/play.svg';
@@ -38,7 +38,7 @@ export default function HomePage() {
     function editButton(area) {
         if (!editable || !current || draft) return null;
         return (
-            <button
+            <AdminEditButton
                 className="section-edit"
                 onClick={() => {
                     setNotice('');
@@ -46,7 +46,7 @@ export default function HomePage() {
                 }}
             >
                 {labels[area]} 수정
-            </button>
+            </AdminEditButton>
         );
     }
 

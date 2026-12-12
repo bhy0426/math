@@ -36,7 +36,9 @@ export default function PageEditor({ slug, heading, fallback, onClose, onSaved }
                 {fallback}
                 <aside className="page-editor-tools">
                     <p role="status">{error || '편집할 내용을 불러오는 중…'}</p>
-                    <button onClick={onClose}>닫기</button>
+                    <button type="button" className="admin-edit" onClick={onClose}>
+                        닫기
+                    </button>
                 </aside>
             </>
         );
@@ -133,7 +135,9 @@ function PageEditing({ page, content, onClose, onSaved }) {
     function tools(inserter = null) {
         return (
             <aside className="page-editor-tools" aria-label="페이지 편집 도구">
-                <strong>{preview ? '미리보기 · 아직 저장되지 않았습니다' : '페이지 편집'}</strong>
+                <strong className="admin-caption">
+                    관리자 · {preview ? '미리보기 · 아직 저장되지 않았습니다' : '페이지 편집 중'}
+                </strong>
                 <Toolbar label="페이지 편집 작업">
                     <ToolbarGroup>
                         {!preview && inserter}
@@ -217,9 +221,9 @@ function PageEditing({ page, content, onClose, onSaved }) {
                         }}
                     />
                 )}
-                <button type="button" disabled>
-                    {preview ? '미리보기' : '편집 중'}
-                </button>
+                <span role="status" className="admin-caption">
+                    관리자 · {preview ? '미리보기' : '편집 중'}
+                </span>
             </div>
             <p />
             {preview ? (

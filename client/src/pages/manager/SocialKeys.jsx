@@ -67,7 +67,11 @@ export default function SocialKeys({ access, providers, refresh }) {
                                 >
                                     {label} 키 조회
                                 </button>
-                                <button type="button" onClick={() => start(key, 'save')}>
+                                <button
+                                    type="button"
+                                    className="action-primary"
+                                    onClick={() => start(key, 'save')}
+                                >
                                     {label} 키 {configured ? '수정' : '등록'}
                                 </button>
                             </div>

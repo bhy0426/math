@@ -41,6 +41,7 @@ export default function GroupManager() {
             <h3>그룹 생성·배정</h3>
             <p role="status">{action.message || groups.error}</p>
             <Form
+                className="manage-row"
                 busy={action.busy}
                 onSubmit={(form, element) => action.run(() => createGroup(form, element))}
             >
@@ -64,6 +65,7 @@ export default function GroupManager() {
             {selectedGroup && (
                 <>
                     <Form
+                        className="manage-row"
                         key={selectedGroup.id + ':' + selectedGroup.name}
                         busy={action.busy}
                         onSubmit={(form) =>
@@ -144,6 +146,7 @@ function GroupStudents({ group, onSave, busy }) {
                 <Pagination list={members} />
                 <button
                     type="button"
+                    className="action-primary"
                     disabled={disabled || (!addUserIds.length && !removeUserIds.length)}
                     onClick={() => onSave({ addUserIds, removeUserIds })}
                 >

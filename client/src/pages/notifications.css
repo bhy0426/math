@@ -161,17 +161,26 @@
 }
 
 /* 관리자 독립 쪽지 발송 */
-.message-composer .message-audience legend {
-    font-weight: 650;
+.message-composer .message-audience {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    max-width: 560px;
 }
-.message-composer .message-audience label,
-.message-composer .message-recipients label {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    max-width: 100%;
-    margin: 6px 18px 6px 0;
-    overflow-wrap: anywhere;
+.message-composer .message-audience legend {
+    grid-column: 1 / -1;
+    margin-block: 0 2px;
+}
+.message-composer .message-audience label {
+    justify-content: center;
+}
+.message-composer .message-recipients .selection-list {
+    margin: 0;
+}
+@media (max-width: 540px) {
+    .message-composer .message-audience label {
+        padding-inline: 2px;
+        gap: 4px;
+        font-size: 13px;
+    }
 }
 .message-composer p {
     color: var(--muted);
@@ -183,19 +192,15 @@
     background: var(--surface);
     border-block: 1px solid var(--light-line);
 }
-.message-recipients .section-toolbar {
-    margin: 0;
-    padding-bottom: 0;
+.message-recipients .pagination {
+    margin-bottom: 0;
 }
-.page--manager form.message-composer input[name='title'] {
-    display: block;
-    width: 100%;
-    max-width: 100%;
-    margin: 4px 0 0;
+.page--manager form.message-composer .field {
+    max-width: none;
 }
-.message-composer textarea {
+.message-composer .field textarea {
     min-height: 180px;
-    margin-top: 4px;
+    margin-top: 0;
     resize: vertical;
 }
 .message-composer .message-send {
@@ -209,8 +214,6 @@
 .message-composer .message-send button {
     margin: 0;
     padding: 8px 20px;
-    background: var(--accent);
-    border-color: var(--accent);
     font-size: 14px;
 }
 

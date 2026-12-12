@@ -5,6 +5,7 @@ import GroupManager from './GroupManager';
 import MemberManager from './MemberManager';
 import MemberSettings from './MemberSettings';
 import MessageComposer from './MessageComposer';
+import './manager.css';
 import { managerNavigation, managerTabPath } from './navigation';
 
 export default function ManagerPage() {

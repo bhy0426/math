@@ -32,25 +32,29 @@ export default function MemberManager() {
         <section>
             <h3>회원 승인·정지</h3>
             <p role="status">{action.message || membersList.error || roleList.error}</p>
-            <Field
-                label="회원"
-                as="select"
-                value={member?.id || ''}
-                onChange={(event) => setMemberId(event.target.value)}
-            >
-                {members.map((user) => (
-                    <option key={user.id} value={user.id}>
-                        {memberLabel(user, fields)} — {states[user.status]}
-                    </option>
-                ))}
-            </Field>
-            <Pagination list={membersList} />
+            <div className="member-picker">
+                <Field
+                    label="회원"
+                    as="select"
+                    value={member?.id || ''}
+                    onChange={(event) => setMemberId(event.target.value)}
+                >
+                    {members.map((user) => (
+                        <option key={user.id} value={user.id}>
+                            {memberLabel(user, fields)} — {states[user.status]}
+                        </option>
+                    ))}
+                </Field>
+                <Pagination list={membersList} />
+            </div>
             {member && (
                 <>
-                    <p>
+                    <p className="member-identity">
+                        <span data-status={member.status}>{states[member.status]}</span>
                         회원 번호: {member.id} · 역할: {member.roleName}
                     </p>
                     <Form
+                        className="manage-row"
                         key={`profile-${member.id}:${JSON.stringify(fields)}:${JSON.stringify([member.username, member.nickname])}`}
                         busy={action.busy || !fieldsReady}
                         onSubmit={(form) =>
@@ -91,34 +95,47 @@ export default function MemberManager() {
                             }
                         />
                     )}
-                    <DeleteButton
-                        key={`delete-${member.id}`}
-                        disabled={action.busy || member.id === currentUser.id}
-                        onDelete={() =>
-                            action.run(async () => {
-                                const result = await api('DELETE', `/manager/users/${member.id}`);
-                                setMemberId('');
-                                membersList.reload();
-                                return result;
-                            })
-                        }
-                    >
-                        회원 계정 삭제
-                    </DeleteButton>
-                </>
-            )}
-            {member && member.id !== currentUser.id && (
-                <>
-                    {member.status !== 'active' && (
-                        <button disabled={action.busy} onClick={() => changeStatus('active')}>
-                            {member.status === 'pending' ? '가입 승인' : '정지 해제'}
-                        </button>
-                    )}
-                    {member.status !== 'suspended' && (
-                        <button disabled={action.busy} onClick={() => changeStatus('suspended')}>
-                            정지
-                        </button>
-                    )}
+                    <div className="account-actions">
+                        {member.id !== currentUser.id && (
+                            <>
+                                {member.status !== 'active' && (
+                                    <button
+                                        className="action-primary"
+                                        disabled={action.busy}
+                                        onClick={() => changeStatus('active')}
+                                    >
+                                        {member.status === 'pending' ? '가입 승인' : '정지 해제'}
+                                    </button>
+                                )}
+                                {member.status !== 'suspended' && (
+                                    <button
+                                        className="action-caution"
+                                        disabled={action.busy}
+                                        onClick={() => changeStatus('suspended')}
+                                    >
+                                        정지
+                                    </button>
+                                )}
+                            </>
+                        )}
+                        <DeleteButton
+                            key={`delete-${member.id}`}
+                            disabled={action.busy || member.id === currentUser.id}
+                            onDelete={() =>
+                                action.run(async () => {
+                                    const result = await api(
+                                        'DELETE',
+                                        `/manager/users/${member.id}`,
+                                    );
+                                    setMemberId('');
+                                    membersList.reload();
+                                    return result;
+                                })
+                            }
+                        >
+                            회원 계정 삭제
+                        </DeleteButton>
+                    </div>
                 </>
             )}
             {member?.status === 'active' && !member.canManage && (
@@ -139,7 +156,7 @@ function MemberRole({ currentRoleId, roles, busy, onSave }) {
     const current = String(currentRoleId);
     const [roleId, setRoleId] = useState(current);
     return (
-        <Form busy={busy} onSubmit={() => onSave(roleId)}>
+        <Form className="manage-row" busy={busy} onSubmit={() => onSave(roleId)}>
             <Field
                 label="회원 역할"
                 as="select"

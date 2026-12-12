@@ -127,28 +127,30 @@ function LectureSelection({ courseId, groupId, userIds, canGrant, action, disabl
             busy={disabled || selection.busy}
             onSubmit={(form) => apply('grant', form.get('expiresAt'))}
         >
-            <fieldset>
+            <fieldset className="selection-list">
                 <legend>권한을 바꿀 강의</legend>
                 <p role="status">{selection.message || list.error}</p>
                 <button type="button" onClick={toggleAll} disabled={!list.data}>
                     {allSelected ? '강의 전체 해제' : '강의 전체 선택'}
                 </button>
-                {lectures.map((item) => (
-                    <label key={item.id}>
-                        <input
-                            type="checkbox"
-                            checked={selected.has(item.id)}
-                            onChange={(event) =>
-                                setLectureIds(
-                                    event.target.checked
-                                        ? [...lectureIds, item.id]
-                                        : lectureIds.filter((id) => id !== item.id),
-                                )
-                            }
-                        />{' '}
-                        {item.title}
-                    </label>
-                ))}
+                <div className="selection-grid">
+                    {lectures.map((item) => (
+                        <label key={item.id}>
+                            <input
+                                type="checkbox"
+                                checked={selected.has(item.id)}
+                                onChange={(event) =>
+                                    setLectureIds(
+                                        event.target.checked
+                                            ? [...lectureIds, item.id]
+                                            : lectureIds.filter((id) => id !== item.id),
+                                    )
+                                }
+                            />{' '}
+                            {item.title}
+                        </label>
+                    ))}
+                </div>
             </fieldset>
             <Pagination list={list} label="강의 페이지" />
             <Field label="시청 만료일 (비우면 기본 기간)" name="expiresAt" type="datetime-local" />

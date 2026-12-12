@@ -1,0 +1,407 @@
+/* 업무 화면의 공통 조작 요소. 상단 메뉴·소셜 로그인·편집기는 고유 스타일을 쓴다. */
+:where(.page-content, .page-heading, dialog, .home > [role='alert']) {
+    button:not(
+        :where(
+            .admin-edit,
+            .table-link,
+            .social-action,
+            .notification-list *,
+            .notification-actions *,
+            .components-button
+        )
+    ),
+    summary,
+    input::file-selector-button {
+        --button-bg: #fff;
+        --button-line: #b9c7d8;
+        --button-text: #263e5a;
+        --button-hover: #f0f6ff;
+        --button-hover-line: var(--accent);
+        min-height: 36px;
+        margin: 3px 6px 3px 0;
+        padding: 7px 15px;
+        border: 1px solid var(--button-line);
+        border-radius: 4px;
+        background: var(--button-bg);
+        color: var(--button-text);
+        font:
+            600 14px/1.4 Pretendard,
+            sans-serif;
+        letter-spacing: -0.25px;
+        word-break: keep-all;
+        overflow-wrap: anywhere;
+        cursor: pointer;
+        transition:
+            background-color 0.13s,
+            border-color 0.13s;
+
+        &:hover:not(:disabled) {
+            background: var(--button-hover);
+            border-color: var(--button-hover-line);
+        }
+        &:active:not(:disabled) {
+            box-shadow: inset 0 0 0 1px var(--button-hover-line);
+        }
+        &:disabled {
+            opacity: 1;
+            background: #f2f5f8;
+            color: #68778a;
+            border-color: #dce3ec;
+            cursor: not-allowed;
+        }
+    }
+    form button:not([type='button']),
+    button.action-primary,
+    button[aria-pressed='true']:not(.admin-edit) {
+        --button-bg: var(--accent);
+        --button-line: var(--accent);
+        --button-text: #fff;
+        --button-hover: #064897;
+        --button-hover-line: #064897;
+    }
+    button.action-caution {
+        --button-line: #d9c3a9;
+        --button-text: #844300;
+        --button-hover: #fff6e9;
+        --button-hover-line: #b46914;
+    }
+    button.action-danger {
+        --button-line: #e3bcc0;
+        --button-text: #af2936;
+        --button-hover: #fff2f3;
+        --button-hover-line: #bc3341;
+    }
+    button.action-confirm {
+        --button-bg: #b42332;
+        --button-line: #b42332;
+        --button-text: white;
+        --button-hover: #931829;
+        --button-hover-line: #931829;
+    }
+    summary {
+        display: inline-flex;
+        align-items: center;
+        gap: 12px;
+        box-sizing: border-box;
+        list-style: none;
+    }
+    summary::-webkit-details-marker {
+        display: none;
+    }
+    summary::after {
+        content: '';
+        width: 7px;
+        height: 7px;
+        border: solid currentColor;
+        border-width: 0 1.5px 1.5px 0;
+        transform: translateY(-2px) rotate(45deg);
+    }
+    details[open] > summary::after {
+        transform: translateY(2px) rotate(225deg);
+    }
+    summary:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
+    }
+}
+
+.page-content {
+    input:not([type='checkbox'], [type='radio']),
+    select,
+    textarea {
+        padding: 7px 11px;
+        min-height: 36px;
+        border-radius: 4px;
+        font-size: 14px;
+        line-height: 1.45;
+        &:hover:enabled {
+            border-color: #849cb7;
+        }
+        &:focus {
+            border-color: var(--accent);
+        }
+        &:disabled {
+            background-color: var(--surface);
+            color: var(--muted);
+        }
+    }
+    select {
+        appearance: none;
+        padding-right: 36px;
+        background: #fff
+            url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m3 6 5 5 5-5' stroke='%23263e5a' stroke-width='1.6' fill='none'/%3E%3C/svg%3E")
+            no-repeat right 11px center;
+        text-overflow: ellipsis;
+        cursor: pointer;
+    }
+    .field input[type='file'] {
+        border: 0;
+        padding: 0;
+        color: var(--muted);
+    }
+    input::file-selector-button {
+        margin: 0 10px 0 0;
+    }
+    .field {
+        font-size: 14px;
+        font-weight: 600;
+        color: #34465e;
+    }
+    .field :is(input, select, textarea) {
+        font-weight: 400;
+        color: var(--ink);
+    }
+    .field textarea,
+    .field input:not([type='checkbox'], [type='radio']) {
+        display: block;
+        width: 100%;
+        margin: 6px 0 0;
+    }
+    .field input[type='number'] {
+        max-width: 210px;
+    }
+    .search-form .field input {
+        margin: 0;
+    }
+    .field input[type='checkbox']:not([role='switch']) {
+        order: -1;
+    }
+    .field:where(:has(input[type='checkbox'])) {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: fit-content;
+        cursor: pointer;
+    }
+    label:has(:disabled) {
+        cursor: not-allowed;
+    }
+
+    /* 실제 입력 요소에 표시를 그려 키보드 선택·폼 전송을 그대로 유지한다. */
+    input:is([type='checkbox'], [type='radio']):where(:not([role='switch'])) {
+        appearance: none;
+        display: inline-grid;
+        place-items: center;
+        flex: none;
+        width: 17px;
+        height: 17px;
+        margin: 0;
+        border: 1px solid #92a6bc;
+        border-radius: 3px;
+        background: #fff;
+        cursor: inherit;
+        &:checked {
+            background: var(--accent);
+            border-color: var(--accent);
+        }
+        &:disabled {
+            cursor: not-allowed;
+            opacity: 0.55;
+        }
+    }
+    input[type='checkbox']:where(:not([role='switch'])):checked::after {
+        content: '';
+        width: 4px;
+        height: 9px;
+        border: solid #fff;
+        border-width: 0 2px 2px 0;
+        transform: translateY(-1px) rotate(45deg);
+    }
+    input[type='radio'] {
+        border-radius: 50%;
+        &:checked {
+            box-shadow: inset 0 0 0 3px #fff;
+        }
+    }
+}
+
+/* 지원하는 브라우저에서 선택 목록까지 같은 서식을 사용한다. */
+@supports (appearance: base-select) {
+    .page-content select,
+    .page-content select::picker(select) {
+        appearance: base-select;
+    }
+    .page-content select::picker-icon {
+        display: none;
+    }
+    .page-content select::picker(select) {
+        margin-block: 4px;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        max-height: min(340px, 48vh);
+        box-shadow: 0 6px 20px #1420311a;
+    }
+    .page-content option {
+        font:
+            400 14px/1.5 Pretendard,
+            sans-serif;
+        padding: 9px 12px;
+        cursor: pointer;
+        overflow-wrap: anywhere;
+    }
+    .page-content option:hover {
+        background: var(--surface);
+    }
+    .page-content option:checked {
+        background: #edf5ff;
+        color: var(--accent);
+        font-weight: 650;
+    }
+}
+
+.registration-check {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: end;
+    margin-block: 14px;
+}
+.registration-check :is(.field, button) {
+    margin: 0;
+}
+.registration-check [role='status'] {
+    grid-column: 1 / -1;
+}
+
+.pagination {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin: 14px 0;
+    color: var(--accent);
+    font-size: 14px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+}
+.pagination button {
+    display: inline-flex;
+    gap: 9px;
+    align-items: center;
+    padding-inline: 12px;
+    margin: 0;
+    font-size: 13px;
+}
+.pagination button:first-child::before,
+.pagination button:last-child::after {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: rotate(-45deg);
+}
+.pagination button:first-child::before {
+    transform: rotate(135deg);
+}
+
+@media (max-width: 680px) {
+    .page-content
+        :is(button, summary):not(.table-link, .notification-list *, .notification-actions *) {
+        min-height: 40px;
+    }
+}
+@media (forced-colors: active) {
+    .page-content input:is([type='checkbox'], [type='radio']),
+    .page-content select {
+        appearance: auto;
+        background-image: none;
+    }
+    .page-content input::after {
+        display: none;
+    }
+}
+
+/* 관리자 편집 도구는 수강생 화면과 구분한다. */
+:root {
+    --tool-ink: #24252d;
+    --tool-mark: #ffd052;
+}
+button.admin-edit,
+.admin-caption {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 8px 12px;
+    min-height: 36px;
+    border: 1px solid var(--tool-ink);
+    border-radius: 3px;
+    background: var(--tool-ink);
+    color: white;
+    font:
+        650 13px/1.3 Pretendard,
+        sans-serif;
+    letter-spacing: -0.2px;
+    white-space: nowrap;
+}
+button.admin-edit > span {
+    font: inherit;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding-right: 10px;
+    border-right: 1px solid #ffffff54;
+    color: var(--tool-mark);
+}
+button.admin-edit:hover {
+    background: #393b46;
+    border-color: #393b46;
+}
+button.admin-edit[aria-pressed='true'] {
+    background: var(--tool-mark);
+    color: var(--tool-ink);
+    & > span {
+        color: inherit;
+        border-color: #24252d55;
+    }
+    &:hover {
+        background: #ffdf84;
+    }
+}
+.section-toolbar:has(.admin-edit[aria-pressed='true']) {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: #fffaf0;
+    border-block-color: var(--tool-ink);
+    padding-inline: 12px;
+}
+.page-content details > summary {
+    --button-line: var(--tool-ink);
+    --button-text: var(--tool-ink);
+    --button-hover: #fff5d5;
+    --button-hover-line: var(--tool-ink);
+    border-left: 5px solid var(--tool-mark);
+}
+.admin-caption {
+    display: inline-flex;
+    white-space: normal;
+    color: var(--tool-mark);
+    border-left: 4px solid var(--tool-mark);
+}
+
+.page-editor-tools .admin-caption {
+    display: flex;
+    width: fit-content;
+    margin-bottom: 8px;
+}
+.page-content .table-scroll + button.action-primary {
+    margin-block: 12px 20px;
+}
+@media (max-width: 680px) {
+    button.admin-edit {
+        font-size: 12px;
+        gap: 7px;
+        padding-inline: 9px;
+    }
+    button.admin-edit > span {
+        gap: 4px;
+        padding-right: 7px;
+    }
+    .page-heading {
+        flex-wrap: wrap;
+    }
+}

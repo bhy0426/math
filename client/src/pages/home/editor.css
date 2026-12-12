@@ -2,7 +2,6 @@
 .home-region {
     position: relative;
 }
-.home .section-edit,
 .home .section-editor button,
 .home .upload-option {
     margin: 0;
@@ -22,7 +21,15 @@
     z-index: 1;
     box-shadow: 0 1px 5px #1c355322;
 }
+.home-region:has(.home-shortcuts + .section-edit) {
+    padding-top: 38px;
+}
+.home-region .home-shortcuts + .section-edit {
+    top: 2px;
+    right: 0;
+}
 .home-list-heading {
+    flex-wrap: wrap;
     gap: 14px;
 }
 .home-list-heading a {
@@ -32,7 +39,6 @@
 .home-list-heading h2 {
     overflow-wrap: anywhere;
 }
-.home .section-edit:hover,
 .home .section-editor button:hover:not(:disabled),
 .home .upload-option:hover {
     color: var(--accent);
@@ -41,7 +47,7 @@
 }
 .home .section-editor {
     border: 1px solid #c8d5e3;
-    border-top: 3px solid var(--accent);
+    border-top: 3px solid var(--tool-ink);
     background: #f6f9fc;
     margin: 0;
     padding: 18px 22px;
@@ -63,10 +69,6 @@
     color: #586a7f;
     margin-bottom: 16px;
 }
-.editor-caption strong {
-    color: #142840;
-    font-size: 18px;
-}
 .home .banner-order {
     margin-block: 10px;
 }
@@ -79,13 +81,13 @@
 }
 .home .section-editor button[aria-pressed='true'],
 .home .section-editor button[type='submit'] {
-    background: #084fb9;
-    color: #fff;
-    border-color: #084fb9;
+    background: var(--tool-ink);
+    color: white;
+    border-color: var(--tool-ink);
 }
 .home .section-editor button:not(:disabled)[type='submit']:hover {
-    background: #033d8e;
-    color: #fff;
+    background: var(--tool-mark);
+    color: var(--tool-ink);
 }
 .home .section-editor button:disabled {
     opacity: 0.45;
@@ -170,11 +172,7 @@
 }
 @media (max-width: 780px) {
     .home-region:has(.section-edit) {
-        padding-top: 36px;
-    }
-    .home .section-edit {
-        padding: 5px 8px;
-        font-size: 12px;
+        padding-top: 43px;
     }
     .home-region .section-edit {
         right: 0;
@@ -186,7 +184,6 @@
     }
     .home-list-heading {
         gap: 6px;
-        flex-wrap: wrap;
     }
     .home .shortcut-options > div {
         display: grid;

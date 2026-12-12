@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../shared/auth';
-import { Field, Form, Page, Pagination } from '../../shared/components';
+import { AdminEditButton, Field, Form, Page, Pagination } from '../../shared/components';
 import { usePagedResource, useResource } from '../../shared/hooks';
 import CourseEditor from './CourseEditor';
 import LectureEditor from './LectureEditor';
@@ -13,9 +13,13 @@ export default function CoursesPage() {
     const viewer = `${user.id}:${user.canManage}`;
     const editing = user.canManage && editMode;
     const editToggle = user.canManage && (
-        <button type="button" aria-pressed={editing} onClick={() => setEditMode(!editMode)}>
+        <AdminEditButton
+            title={editing ? '강좌·영상 편집 종료' : '강좌·영상 관리'}
+            aria-pressed={editing}
+            onClick={() => setEditMode(!editMode)}
+        >
             {editing ? '편집 모드 종료' : '편집 모드'}
-        </button>
+        </AdminEditButton>
     );
     return courseId ? (
         <CourseDetail

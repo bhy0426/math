@@ -51,6 +51,7 @@ a:hover {
 .social-actions .social-action {
     display: inline-block;
     box-sizing: border-box;
+    border-radius: 4px;
     min-width: 132px;
     padding: 9px 14px;
     margin: 0;
@@ -422,8 +423,6 @@ h4 {
     width: 100%;
     min-height: 44px;
     margin: 8px 0 0;
-    background: var(--accent);
-    border-color: var(--accent);
     font-size: 14px;
 }
 .page--login .login-links {
@@ -435,17 +434,6 @@ h4 {
 }
 .page--account {
     max-width: 760px;
-}
-.page--manager form {
-    margin-block: 16px;
-}
-.page--manager section section {
-    border-top: 1px solid var(--light-line);
-    padding-top: 20px;
-}
-.page--manager input:not([type='checkbox']):not([type='radio']),
-.page--manager select {
-    max-width: min(360px, 100%);
 }
 label {
     display: block;
@@ -470,29 +458,10 @@ select {
 }
 button {
     cursor: pointer;
-    margin: 3px 4px 3px 0;
-    padding: 4px 12px;
-    color: var(--ink);
-    background: #eee;
-    border: 1px solid #aaa;
-    border-radius: 0;
-    font-size: 12px;
-}
-button:where(:hover):not(:disabled):not(:where(.page-editor-tools *)) {
-    background: #e1e1e1;
 }
 button:disabled {
-    cursor: default;
+    cursor: not-allowed;
     opacity: 0.6;
-}
-form:not(:where(.site-search)) button:not([type='button']):not(:where(.page-editor-tools *)) {
-    color: #fff;
-    background: #666;
-    border-color: #666;
-}
-form:not(:where(.site-search))
-    button:not([type='button']):not(:disabled):hover:not(:where(.page-editor-tools *)) {
-    background: #444;
 }
 input[type='checkbox'],
 input[type='radio'] {
@@ -509,8 +478,7 @@ fieldset {
     margin: 0;
     min-width: 0;
 }
-label input:not([type='checkbox']):not([type='radio']),
-label select {
+:where(label input:not([type='checkbox'], [type='radio']), label select) {
     margin-left: 8px;
 }
 .page--form label input:not([type='checkbox']):not([type='radio']),

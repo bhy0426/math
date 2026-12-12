@@ -125,7 +125,6 @@ export default function BoardsPage() {
                                     defaultValue={selected?.content || ''}
                                     required
                                 />
-                                <button>저장</button>
                                 <Field
                                     label="공지 상단 고정"
                                     name="isPinned"
@@ -138,6 +137,7 @@ export default function BoardsPage() {
                                     type="checkbox"
                                     defaultChecked={Boolean(selected?.popup_enabled)}
                                 />
+                                <button>저장</button>
                                 <button type="button" onClick={reset}>
                                     새 공지
                                 </button>
