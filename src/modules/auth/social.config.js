@@ -1,6 +1,6 @@
 const crypto = require('node:crypto');
 
-// 키는 서버의 .env에서만 읽는다. 브라우저에는 설정 여부만 알려준다.
+// 공개 상태에는 설정 여부만 보낸다. 마스터 전용 재인증 처리는 manager에서 담당한다.
 const ENV_NAMES = {
     kakao: {
         clientId: 'KAKAO_REST_API_KEY',
@@ -14,11 +14,11 @@ const ENV_NAMES = {
     },
 };
 
-function socialConfig(provider) {
+function socialConfig(provider, env = process.env) {
     const names = ENV_NAMES[provider];
-    const clientId = process.env[names.clientId]?.trim();
-    const clientSecret = process.env[names.clientSecret]?.trim();
-    const redirectUri = process.env[names.redirectUri]?.trim();
+    const clientId = env[names.clientId]?.trim();
+    const clientSecret = env[names.clientSecret]?.trim();
+    const redirectUri = env[names.redirectUri]?.trim();
     let callback;
     try {
         callback = new URL(redirectUri);
@@ -48,4 +48,4 @@ function socialConfig(provider) {
 const kakaoConfig = () => socialConfig('kakao');
 const googleConfig = () => socialConfig('google');
 
-module.exports = { socialConfig, kakaoConfig, googleConfig };
+module.exports = { ENV_NAMES, socialConfig, kakaoConfig, googleConfig };

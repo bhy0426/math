@@ -4,7 +4,10 @@ const { hashPassword } = require('../src/modules/auth/password');
 const { migrate } = require('../database/migrate');
 const { ensureFieldDefaults } = require('../src/modules/user/member-fields.service');
 const { ensureProviderDefaults } = require('../src/modules/auth/login-options.service');
-const { initializeManagementPolicy } = require('../src/modules/manager/management-policy.service');
+const {
+    initializeManagementPolicy,
+    lockManagementPolicy,
+} = require('../src/modules/manager/management-policy.service');
 
 async function initialize() {
     const result = await migrate();
@@ -21,26 +24,36 @@ async function initialize() {
         defaults: { name: '학생', can_manage: false },
     });
     await initializeManagementPolicy();
+    await createInitialAdmin();
 }
 
+// 서버 운영자가 준비한 최초 계정만 마스터로 등록한다. 공개 회원가입과는 무관하다.
 async function createInitialAdmin() {
-    if (!process.env.ADMIN_EMAIL || !process.env.ADMIN_PASSWORD || (await User.count())) return;
-    const role = await Role.findOne({ where: { code: 'admin' } });
-    await User.create({
-        nickname: parseRequiredText(process.env.ADMIN_NICKNAME || '관리자', '닉네임', 80),
-        email: parseEmail(process.env.ADMIN_EMAIL),
-        username: process.env.ADMIN_USERNAME ? parseUsername(process.env.ADMIN_USERNAME) : null,
-        password_hash: await hashPassword(process.env.ADMIN_PASSWORD),
-        password_login_enabled: true,
-        role_id: role.id,
-        status: 'active',
+    const { ADMIN_USERNAME, ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_NICKNAME } = process.env;
+    if (!ADMIN_PASSWORD || (!ADMIN_EMAIL && !ADMIN_USERNAME)) return;
+    await sequelize.transaction(async (transaction) => {
+        const policy = await lockManagementPolicy(transaction);
+        if (policy.master_user_id !== null || (await User.count({ transaction }))) return;
+        const role = await Role.findOne({ where: { code: 'admin' }, transaction });
+        const admin = await User.create(
+            {
+                nickname: parseRequiredText(ADMIN_NICKNAME || '관리자', '닉네임', 80),
+                email: ADMIN_EMAIL ? parseEmail(ADMIN_EMAIL) : null,
+                username: ADMIN_USERNAME ? parseUsername(ADMIN_USERNAME) : null,
+                password_hash: await hashPassword(ADMIN_PASSWORD),
+                password_login_enabled: true,
+                role_id: role.id,
+                status: 'active',
+            },
+            { transaction },
+        );
+        await policy.update({ master_user_id: admin.id }, { transaction });
     });
 }
 
 module.exports = { initialize };
 if (require.main === module)
     initialize()
-        .then(createInitialAdmin)
         .then(() => console.log('Sequelize 매핑 준비 완료: 기존 데이터 유지'))
         .catch((error) => {
             console.error(error.original?.code || error.message);

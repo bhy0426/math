@@ -1,13 +1,21 @@
 // 화면은 이 함수로만 기존 Express API를 호출한다.
 export const sessionCheckEvent = 'mathsite:check-session';
 
-export async function api(method, path, body, { signal, idempotencyKey } = {}) {
+export async function api(
+    method,
+    path,
+    body,
+    { signal, idempotencyKey, privateRequest = false } = {},
+) {
     const multipart = body instanceof FormData;
     const response = await fetch('/api' + path, {
         method,
         credentials: 'same-origin',
         signal,
-        ...(path === '/auth/status' ? { cache: 'no-store' } : {}),
+        ...(privateRequest
+            ? { mode: 'same-origin', redirect: 'error', referrerPolicy: 'no-referrer' }
+            : {}),
+        ...(privateRequest || path === '/auth/status' ? { cache: 'no-store' } : {}),
         headers: {
             ...(body !== undefined && !multipart ? { 'Content-Type': 'application/json' } : {}),
             ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),

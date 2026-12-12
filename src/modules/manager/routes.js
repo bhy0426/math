@@ -4,10 +4,32 @@ const service = require('./service');
 const roles = require('./roles.service');
 const access = require('./lecture-access.service');
 const settings = require('./member-settings.service');
+const keys = require('./social-keys.service');
+const { appOrigin } = require('../auth/social-env');
 
 router.use(requireManagementAccess);
 router.use('/groups', require('./groups.routes'));
-router.get('/member-fields', async (req, res) => res.json(await settings.readSettings()));
+router.get('/member-fields', async (req, res) => {
+    const data = await settings.readSettings();
+    res.set('Cache-Control', 'no-store').json({
+        ...data,
+        keyAccess: await keys.accessFor(req.user.id),
+    });
+});
+
+router.use('/social-keys', (req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    const origin = appOrigin();
+    if (!origin || req.get('origin') !== origin || !req.is('application/json'))
+        return res.status(403).json({ message: '등록한 사이트에서 다시 시도하세요.' });
+    next();
+});
+router.post('/social-keys/:provider/reveal', async (req, res) =>
+    res.json(await keys.useKeys(req.account, req.params.provider, 'reveal', req.body)),
+);
+router.put('/social-keys/:provider', async (req, res) =>
+    res.json(await keys.useKeys(req.account, req.params.provider, 'save', req.body)),
+);
 router.patch('/member-fields', async (req, res) =>
     res.json(await settings.editFields(req.body, req.user.id)),
 );
@@ -16,7 +38,7 @@ router.get('/users/:userId', async (req, res) =>
     res.json({ user: await service.getUser(req.params.userId) }),
 );
 router.patch('/users/:userId', async (req, res) =>
-    res.json(await service.editUser(req.params.userId, req.body)),
+    res.json(await service.editUser(req.params.userId, req.body, req.user.id)),
 );
 router.get('/users/:userId/role', async (req, res) =>
     res.json(await service.userRole(req.params.userId)),

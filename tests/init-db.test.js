@@ -20,6 +20,14 @@ async function runInitDb({ userCount = 0, env = {} } = {}) {
         },
     };
     const created = [];
+    const transaction = {};
+    const policy = {
+        master_user_id: null,
+        async update(values, options) {
+            assert.equal(options.transaction, transaction);
+            this.master_user_id = values.master_user_id;
+        },
+    };
     const errors = [];
     let closed = false;
     let userCounts = 0;
@@ -27,6 +35,7 @@ async function runInitDb({ userCount = 0, env = {} } = {}) {
     const dependencies = {
         '../src/models': {
             sequelize: {
+                transaction: (run) => run(transaction),
                 async close() {
                     closed = true;
                 },
@@ -43,8 +52,10 @@ async function runInitDb({ userCount = 0, env = {} } = {}) {
                     userCounts += 1;
                     return userCount;
                 },
-                async create(account) {
+                async create(account, options) {
+                    assert.equal(options.transaction, transaction);
                     created.push(account);
+                    return { id: 42 };
                 },
             },
         },
@@ -55,6 +66,10 @@ async function runInitDb({ userCount = 0, env = {} } = {}) {
         '../src/modules/auth/login-options.service': { ensureProviderDefaults: async () => {} },
         '../src/modules/manager/management-policy.service': {
             initializeManagementPolicy: async () => {},
+            lockManagementPolicy: async (tx) => {
+                assert.equal(tx, transaction);
+                return policy;
+            },
         },
     };
 
@@ -71,7 +86,7 @@ async function runInitDb({ userCount = 0, env = {} } = {}) {
         console: { log() {}, error: (message) => errors.push(message) },
     });
     assert.ok(closed, '초기화가 끝나면 연결을 닫아야 한다.');
-    return { code: process.exitCode, created, errors, userCounts };
+    return { code: process.exitCode, created, errors, userCounts, master: policy.master_user_id };
 }
 
 describe('첫 관리자 초기화 스크립트 (DB 없이)', () => {
@@ -81,6 +96,7 @@ describe('첫 관리자 초기화 스크립트 (DB 없이)', () => {
         });
         assert.equal(result.code, 0, result.errors.join('\n'));
         assert.equal(result.created.length, 1);
+        assert.equal(result.master, 42);
         const admin = result.created[0];
         assert.equal(admin.nickname, '시험 관리자');
         assert.equal(admin.email, 'admin@example.test');
@@ -103,6 +119,7 @@ describe('첫 관리자 초기화 스크립트 (DB 없이)', () => {
         const result = await runInitDb({ userCount: 1 });
         assert.equal(result.code, 0);
         assert.equal(result.userCounts, 1);
+        assert.equal(result.master, null);
         assert.equal(result.created.length, 0);
     });
 
@@ -113,6 +130,19 @@ describe('첫 관리자 초기화 스크립트 (DB 없이)', () => {
             assert.equal(result.userCounts, 0);
             assert.equal(result.created.length, 0);
         }
+    });
+
+    it('서버 초기화에서 이메일 없이 아이디와 비밀번호로 첫 마스터를 등록한다', async () => {
+        const result = await runInitDb({ env: { ADMIN_USERNAME: 'admin', ADMIN_EMAIL: '' } });
+        assert.equal(result.master, 42);
+        assert.equal(result.created[0].username, 'admin');
+        assert.equal(result.created[0].email, null);
+    });
+    it('초기 관리자 비밀번호가 너무 짧으면 계정과 마스터 권한을 만들지 않는다', async () => {
+        const result = await runInitDb({ env: { ADMIN_PASSWORD: 'short' } });
+        assert.equal(result.code, 1);
+        assert.equal(result.created.length, 0);
+        assert.equal(result.master, null);
     });
 
     it('잘못된 닉네임을 거절하고 관리자 계정을 만들지 않는다', async () => {

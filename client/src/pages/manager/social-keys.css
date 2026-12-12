@@ -1,0 +1,36 @@
+.social-key-row {
+    padding: 16px 0;
+    border-top: 1px solid var(--light-line);
+}
+.social-key-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+.social-key-heading > div:first-child {
+    min-width: 0;
+}
+.social-key-heading code {
+    font-size: 13px;
+    overflow-wrap: anywhere;
+    user-select: all;
+}
+.social-key-editor {
+    margin-top: 10px;
+    padding: 14px 18px;
+    background: var(--surface);
+}
+.social-keys .social-key-editor form,
+.social-key-editor p {
+    margin: 0 0 8px;
+}
+.social-key-editor label input:not([type='checkbox']):not([type='radio']) {
+    display: block;
+    width: 100%;
+    margin: 3px 0 0;
+}
+.social-key-editor input[readonly] {
+    user-select: all;
+}

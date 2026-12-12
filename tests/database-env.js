@@ -17,6 +17,8 @@ process.env.MAIL_SETTINGS_FILE = path.join(
     require('node:os').tmpdir(),
     'mathsite-mail-test-' + require('node:crypto').randomUUID() + '.json',
 );
+// 테스트 스키마에서 운영자용 초기 계정 설정을 사용하지 않는다.
+delete process.env.ADMIN_PASSWORD;
 delete process.env.MASTER_USER_ID;
 delete process.env.HLS_DIR;
 delete process.env.DB_SSL_CA;

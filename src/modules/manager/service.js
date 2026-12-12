@@ -7,7 +7,7 @@ const profile = require('../user/service');
 const { getRole } = require('./roles.service');
 const { groupRevokeStatuses } = require('./groups.service');
 const { listPage } = require('../../shared/list-page');
-const { lockManagementPolicy } = require('./management-policy.service');
+const { isMaster, lockManagementPolicy } = require('./management-policy.service');
 const { canLogin, loginLinks, readLoginSettings } = require('../auth/login-options.service');
 
 async function getUser(value) {
@@ -58,8 +58,11 @@ async function listUsers(query = {}) {
         users: await Promise.all(page.users.map((user) => publicUser(user, fields))),
     };
 }
-async function editUser(userId, body) {
-    return profile.edit(parsePositiveInteger(userId), body, { validateAfterLookup: true });
+async function editUser(userId, body, actorId) {
+    const id = parsePositiveInteger(userId);
+    if (id !== actorId && (await isMaster(id)))
+        fail(403, '마스터의 회원 정보는 본인만 수정할 수 있습니다.');
+    return profile.edit(id, body, { validateAfterLookup: true });
 }
 async function userRole(value) {
     const account = await requireUser(value, { attributes: ['id', 'role_id'] });

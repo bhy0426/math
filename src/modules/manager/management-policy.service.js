@@ -4,6 +4,15 @@ const { canLogin, loginLinks, readLoginSettings } = require('../auth/login-optio
 
 const policyId = 1;
 
+async function isMaster(userId, options = {}) {
+    if (!userId) return false;
+    const policy = await ManagementPolicy.findByPk(policyId, {
+        ...options,
+        attributes: ['master_user_id'],
+    });
+    return policy?.master_user_id === userId;
+}
+
 async function lockManagementPolicy(transaction) {
     const policy = await ManagementPolicy.findByPk(policyId, {
         transaction,
@@ -39,4 +48,4 @@ async function initializeManagementPolicy(value = process.env.MASTER_USER_ID) {
     });
 }
 
-module.exports = { lockManagementPolicy, initializeManagementPolicy };
+module.exports = { isMaster, lockManagementPolicy, initializeManagementPolicy };

@@ -2,10 +2,11 @@ import { useAuth } from '../../shared/auth';
 import { api } from '../../shared/api';
 import { useAction, useResource } from '../../shared/hooks';
 import { Field, Form } from '../../shared/components';
+import SocialKeys from './SocialKeys';
 
 export default function MemberSettings() {
-    const { fields: enabledFields, providers, fieldsReady, reloadAuth } = useAuth();
-    const initial = useResource('/manager/member-fields');
+    const { user, fields: enabledFields, providers, fieldsReady, reloadAuth } = useAuth();
+    const initial = useResource('/manager/member-fields', user.id);
     const fields =
         enabledFields &&
         initial.data?.fields.map(({ key, label }) => ({
@@ -14,6 +15,12 @@ export default function MemberSettings() {
             enabled: enabledFields.some((field) => field.key === key),
         }));
     const action = useAction();
+    // 키만 바뀔 때는 저장 전인 로그인 사용 체크를 그대로 둔다.
+    const switches = providers.map(({ key, enabled }) => [key, enabled]);
+    function refreshSettings() {
+        initial.reload();
+        return reloadAuth();
+    }
     return (
         <section>
             <h3>로그인 설정</h3>
@@ -25,7 +32,7 @@ export default function MemberSettings() {
             </p>
             <p role="status">{action.message || initial.error}</p>
             <Form
-                key={JSON.stringify({ fields, providers })}
+                key={JSON.stringify({ fields, switches })}
                 busy={action.busy || !fieldsReady || !fields || providers.length !== 2}
                 onSubmit={(form) =>
                     action.run(async () => {
@@ -40,7 +47,7 @@ export default function MemberSettings() {
                             })),
                         });
                         try {
-                            await reloadAuth();
+                            await refreshSettings();
                         } catch (error) {
                             return {
                                 message: `설정은 저장했습니다. 회원 정보 갱신 실패: ${error.message}`,
@@ -83,6 +90,14 @@ export default function MemberSettings() {
                 <p>기존 회원의 마지막 로그인 수단을 없애는 변경은 저장할 수 없습니다.</p>
                 <button>항목 설정 저장</button>
             </Form>
+            {initial.data?.keyAccess && (
+                <SocialKeys
+                    key={user.id}
+                    access={initial.data.keyAccess}
+                    providers={initial.data.providers}
+                    refresh={refreshSettings}
+                />
+            )}
         </section>
     );
 }

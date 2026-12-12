@@ -1,5 +1,7 @@
 # API 목록
 
+HTTP 메서드와 전체 경로를 한 쌍으로 세면 **83개**다. 인증 7개, 카카오·구글 각 6개, 회원 본인 2개, 관리자 18개, 회원 그룹 6개, 강좌 6개, 강의 11개, Q&A 8개, 공지 7개, 페이지 6개다. `GET /health`와 정적 파일은 제외한다. 그룹과 페이지는 별도 표에 있다.
+
 회원의 브라우저는 `mathsite.sid` 세션 쿠키로 식별한다. 세션은 MySQL `web_sessions`에 4시간 동안 저장된다. 같은 DB와 `SESSION_SECRET`을 쓰는 서버는 재시작 후에도 유효한 쿠키를 인식한다. 로그아웃·회원 정지 후의 보호 API 요청은 기존 쿠키로도 차단된다.
 
 HTTPS 접속에서는 세션 쿠키에 `Secure`를 적용한다. 비밀번호 로그인 시도는 MySQL에 저장한다. 같은 회원의 아이디와 이메일은 횟수를 공유한다. 기본 한도는 60초 동안 8회이며, 초과하면 `429`와 `Retry-After`를 반환한다. 한도와 시간은 `LOGIN_ATTEMPT_LIMIT`과 `LOGIN_ATTEMPT_WINDOW_SECONDS`에서 바꿀 수 있다.
@@ -30,7 +32,7 @@ HTTPS 접속에서는 세션 쿠키에 `Secure`를 적용한다. 비밀번호 �
 - 본인과 관리자는 닉네임과 사용 중인 아이디를 수정할 수 있다.
 - `PATCH /api/manager/member-fields`는 `fields: [{key:"username",enabled:true},{key:"nickname",enabled:true}]`와 `providers: [{key:"kakao",enabled:true},{key:"google",enabled:true}]`를 받는다. 닉네임은 필수다. 이전 클라이언트가 providers를 생략하면 소셜 설정을 유지한다.
 - 연결 설정을 마친 소셜 공급자 하나 이상을 켜야 한다. 현재 관리자와 승인 대기·활성 회원의 마지막 로그인 수단을 끄면 409다. [설정 조합과 보호 규칙](social-login.md#관리자가-사용하는-체크-설정)
-- `GET /api/auth/fields`는 활성 `fields`, 전체 `providers`, `passwordLoginEnabled`를 반환한다. 관리자 전용 `GET /api/manager/member-fields`는 전체 항목과 공급자 설정을 반환한다.
+- `GET /api/auth/fields`는 활성 `fields`, 전체 `providers`, `passwordLoginEnabled`를 반환한다. `GET /api/manager/member-fields`는 전체 `fields`와 `providers`를 반환한다. 유효한 `APP_URL`을 설정한 서버에서 마스터에게만 `keyAccess: {publicKey, callbacks: {kakao, google}}`를 추가한다. 이 공개키는 요청 암호화용이며 두 응답 모두 OAuth 앱 ID·시크릿을 포함하지 않는다.
 - 비밀번호 찾기: 활성 /auth/kakao/recover 또는 /auth/google/recover → 공급자 callback → 서버의 5분 복구 세션. GET /api/auth/reset/status는 verified와 유효할 때 provider/revision을 반환한다. URL의 verified 값은 인증 근거가 아니다. 공급자 사용을 끄거나 정책 번호가 달라지면 기존 증명은 무효다.
 - `POST /api/auth/reset`에 `{password}`를 보낸다. 연결된 소셜 계정으로 복구 인증을 마친 세션이 필요하다. 성공하면 기존 로그인은 무효화된다.
 - 강좌: title, description, teacher, isPublished. 공개 상태 변경은 isPublished.
@@ -61,6 +63,7 @@ HTTPS 접속에서는 세션 쿠키에 `Secure`를 적용한다. 비밀번호 �
 | GET    | /api/auth/fields                                                | 공개·인증 검증                 | [src/modules/auth/routes.js](../src/modules/auth/routes.js)                         |
 | POST   | /api/auth/login                                                 | 공개·인증 검증                 | [src/modules/auth/routes.js](../src/modules/auth/routes.js)                         |
 | POST   | /api/auth/logout                                                | 공개·인증 검증                 | [src/modules/auth/routes.js](../src/modules/auth/routes.js)                         |
+| POST   | /api/auth/register/check                                        | 공개·닉네임 중복 확인          | [src/modules/auth/routes.js](../src/modules/auth/routes.js)                         |
 | GET    | /api/auth/reset/status                                          | 공개·인증 검증                 | [src/modules/auth/routes.js](../src/modules/auth/routes.js)                         |
 | POST   | /api/auth/reset                                                 | 같은 브라우저의 소셜 복구 인증 | [src/modules/auth/routes.js](../src/modules/auth/routes.js)                         |
 | GET    | /api/boards                                                     | 로그인                         | [src/modules/boards/routes.js](../src/modules/boards/routes.js)                     |
@@ -97,9 +100,11 @@ HTTPS 접속에서는 세션 쿠키에 `Secure`를 적용한다. 비밀번호 �
 | DELETE | /api/info/qna/:questionId/answer                                | 관리자                         | [src/modules/info/routes.js](../src/modules/info/routes.js)                         |
 | GET    | /api/manager/member-fields                                      | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
 | PATCH  | /api/manager/member-fields                                      | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
+| POST   | /api/manager/social-keys/:provider/reveal                       | 마스터·비밀번호 재확인         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
+| PUT    | /api/manager/social-keys/:provider                              | 마스터·비밀번호 재확인         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
 | GET    | /api/manager/users                                              | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
 | GET    | /api/manager/users/:userId                                      | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
-| PATCH  | /api/manager/users/:userId                                      | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
+| PATCH  | /api/manager/users/:userId                                      | 관리자 (마스터 정보는 본인만)  | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
 | GET    | /api/manager/users/:userId/role                                 | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
 | PATCH  | /api/manager/users/:userId/role                                 | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
 | PATCH  | /api/manager/users/:userId/status                               | 관리자                         | [src/modules/manager/routes.js](../src/modules/manager/routes.js)                   |
@@ -130,11 +135,24 @@ HTTPS 접속에서는 세션 쿠키에 `Secure`를 적용한다. 비밀번호 �
 
 ## 마스터 계정과 관리자 변경
 
-운영자가 비공개 .env의 MASTER_USER_ID에 기존 활성 관리자 회원 번호를 한 번 지정한다. 지정한 계정의 삭제·정지·승인 해제·관리 권한 회수는 409다. DB 외래키도 계정 삭제를 제한한다. 기존 회원 번호와 로그인 방식을 유지하며, 이미 등록된 마스터는 환경값만 바꿔 자동 교체하지 않는다.
+회원이 없고 마스터가 비어 있으면 초기화 과정에서 운영자가 준비한 첫 관리자를 생성해 마스터로 지정한다. 기존 회원이 있고 마스터가 없으면 `MASTER_USER_ID`로 로그인 가능한 활성 관리자 한 명을 지정한다. [초기화 조건](HANDOFF.md#마스터-계정-설정)
+
+마스터의 삭제·정지·승인 해제·관리 권한 회수는 409다. DB 외래키도 계정 삭제를 제한한다. 환경값을 바꿔 이미 지정한 마스터를 자동 교체할 수 없다.
 
 관리자 상태·역할·삭제 요청은 로그인 설정을 읽고, 관리 정책 행과 대상 회원 행을 순서대로 잠근다. 다른 활성 관리자에게 실제 로그인 수단이 있는지 확인해 마지막 관리자를 보호한다.
 
 `PATCH /api/manager/users/:userId/status`로 승인 대기 또는 정지 회원을 활성화할 때 사용 가능한 로그인 수단이 없으면 409를 반환한다. 회원 상태와 세션 버전은 유지된다. 기존 로그인 수단을 사용할 수 있게 설정한 다음 같은 요청을 다시 보낼 수 있다. 정상 처리의 상태 코드와 응답 형식은 기존과 같다.
+
+## 소셜 로그인 키 관리
+
+두 요청의 `:provider`는 `kakao` 또는 `google`이다. 마스터 세션과 요청마다 입력하는 MathSite 비밀번호가 필요하다. `Origin`은 `APP_URL`의 출처와 일치해야 한다. 운영은 HTTPS, 요청 형식은 `application/json`이다.
+
+아래는 암호화 전 입력이다. [공통 전송 모듈](../shared/key-envelope.mjs)의 `sealRequest(publicKey, provider, action, payload)`로 만든 `body`만 전송한다. 관리 설정 조회와 키 응답은 `Cache-Control: no-store`를 사용한다.
+
+- `POST /api/manager/social-keys/:provider/reveal`은 `reveal`과 `{password}`를 사용한다. 200 응답을 같은 요청의 `open`으로 열면 `{clientId, clientSecret}`을 얻는다. 등록이 미완료면 404다.
+- `PUT /api/manager/social-keys/:provider`는 `save`와 `{password, clientId, clientSecret, revision}`을 사용한다. `revision`은 관리 설정에서 해당 공급자의 값이다. 성공 시 200과 `{message, configured: true, revision}`을 반환한다. 같은 키를 다시 저장해도 버전은 1 증가하며 로그인 사용 체크는 유지된다.
+
+형식 오류·시각 차이 2분 초과는 400, 미로그인은 401, 권한·비밀번호·출처 불일치는 403이다. 요청 재사용, 버전·파일 충돌, 마지막 로그인 수단을 잃는 앱 ID 변경은 409, 시도 한도 초과는 429다. [등록과 검증](social-login.md#마스터의-키-관리)
 
 ## 영상 응답
 
@@ -169,4 +187,4 @@ Cloudflare는 요청 하나를 100MB까지만 받는다. 그래서 화면은 큰
 | POST   | `/api/pages/media`           | multipart file, 선택 title·alt·caption                                        | 201 사진 ID, URL, MIME, 가로·세로, 크기별 주소                     |
 | GET    | `/api/pages/media/:filename` | 서버가 발급한 파일명                                                          | 200 이미지 바이너리                                                |
 
-화면 식별자는 home, info, courses, boards, login, register다. 기존 사진 주소 `/wp-content/uploads/…`도 같은 Express가 읽기 전용으로 제공한다. [API 시험](../tests/pages.test.js) · [이관 시험](../tests/page-migration.test.js)
+본문 화면 식별자는 `home`, `info`, `courses`, `boards`, `login`, `register`다. 같은 경로의 `home-sections`는 메인 배너·바로가기·목록 설정용이다. 공개 조회는 `{sections, revision}`을 반환하고 저장은 `title`을 `메인 영역`, `status`를 `publish`로 지정해 `content`에 설정 JSON 문자열을 보낸다. 기존 사진 주소 `/wp-content/uploads/…`도 같은 Express가 읽기 전용으로 제공한다. [API 시험](../tests/pages.test.js) · [이관 시험](../tests/page-migration.test.js)

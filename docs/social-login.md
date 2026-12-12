@@ -14,48 +14,43 @@
 | 켬        | 미완료         | 버튼은 `(준비 중)`으로 표시하고 누를 수 없게 한다. 관리 화면에서 연결 설정 필요를 안내한다. 인증 요청은 503이다. |
 | 켬        | 완료           | 같은 기능을 카카오/구글의 기존 인증 경로로 이용한다.                                                             |
 
-신규 가입은 소셜 인증을 마친 뒤 닉네임 하나를 입력한다. 기존 회원의 마지막 로그인 수단을 없애거나, 실제 연결을 마친 소셜 공급자를 모두 끄는 변경은 409로 거절한다. 설정 실패 시 개별 항목이 따로 저장되지 않는다.
+신규 가입은 소셜 인증 뒤 닉네임만 받는다. 사용 가능한 소셜 공급자가 하나라도 있으면 체크 변경으로 모두 끌 수 없다. 승인 대기·활성 회원의 마지막 로그인 수단이 사라지는 변경도 409로 거절한다.
 
-진행 중인 인증·가입·복구 증명은 소셜 공급자 설정의 변경 번호를 확인한다. 해당 공급자를 껐다 켜면 다시 인증해야 한다. 서버는 외부 공급자 응답을 받은 뒤 저장 직전에 정책을 다시 확인한다.
+## 마스터의 키 관리
+
+1. [마스터 계정을 준비](HANDOFF.md#마스터-계정-설정)하고 `APP_URL`과 같은 출처로 접속한다. 운영은 HTTPS, 개발은 로컬 루프백 주소에서만 HTTP를 쓴다. 마스터와 유효한 `APP_URL`이 있어야 **학원 관리 → 가입·로그인 설정 → 소셜 로그인 키 관리**가 보인다.
+2. 공급자 콘솔에서 앱을 준비하고 화면에 표시된 리디렉션 URI를 그대로 등록한다. 카카오는 `/auth/kakao/callback`, 구글은 `/auth/google/callback`을 사용한다. 앱을 만들거나 공급자에게 키를 발급받는 작업은 각 콘솔에서 한다.
+3. **키 등록** 또는 **키 수정**을 눌러 아래 두 값과 MathSite 마스터 비밀번호를 입력한다. 로그인 사용 체크는 따로 저장한다.
+4. **키 조회**도 매번 마스터 비밀번호를 다시 확인한다. 조회한 값은 요청 시작부터 최대 20초 동안 보이고 창이나 탭을 벗어나면 닫힌다. 비밀번호 확인 실패는 같은 회원의 로그인 시도 한도에 포함된다.
+
+| 공급자                                    | Client ID                              | Client Secret          |
+| ----------------------------------------- | -------------------------------------- | ---------------------- |
+| [카카오](https://developers.kakao.com/)   | REST API 키 `KAKAO_REST_API_KEY`       | `KAKAO_CLIENT_SECRET`  |
+| [구글](https://console.cloud.google.com/) | 웹 앱 클라이언트 ID `GOOGLE_CLIENT_ID` | `GOOGLE_CLIENT_SECRET` |
+
+Client ID는 공급자의 인증 화면으로 이동할 때 `client_id`로 전달하는 공개 식별자다. Client Secret은 서버가 인증 코드를 토큰으로 바꿀 때 사용하는 비밀값이다. 관리 화면이 처음 받는 `keyAccess.publicKey`는 키 관리 요청용 공개키다. 시크릿과 비밀번호는 화면 캡처·로그·문서에 남기지 않는다.
+
+### 저장 후 확인
+
+서버는 ID·시크릿과 `APP_URL`에서 만든 복귀 주소를 비공개 `.env`에 저장한다. 파일에는 평문으로 보관하므로 파일과 백업의 읽기 권한을 제한한다. DB에는 해당 공급자 설정의 `revision`을 올리고 커밋 후 현재 서버 프로세스에 반영한다. 이 프로세스는 재시작할 필요가 없다.
+
+같은 키를 다시 저장해도 해당 공급자에서 진행 중이던 가입·복구·인증은 처음부터 다시 시작한다. 앱 ID 교체 시 기존 연결이 새 앱으로 자동 이전되지 않는다. 마지막 로그인 수단을 잃는 회원이 있으면 저장이 거절된다. 설정 버전이나 파일 충돌로 409가 나오면 변경 내용을 확인한 뒤 화면을 다시 연다.
+
+화면의 **등록됨**은 설정 형식이 갖춰졌다는 의미다. 사용 체크를 켜고 실제 인증 화면에서 로그인과 복귀를 확인한다. [키 관리 API](API.md#소셜-로그인-키-관리)
 
 ## 코드를 수정할 때
 
-1. `client/src/shared/SocialProviders.jsx`: 4개 화면이 공유하는 소셜 버튼과 연결/가입 상태 조회. `auth.jsx`가 사용 설정을 공유하고 설정 저장·화면 이동·포커스·주기 확인 때 갱신한다.
-2. `client/src/pages/manager/MemberSettings.jsx`: 아이디 사용과 소셜 2항목을 같은 PATCH 요청으로 저장한다.
-3. `src/modules/manager/member-settings.service.js`: 입력 검증, 마지막 로그인 수단 보호, 설정의 원자적 저장을 담당한다.
-4. `src/modules/auth/login-options.service.js`: 켬/끔·연결 준비·정책 번호를 공통으로 읽고 인증 증명을 검사한다. 키·비밀값은 공개 응답에서 제외한다.
-5. `social.service.js`와 `auth/service.js`: 실제 소셜 인증·가입·비밀번호 복구가 위 정책을 다시 확인한다.
+1. [MemberSettings.jsx](../client/src/pages/manager/MemberSettings.jsx)와 [회원 설정 서비스](../src/modules/manager/member-settings.service.js)는 로그인 사용 체크와 마지막 수단 보호를 담당한다.
+2. [SocialKeys.jsx](../client/src/pages/manager/SocialKeys.jsx) → [공통 전송 모듈](../shared/key-envelope.mjs) → [키 관리 서비스](../src/modules/manager/social-keys.service.js) → [파일 저장](../src/modules/auth/social-env.js) 순으로 조회·저장을 따라간다.
+3. [로그인 옵션](../src/modules/auth/login-options.service.js)에서 사용 여부와 버전을 읽고 [소셜 인증](../src/modules/auth/social.service.js)과 [비밀번호 복구](../src/modules/auth/service.js)에서 다시 검증한다.
 
 기존 `member_fields` 테이블에 `kakao_login`, `google_login` 두 행과 `revision` 열을 사용한다. 기존 회원과 이메일 저장값은 보존된다. `users.password_login_enabled`는 사용자가 실제로 설정한 비밀번호인지 구분한다. 소셜 가입의 무작위 내부 해시를 로그인 가능한 비밀번호로 오판하지 않기 위한 값이다. 기존 회원의 값은 `null`로 보존하며, 소셜 연결이 있는 기존 회원은 비밀번호 로그인 또는 재설정을 성공해야 비밀번호 수단을 확인된 것으로 취급한다. 이 확인 전에는 마지막 소셜 로그인을 끄는 설정이 차단될 수 있다.
 
-모든 변경은 Sequelize 모델과 마이그레이션으로 처리하며 새 API 경로나 새 테이블은 추가하지 않는다. 외부 키는 기존 비공개 `.env`에 유지한다. 체크 설정이 외부 OAuth 앱을 생성하거나 키를 발급하지는 않는다.
-
 ## Google Cloud 준비
 
-실제 Google 계정 로그인에는 시연할 서버에 Google OAuth 클라이언트 설정이 필요하다.
+[Google Cloud 콘솔](https://console.cloud.google.com/)에서 프로젝트와 동의 화면을 준비하고 **웹 애플리케이션**용 OAuth 클라이언트를 발급받는다. 테스트 상태인 경우 사용할 테스트 계정을 등록한다. 승인된 리디렉션 URI에는 키 관리 화면에 표시된 구글 주소를 입력한다. 로컬과 운영의 주소가 다르면 각각 등록한다.
 
-1. [Google Cloud 콘솔](https://console.cloud.google.com/)에서 MathSite용 프로젝트를 선택하거나 준비한다.
-2. Google Auth Platform에서 앱 이름·지원 이메일 등 동의 화면 정보를 설정한다. 테스트 상태라면 사용할 테스트 계정을 등록한다.
-3. OAuth 클라이언트 유형을 **웹 애플리케이션**으로 준비한다.
-4. 승인된 리디렉션 URI에 아래 주소를 정확히 등록한다.
-
-```text
-https://math.cresero.com/auth/google/callback
-```
-
-5. NAS 서비스에서는 발급받은 값을 `/home/hayeon/MathSite/app/.env`에만 입력한다. PC의 이전 프로젝트 `.env`를 통째로 덮어쓰지 않는다.
-
-```dotenv
-GOOGLE_CLIENT_ID=본인_클라이언트_ID
-GOOGLE_CLIENT_SECRET=본인_클라이언트_비밀값
-GOOGLE_REDIRECT_URI=https://math.cresero.com/auth/google/callback
-```
-
-6. 서버를 재시작하고 관리 화면의 구글 로그인 사용을 켠다. 로그인 화면에서 구글 로그인 또는 내 정보에서 구글 연결을 확인한다. Windows 로컬에서는 `http://127.0.0.1:3000/auth/google/callback`을 개발자 콘솔에 추가하고 `.env`의 `GOOGLE_REDIRECT_URI`도 같은 값으로 설정한다.
-
-현재 구현은 서버의 인가 코드 방식이며 openid 식별자만 요구한다. 서버가 토큰을 교환한 뒤 Google userinfo의 `sub`로 계정을 구분한다. 이메일·이름을 받아 기존 계정과 자동 병합하지 않는다. 직접 제출한 ID 토큰을 디코딩해서 인증으로 쓰는 경로는 없다. state·PKCE로 인증 시작과 callback을 연결하고 토큰은 DB·프론트·로그에 저장하지 않는다.
-
-공식 문서: [웹 서버 OAuth](https://developers.google.com/identity/protocols/oauth2/web-server), [OpenID Connect와 sub](https://developers.google.com/identity/openid-connect/openid-connect).
+서버는 `openid` 범위로 인증하고 `state`와 PKCE를 확인한다. 토큰 교환 후 Google userinfo의 `sub`로 회원을 식별한다. 이메일이나 이름이 같아도 기존 회원과 자동 병합하지 않는다. [웹 서버 OAuth](https://developers.google.com/identity/protocols/oauth2/web-server) · [OpenID Connect와 sub](https://developers.google.com/identity/openid-connect/openid-connect)
 
 ## 공통 흐름
 
@@ -66,7 +61,7 @@ GOOGLE_REDIRECT_URI=https://math.cresero.com/auth/google/callback
 | 비밀번호 찾기  | `/auth/google/recover` 또는 `/auth/kakao/recover` | 연결된 활성 회원의 5분 복구 세션                     |
 | 신규 가입      | `POST /auth/{공급자}/register`                    | 공급자 인증 후 닉네임을 입력하면 승인 대기 학생 가입 |
 
-공급자별 설정·가입 필요·연결 여부는 `GET /auth/{공급자}/status`로 읽는다. 인증 시작·연결·복구·콜백·가입도 `/auth/{공급자}` 아래에 있다. 공통 인증 설정은 `GET /api/auth/fields`, 가입 닉네임 중복 확인은 `POST /api/auth/register/check`를 사용한다. 키·비밀값은 응답하지 않는다.
+`GET /auth/{공급자}/status`에서 공급자 설정 상태와 가입 필요·연결 여부를 읽는다. 공통 인증 설정은 `GET /api/auth/fields`, 가입 닉네임 중복 확인은 `POST /api/auth/register/check`에서 처리한다. 이 응답들은 OAuth 앱 ID와 시크릿을 포함하지 않는다.
 
 ## 실계정 확인 순서
 
@@ -78,8 +73,8 @@ GOOGLE_REDIRECT_URI=https://math.cresero.com/auth/google/callback
 
 비밀번호 복구는 내 정보에서 미리 연결한 소셜 계정의 인증을 요구한다.
 
-카카오는 [별도 설정](kakao-setup.md)을 본다. NAS에서는 HTTPS·실제 도메인 callback을 사용한다. 소셜 로그인도 같은 MySQL 세션 저장소를 사용한다. 같은 DB와 `SESSION_SECRET`으로 재시작하면 유효한 로그인 세션이 유지된다.
+소셜 로그인도 MySQL 세션 저장소를 사용한다. 같은 DB와 `SESSION_SECRET`으로 재시작하면 유효한 로그인 세션이 유지된다. 서버가 재시작되면 키 관리용 전송 공개키가 바뀌므로 열어 둔 설정 화면을 새로고침한다.
 
 ## 검증 범위
 
-Mocha는 공급자 모의 응답으로 닉네임 가입, 승인 대기, 기존 소셜 연결 보존, 공급자 설정 변경, 비밀번호 재설정을 확인한다. 2026-12-12 운영 상태 API에서 카카오는 사용 가능했고 구글은 OAuth 설정이 비어 있었다. 공급자 상태 조회와 실계정 로그인은 별도 확인이다.
+`npm run test:social`은 공급자 모의 응답으로 가입·연결·승인 대기·비밀번호 복구를 검사한다. `npm run test:social-keys`는 합성 키와 임시 설정 파일로 마스터 권한, 비밀번호 재확인, 키 조회·저장, 재전송과 설정 충돌 거절, 마지막 로그인 수단 보호를 검사한다. 두 시험 모두 실제 공급자 로그인은 별도로 확인해야 한다.

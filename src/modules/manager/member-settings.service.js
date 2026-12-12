@@ -111,4 +111,4 @@ async function editFields(body, actorId) {
     };
 }
 
-module.exports = { readSettings, editFields };
+module.exports = { readSettings, editFields, checkRemainingLogin };
