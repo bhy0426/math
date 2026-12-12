@@ -4,6 +4,7 @@ import { Page } from '../../shared/components';
 import GroupManager from './GroupManager';
 import MemberManager from './MemberManager';
 import MemberSettings from './MemberSettings';
+import MessageComposer from './MessageComposer';
 import { managerNavigation, managerTabPath } from './navigation';
 
 export default function ManagerPage() {
@@ -15,6 +16,7 @@ export default function ManagerPage() {
         <Page className="page--manager" title={active?.label || '학원 관리'}>
             {active?.id === 'members' && <MemberManager />}
             {active?.id === 'groups' && <GroupManager />}
+            {active?.id === 'messages' && <MessageComposer />}
             {active?.id === 'signup' && <MemberSettings />}
         </Page>
     );

@@ -155,18 +155,23 @@ export default function BoardsPage() {
 
 function SendNotification({ board }) {
     const action = useAction();
-    function send() {
-        const question = `저장된 ‘${board.title}’ 공지를 쪽지로 발송할까요?\n저장 전 수정 내용은 포함되지 않습니다.`;
-        const audience = '본인과 이미 받은 회원을 제외한 모든 활성 회원에게 보냅니다.';
+    function send(remind) {
+        const question = `저장된 ‘${board.title}’ 공지를 ${remind ? '다시 알릴까요?' : '쪽지로 발송할까요?'}\n저장 전 수정 내용은 포함되지 않습니다.`;
+        const audience = remind
+            ? '본인을 제외한 활성 회원에게 보냅니다. 읽거나 지운 공지 알림도 다시 표시됩니다.'
+            : '본인과 이미 받은 회원을 제외한 모든 활성 회원에게 보냅니다.';
         if (window.confirm(question + '\n' + audience)) {
-            action.run(() => api('POST', '/notifications', { boardId: board.id }));
+            action.run(() => api('POST', '/notifications', { boardId: board.id, remind }));
         }
     }
 
     return (
         <div className="notification-send">
-            <button type="button" disabled={action.busy} onClick={send}>
+            <button type="button" disabled={action.busy} onClick={() => send(false)}>
                 쪽지 발송
+            </button>
+            <button type="button" disabled={action.busy} onClick={() => send(true)}>
+                공지 재알림
             </button>
             <span role="status">{action.busy ? '보내는 중…' : action.message}</span>
         </div>

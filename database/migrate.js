@@ -1,5 +1,12 @@
 const { DataTypes, Op, fn, col, where } = require('sequelize');
-const { sequelize, User, Lecture, LectureAccess, SocialAccount } = require('../src/models');
+const {
+    sequelize,
+    User,
+    Lecture,
+    LectureAccess,
+    SocialAccount,
+    Notification,
+} = require('../src/models');
 const { videoStatuses } = require('../src/models/courses/lecture');
 const { migrateSocialAccounts } = require('./migrate-social-accounts');
 
@@ -65,6 +72,8 @@ async function migrate() {
     // 모델은 참조 대상(역할·회원·강좌)이 먼저 정의되어 있다.
     for (const model of Object.values(sequelize.models)) {
         if (model === User && tables.includes('users')) continue;
+        if (model === Notification && tables.includes('notifications'))
+            await prepareMessageReceipts(mapping);
         await model.sync();
     }
     await ensureAccessPeriodConstraint(mapping);
@@ -84,6 +93,23 @@ async function migrate() {
         { where: { video_file: { [Op.ne]: null }, video_status: 'NO_VIDEO' } },
     );
     return { duplicateNicknames, socialAccounts };
+}
+
+// 기존 공지 읽음 기록을 보존한다. 새 쪽지 원문 모델은 이 시점에 이미 준비되어 있다.
+async function prepareMessageReceipts(mapping) {
+    const columns = await mapping.describeTable('notifications');
+    if (!columns.message_id)
+        await mapping.addColumn('notifications', 'message_id', {
+            type: DataTypes.INTEGER.UNSIGNED,
+            allowNull: true,
+            references: { model: 'direct_messages', key: 'id' },
+            onDelete: 'CASCADE',
+        });
+    if (!columns.board_id.allowNull)
+        await mapping.changeColumn('notifications', 'board_id', {
+            type: DataTypes.INTEGER.UNSIGNED,
+            allowNull: true,
+        });
 }
 
 async function ensureAccessPeriodConstraint(mapping) {

@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../shared/auth';
 import { api } from '../shared/api';
 import { DeleteButton, Page, Pagination } from '../shared/components';
 import DropdownMenu from '../shared/DropdownMenu';
@@ -73,8 +74,14 @@ export function NotificationMenu() {
 }
 
 export default function NotificationsPage() {
+    const { user } = useAuth();
     return (
         <Page title="쪽지함">
+            {user.canManage && (
+                <Link className="compose-link" to="/manager?tab=messages">
+                    쪽지 발송
+                </Link>
+            )}
             <NotificationList />
         </Page>
     );
@@ -92,6 +99,7 @@ function NotificationList({ compact = false, onOpen }) {
     const action = useAction();
     const navigate = useNavigate();
     const pending = useRef(null);
+    const [opened, setOpened] = useState(null);
     useInboxRefresh(list.reload);
     useEffect(() => {
         onOpen?.();
@@ -108,6 +116,7 @@ function NotificationList({ compact = false, onOpen }) {
             if (controller.signal.aborted) return;
             if (method === 'DELETE') list.changePage(1);
             refreshInbox();
+            if (result.note) setOpened(result.note);
             if (result.boardId) {
                 navigate('/boards?boardId=' + result.boardId, {
                     state: { fromNotification: true },
@@ -121,8 +130,9 @@ function NotificationList({ compact = false, onOpen }) {
         <>
             <p role="status">{list.error || action.message || (!rows && '쪽지를 불러오는 중…')}</p>
             {rows?.length === 0 && <p className="notification-empty">받은 쪽지가 없습니다.</p>}
+            {opened && <MessageReader note={opened} close={() => setOpened(null)} />}
             <ul className="notification-list" aria-label="받은 쪽지">
-                {rows?.map(({ id, board, created_at, read_at }) => (
+                {rows?.map(({ id, board, note, created_at, read_at }) => (
                     <li key={id}>
                         <button
                             type="button"
@@ -133,7 +143,9 @@ function NotificationList({ compact = false, onOpen }) {
                             <span className="notification-state">
                                 {read_at ? '읽음' : '안 읽음'}
                             </span>
-                            <span className="notification-title">{board.title}</span>
+                            <span className="notification-title">
+                                {board ? '[공지] ' + board.title : note.title}
+                            </span>
                             <time dateTime={created_at}>
                                 {receivedAt.format(new Date(created_at))}
                             </time>
@@ -160,5 +172,30 @@ function NotificationList({ compact = false, onOpen }) {
             </div>
             {!compact && <Pagination label="쪽지 목록 페이지" list={list} disabled={action.busy} />}
         </>
+    );
+}
+
+function MessageReader({ note, close }) {
+    const dialog = useRef(null);
+    useEffect(() => {
+        dialog.current.showModal();
+    }, []);
+    return (
+        <dialog
+            className="message-reader"
+            ref={dialog}
+            aria-label="받은 쪽지"
+            onClose={close}
+            onKeyDown={(event) => {
+                if (event.key === 'Escape') event.stopPropagation();
+            }}
+        >
+            <h2>{note.title}</h2>
+            <time dateTime={note.created_at}>{receivedAt.format(new Date(note.created_at))}</time>
+            <p>{note.content}</p>
+            <button type="button" onClick={() => dialog.current.close()}>
+                닫기
+            </button>
+        </dialog>
     );
 }

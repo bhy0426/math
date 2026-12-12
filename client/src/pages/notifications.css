@@ -159,3 +159,96 @@
         column-gap: 8px;
     }
 }
+
+/* 관리자 독립 쪽지 발송 */
+.message-composer .message-audience legend {
+    font-weight: 650;
+}
+.message-composer .message-audience label,
+.message-composer .message-recipients label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    max-width: 100%;
+    margin: 6px 18px 6px 0;
+    overflow-wrap: anywhere;
+}
+.message-composer p {
+    color: var(--muted);
+    font-size: 14px;
+    margin-top: 4px;
+}
+.message-composer .message-recipients {
+    padding: 14px;
+    background: var(--surface);
+    border-block: 1px solid var(--light-line);
+}
+.message-recipients .section-toolbar {
+    margin: 0;
+    padding-bottom: 0;
+}
+.page--manager form.message-composer input[name='title'] {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    margin: 4px 0 0;
+}
+.message-composer textarea {
+    min-height: 180px;
+    margin-top: 4px;
+    resize: vertical;
+}
+.message-composer .message-send {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 14px;
+}
+.message-composer .message-send button {
+    margin: 0;
+    padding: 8px 20px;
+    background: var(--accent);
+    border-color: var(--accent);
+    font-size: 14px;
+}
+
+.compose-link {
+    display: block;
+    width: fit-content;
+    margin: 0 0 12px auto;
+    color: var(--accent);
+    font-weight: 650;
+}
+.message-reader {
+    width: min(480px, 92vw);
+    max-height: 80dvh;
+    padding: 24px;
+    text-align: left;
+    color: var(--ink);
+    font-size: 15px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.message-reader::backdrop {
+    background: rgb(8 23 49 / 38%);
+}
+.message-reader h2 {
+    margin: 0 0 5px;
+    font-size: 19px;
+}
+.message-reader time {
+    color: var(--muted);
+    font-size: 13px;
+}
+.message-reader p {
+    white-space: pre-wrap;
+    border-top: 1px solid var(--light-line);
+    padding-top: 18px;
+    line-height: 1.7;
+}
+.message-reader button {
+    display: block;
+    margin: 18px 0 0 auto;
+}

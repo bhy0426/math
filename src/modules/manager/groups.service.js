@@ -8,21 +8,16 @@ const {
     Lecture,
     LectureAccess,
 } = require('../../models');
-const { parsePositiveInteger, parseRequiredText, fail } = require('../../shared/helpers');
+const {
+    parseIdList,
+    parsePositiveInteger,
+    parseRequiredText,
+    fail,
+} = require('../../shared/helpers');
 const { accessPeriod } = require('../courses/access');
 const { saveLectureGrants } = require('./lecture-access.service');
 
 const groupRevokeStatuses = ['active', 'suspended'];
-
-function ids(values) {
-    if (!Array.isArray(values)) fail(400, '선택 목록을 배열로 보내세요.');
-    const unique = new Set();
-    for (const value of values) {
-        if (!['string', 'number'].includes(typeof value)) fail(400, '잘못된 선택입니다.');
-        unique.add(parsePositiveInteger(value));
-    }
-    return [...unique].sort((a, b) => a - b);
-}
 
 async function getGroup(groupId, transaction) {
     const group = await Group.findByPk(parsePositiveInteger(groupId), {
@@ -101,8 +96,8 @@ async function assertEligibleStudents(groupId, userIds, { transaction, allowSusp
 }
 
 async function editMembers(groupId, body) {
-    const add = ids(body.addUserIds ?? []);
-    const remove = ids(body.removeUserIds ?? []);
+    const add = parseIdList(body.addUserIds ?? []);
+    const remove = parseIdList(body.removeUserIds ?? []);
     const removed = new Set(remove);
     if (!add.length && !remove.length) fail(400, '변경할 학생을 선택하세요.');
     if (add.some((userId) => removed.has(userId)))
@@ -130,8 +125,8 @@ async function editMembers(groupId, body) {
 
 // 그룹은 일괄 작업 시 대상을 고르는 용도다. 저장된 권한은 기존 개인 권한과 같은 테이블을 사용한다.
 async function editAccess(groupId, body, adminId) {
-    const lectureIds = ids(body.lectureIds);
-    const userIds = ids(body.userIds);
+    const lectureIds = parseIdList(body.lectureIds);
+    const userIds = parseIdList(body.userIds);
     if (!lectureIds.length || !userIds.length)
         fail(400, '학생과 강의를 한 명·한 개 이상 선택하세요.');
     if (!['grant', 'revoke'].includes(body.action)) fail(400, '권한 부여 또는 회수를 선택하세요.');

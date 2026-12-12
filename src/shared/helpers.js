@@ -17,6 +17,16 @@ function parsePositiveInteger(value) {
     return Number(value);
 }
 
+function parseIdList(values) {
+    if (!Array.isArray(values)) fail(400, '선택 목록을 배열로 보내세요.');
+    const unique = new Set();
+    for (const value of values) {
+        if (!['string', 'number'].includes(typeof value)) fail(400, '잘못된 선택입니다.');
+        unique.add(parsePositiveInteger(value));
+    }
+    return [...unique].sort((a, b) => a - b);
+}
+
 function parseBoolean(value) {
     if ([true, 'true', 1, '1'].includes(value)) return true;
     if ([false, 'false', 0, '0'].includes(value)) return false;
@@ -40,6 +50,7 @@ module.exports = {
     fail,
     parseRequiredText,
     parsePositiveInteger,
+    parseIdList,
     parseBoolean,
     parseEmail,
     parseUsername,

@@ -9,7 +9,16 @@ process.env.SESSION_SECRET = randomUUID();
 process.env.DB_CONNECTION_LIMIT = '4';
 process.env.UPLOAD_DIR = path.resolve('.local/test-notification-uploads');
 
-const { Board, Notification, User, sequelize } = require('../src/models');
+const {
+    Board,
+    Group,
+    GroupMember,
+    Message,
+    Notification,
+    Role,
+    User,
+    sequelize,
+} = require('../src/models');
 const app = require('../src/app');
 const { client } = require('./http-client');
 const { resetData } = require('./reset-data');
@@ -243,5 +252,177 @@ describe('공지 알림 발송과 개인 알림함', () => {
         await assert.rejects(Notification.create({ user_id: recipient.id, board_id: board.id }), {
             name: 'SequelizeForeignKeyConstraintError',
         });
+    });
+
+    const messages = url + '/messages';
+    const note = {
+        title: '보충 수업',
+        content: '수업 시간은 오후 3시입니다.\n필기구를 준비하세요.',
+    };
+
+    async function sendNote(options) {
+        const response = await admin('POST', messages, { ...note, ...options });
+        assert.equal(response.status, 200);
+        assert.equal(typeof response.json.message, 'string');
+        assert.deepEqual(Object.keys(response.json).sort(), ['message', 'sentCount']);
+        return response.json.sentCount;
+    }
+
+    it('직접 쪽지는 관리자만 보내며 대상 생략이나 다른 모드의 선택값을 허용하지 않는다', async () => {
+        const all = { ...note, audience: 'all' };
+        assert.equal((await guest('POST', messages, all)).status, 401);
+        assert.equal((await student('POST', messages, all)).status, 403);
+        for (const invalid of [
+            { audience: undefined },
+            { audience: 'other' },
+            { title: ' ' },
+            { title: '가'.repeat(161) },
+            { content: '' },
+            { content: '가'.repeat(10001) },
+            { userIds: [recipient.id] },
+            { groupIds: [] },
+            { audience: 'groups', groupIds: [] },
+            { audience: 'groups', groupIds: [0] },
+            { audience: 'students', userIds: [] },
+            { audience: 'students', userIds: [recipient.id], groupIds: [1] },
+            { audience: 'students', userIds: [String(recipient.id)] },
+        ]) {
+            const result = await admin('POST', messages, { ...all, ...invalid });
+            assert.equal(result.status, 400);
+        }
+        assert.equal(await Message.count(), 0);
+        assert.equal(await Notification.count(), 0);
+    });
+
+    it('전체 쪽지는 활성 수강생에게만 한 번씩 도착하고 공지 게시판에는 등록되지 않는다', async () => {
+        const staff = await Role.create({ code: 'staff', name: '담당자', can_manage: true });
+        await addUser('active', staff.id);
+        await addUser('pending');
+        await addUser('suspended');
+        const full = { title: '가'.repeat(160), content: '나'.repeat(10000) };
+        assert.equal(await sendNote({ ...full, audience: 'all' }), 2);
+        assert.equal(await Message.count(), 1);
+        assert.equal(await Notification.count(), 2);
+        assert.equal(await Board.count(), 1);
+        assert.equal(await unread(admin), 0);
+        assert.equal(await unread(viewer), 1);
+        const [item] = (await inbox(student)).notifications;
+        assert.deepEqual(item.note, { title: full.title });
+        const opened = await student('PATCH', readPath(item.id));
+        assert.equal(opened.status, 200);
+        assert.equal(opened.json.note.content, full.content);
+        assert.equal(await unread(student), 0);
+        assert.equal(await unread(viewer), 1);
+    });
+
+    it('그룹이 겹쳐도 한 번만 보내고 누락 그룹이나 수강생이 없는 대상은 거절한다', async () => {
+        const first = await Group.create({ name: '첫 반' });
+        const second = await Group.create({ name: '둘째 반' });
+        const third = await Group.create({ name: '셋째 반' });
+        const suspended = await addUser('suspended');
+        const extra = await addUser('active');
+        const manager = await addUser('active', (await User.findByPk(board.author_id)).role_id);
+        await GroupMember.bulkCreate([
+            { group_id: first.id, user_id: recipient.id },
+            { group_id: first.id, user_id: suspended.id },
+            { group_id: second.id, user_id: recipient.id },
+            { group_id: second.id, user_id: extra.id },
+            { group_id: second.id, user_id: manager.id },
+            { group_id: third.id, user_id: suspended.id },
+            { group_id: third.id, user_id: manager.id },
+        ]);
+        const groups = { ...note, audience: 'groups' };
+        const missing = { ...groups, groupIds: [first.id, third.id + 1] };
+        const inactive = { ...groups, groupIds: [third.id] };
+        assert.equal((await admin('POST', messages, missing)).status, 404);
+        assert.equal((await admin('POST', messages, inactive)).status, 400);
+        assert.equal(await Message.count(), 0);
+        assert.equal(await Notification.count(), 0);
+        assert.equal(await sendNote({ ...groups, groupIds: [first.id, second.id] }), 2);
+        assert.equal(await unread(student), 1);
+        assert.equal(await unread(viewer), 0);
+        assert.equal(await Notification.count({ where: { user_id: extra.id } }), 1);
+        assert.equal(await Notification.count(), 2);
+    });
+
+    it('개인 선택에 잘못된 회원이 섞이면 정상 회원에게도 일부 발송하지 않는다', async () => {
+        const pending = await addUser('pending');
+        const suspended = await addUser('suspended');
+        const manager = await addUser('active', (await User.findByPk(board.author_id)).role_id);
+        for (const [id, expected] of [
+            [pending.id, 400],
+            [suspended.id, 400],
+            [manager.id, 400],
+            [board.author_id, 400],
+            [manager.id + 1, 404],
+        ]) {
+            const body = { ...note, audience: 'students', userIds: [recipient.id, id] };
+            assert.equal((await admin('POST', messages, body)).status, expected);
+        }
+        assert.equal(await Message.count(), 0);
+        assert.equal(await Notification.count(), 0);
+    });
+
+    it('개인 쪽지 목록은 제목만 제공하고 본문은 삭제 전 수신자만 다시 열 수 있다', async () => {
+        assert.equal(await sendNote({ audience: 'students', userIds: [recipient.id] }), 1);
+        assert.equal(await unread(viewer), 0);
+        const [item] = (await inbox(student)).notifications;
+        assert.deepEqual(item, {
+            id: item.id,
+            board_id: null,
+            board: null,
+            created_at: item.created_at,
+            read_at: null,
+            note: { title: note.title },
+        });
+        assert.ok(Number.isFinite(Date.parse(item.created_at)));
+        for (const other of [viewer, admin]) {
+            const denied = await other('PATCH', readPath(item.id));
+            assert.equal(denied.status, 404);
+            assert.ok(!denied.json.note);
+        }
+        assert.equal(await unread(student), 1);
+        for (let i = 0; i < 2; i++) {
+            const result = await student('PATCH', readPath(item.id));
+            assert.equal(result.status, 200);
+            assert.equal(typeof result.json.message, 'string');
+            const created_at = result.json.note.created_at;
+            assert.ok(Number.isFinite(Date.parse(created_at)));
+            assert.deepEqual(result.json.note, { ...note, created_at });
+        }
+        assert.equal(await unread(student), 0);
+        assert.equal(await changeAll(student, 'DELETE'), 1);
+        assert.equal((await student('PATCH', readPath(item.id))).status, 404);
+        assert.deepEqual((await inbox(student)).notifications, []);
+    });
+
+    it('명시적 공지 재알림만 읽거나 지운 알림을 복구하고 독립 쪽지는 건드리지 않는다', async () => {
+        await send(board.id);
+        await sendNote({ audience: 'all' });
+        assert.equal(await changeAll(student, 'PATCH'), 2);
+        assert.equal(await changeAll(viewer, 'PATCH'), 2);
+        assert.equal(await changeAll(student, 'DELETE'), 2);
+        assert.equal(await send(board.id), 0);
+        assert.equal(await unread(student), 0);
+        assert.equal(await unread(viewer), 0);
+        const reminder = { boardId: board.id, remind: true };
+        assert.equal((await student('POST', url, reminder)).status, 403);
+        const result = await admin('POST', url, reminder);
+        assert.equal(result.status, 200);
+        assert.equal(result.json.sentCount, 2);
+        assert.equal(await Notification.count({ where: { board_id: board.id } }), 2);
+        assert.equal(await Notification.count(), 4);
+        assert.equal(await unread(student), 1);
+        assert.equal(await unread(viewer), 1);
+        const restored = (await inbox(student)).notifications;
+        assert.equal(restored.length, 1);
+        assert.equal(restored[0].board.id, board.id);
+        const kept = (await inbox(viewer)).notifications.find((item) => item.note);
+        assert.ok(kept.read_at);
+        assert.equal((await admin('DELETE', '/boards/' + board.id)).status, 200);
+        assert.equal(await Notification.count(), 2);
+        const opened = await viewer('PATCH', readPath(kept.id));
+        assert.equal(opened.status, 200);
+        assert.equal(opened.json.note.content, note.content);
     });
 });

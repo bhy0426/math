@@ -2,6 +2,7 @@
 const tabs = [
     { id: 'members', label: '회원 관리' },
     { id: 'groups', label: '회원 그룹' },
+    { id: 'messages', label: '쪽지 발송' },
     { id: 'signup', label: '가입·로그인 설정' },
 ];
 const defaultTabId = 'members';
