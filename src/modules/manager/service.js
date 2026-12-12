@@ -1,18 +1,17 @@
 const { Op } = require('sequelize');
 const { sequelize, User, Role, Group, GroupMember } = require('../../models');
 const { parsePositiveInteger, fail } = require('../../shared/helpers');
-const { findUser, publicUser } = require('../user/account');
+const { requireUser, publicUser } = require('../user/account');
 const { listFields } = require('../user/member-fields.service');
 const profile = require('../user/service');
 const { getRole } = require('./roles.service');
+const { groupRevokeStatuses } = require('./groups.service');
 const { listPage } = require('../../shared/list-page');
 const { lockManagementPolicy } = require('./management-policy.service');
 const { canLogin, loginLinks, readLoginSettings } = require('../auth/login-options.service');
 
 async function getUser(value) {
-    const account = await findUser(value);
-    if (!account) fail(404, '회원이 없습니다.');
-    return publicUser(account);
+    return publicUser(await requireUser(value));
 }
 
 async function groupStudentScope(query) {
@@ -25,7 +24,10 @@ async function groupStudentScope(query) {
         attributes: ['user_id'],
     });
     const assigned = { id: { [Op.in]: links.map((link) => link.user_id) } };
-    const activeStudent = { status: 'active', '$roleRecord.can_manage$': false };
+    const studentRole = { '$roleRecord.can_manage$': false };
+    if (query.scope === 'access')
+        return { ...assigned, ...studentRole, status: { [Op.in]: groupRevokeStatuses } };
+    const activeStudent = { ...studentRole, status: 'active' };
     return query.scope === 'active'
         ? { ...assigned, ...activeStudent }
         : { [Op.or]: [assigned, activeStudent] };
@@ -57,12 +59,16 @@ async function listUsers(query = {}) {
     };
 }
 async function editUser(userId, body) {
-    await getUser(userId);
-    return profile.edit(parsePositiveInteger(userId), body);
+    return profile.edit(parsePositiveInteger(userId), body, { validateAfterLookup: true });
 }
 async function userRole(value) {
-    const user = await getUser(value);
-    return { userId: user.id, roleId: user.roleId, role: user.role, roleName: user.roleName };
+    const account = await requireUser(value, { attributes: ['id', 'role_id'] });
+    return {
+        userId: account.id,
+        roleId: account.role_id,
+        role: account.roleRecord.code,
+        roleName: account.roleRecord.name,
+    };
 }
 
 async function requireRemainingAdmin(account, changes, policy, settings, transaction) {
@@ -108,6 +114,12 @@ async function changeUser(value, changes) {
         if (!account) fail(404, '회원이 없습니다.');
         if (changes.role?.id === account.role_id || changes.status === account.status) return;
         await requireRemainingAdmin(account, changes, policy, settings, transaction);
+        if (changes.status === 'active') {
+            const links = (await loginLinks([account.id], { transaction })).get(account.id) || [];
+            // 이전 회원은 일반 로그인에서 기존 비밀번호를 검사할 수 있다.
+            if (!canLogin(account, links, settings, { allowLegacyPassword: true }))
+                fail(409, '사용할 수 있는 로그인 수단을 준비한 뒤 회원을 활성화하세요.');
+        }
         if (changes.remove) await account.destroy({ transaction });
         else
             await account.update(

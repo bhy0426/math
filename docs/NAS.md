@@ -27,7 +27,7 @@ NAS의 `app/` 폴더는 **운영 사이트가 직접 읽는 폴더**다. 여기�
 
 세 포트(4010·4001·3307)는 모두 `127.0.0.1`에서만 열려 있어 NAS 밖에서 직접 접속할 수 없다. 밖에서 DB를 보려면 SSH 터널을 쓴다. (6절)
 
-`deploy/Caddyfile`에는 `{$MATHSITE_EDGE_PORT:4100}`, `{$MATHSITE_APP_PORT:4000}`처럼 다른 숫자가 보인다. 이것은 환경변수가 없을 때 쓰는 **기본값**이다. 운영에서는 systemd가 `MATHSITE_EDGE_PORT=4000`, `MATHSITE_APP_PORT=4010`을 넣어 주므로 실제 값은 위 표와 같다. 지금 값은 아래처럼 확인한다.
+`../deploy/Caddyfile`에는 `{$MATHSITE_EDGE_PORT:4100}`, `{$MATHSITE_APP_PORT:4000}`처럼 다른 숫자가 보인다. 이것은 환경변수가 없을 때 쓰는 **기본값**이다. 운영에서는 systemd가 `MATHSITE_EDGE_PORT=4000`, `MATHSITE_APP_PORT=4010`을 넣어 주므로 실제 값은 위 표와 같다. 지금 값은 아래처럼 확인한다.
 
 ```bash
 systemctl --user show mathsite-headless-gateway -p Environment
@@ -38,12 +38,12 @@ systemctl --user show mathsite-app -p Environment
 
 ## 2. 실행 명령
 
-NAS에는 프로젝트 전용 Node.js가 `../runtime/bin`에 있다. 터미널을 열 때마다 먼저 경로를 잡는다.
+NAS에는 프로젝트 전용 Node.js가 `../runtime/bin`에 있다. 운영에서 확인한 버전은 **24.22.3**이다. 터미널을 열 때마다 먼저 경로를 잡는다.
 
 ```bash
 cd /home/hayeon/MathSite/app
 export PATH=/home/hayeon/MathSite/runtime/bin:$PATH
-node -v        # v24.x 가 나오면 프로젝트 Node.js를 쓰는 중
+node -v        # 운영에서 확인한 버전은 v24.22.3
 ```
 
 | 하고 싶은 일              | 명령                                      | 언제 반영되나                                                  |
@@ -183,8 +183,8 @@ npm test --ignore-scripts
 | 옵션                        | 이유                                                                                                                                                                                                |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--ignore-scripts`          | `npm test`는 시작 전에 `pretest`로 화면을 빌드한다. NAS에서는 빌드가 곧 운영 반영이라, 테스트만 해도 작업 중인 화면이 사이트에 나가 버린다. 이 옵션은 `pretest`만 건너뛰고 테스트는 그대로 실행한다 |
-| `TMPDIR`                    | 메일 테스트의 임시 파일을 시스템 `/tmp` 대신 `app/.local/tmp`에 만든다                                                                                                                              |
-| `.env.local`의 `UPLOAD_DIR` | groups·broadcast·registration 테스트는 업로드 폴더를 따로 정하지 않는다. 이 값이 없으면 운영 업로드 폴더(`.local/uploads`)에 샘플 영상을 쓴다                                                       |
+| `TMPDIR`                    | 구형 소셜 데이터 이관 테스트의 임시 폴더를 시스템 `/tmp` 대신 `app/.local/tmp` 아래에 만든다                                                                                                        |
+| `.env.local`의 `UPLOAD_DIR` | 테스트 업로드 기본값을 운영 업로드 폴더와 분리한다. 테스트 파일에서 전용 경로를 지정한 경우에는 그 경로를 사용한다                                                                                  |
 
 한 묶음만 돌릴 때는 `npm run test:api --ignore-scripts`처럼 실행한다. 묶음 이름은 `package.json`의 `test:*`에 있다.
 

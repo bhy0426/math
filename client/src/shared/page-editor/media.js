@@ -2,6 +2,23 @@ import { publicWordPressMedia } from '../wordpress-media.mjs';
 import apiFetch from '@wordpress/api-fetch';
 import { wordpressRequest } from '../wordpress';
 
+const maxImageMiB = 10;
+const imageFormats = [
+    { label: 'JPG', mime: 'image/jpeg', extensions: ['jpg', 'jpeg'] },
+    { label: 'PNG', mime: 'image/png', extensions: ['png'] },
+    { label: 'WebP', mime: 'image/webp', extensions: ['webp'] },
+    { label: 'GIF', mime: 'image/gif', extensions: ['gif'] },
+];
+
+export const imageUploadSettings = {
+    maxUploadFileSize: maxImageMiB * 1024 * 1024,
+    allowedMimeTypes: Object.fromEntries(
+        imageFormats.flatMap(({ mime, extensions }) =>
+            extensions.map((extension) => [extension, mime]),
+        ),
+    ),
+};
+
 // WordPress 기본 사진 도구가 기존 REST API를 사용하도록 연결한다. nonce는 같은 사이트에만 보낸다.
 export function configurePageMedia(session) {
     const middleware = (options, next) => {
@@ -22,10 +39,12 @@ export function configurePageMedia(session) {
 
 export async function uploadPageMedia(session, file) {
     if (
-        !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type) ||
-        file.size > 10 * 1024 * 1024
-    )
-        throw new Error('JPG·PNG·WebP·GIF 이미지(10MB 이하)를 선택해 주세요.');
+        !imageFormats.some(({ mime }) => mime === file.type) ||
+        file.size > imageUploadSettings.maxUploadFileSize
+    ) {
+        const labels = imageFormats.map(({ label }) => label).join('·');
+        throw new Error(`${labels} 이미지(${maxImageMiB}MB 이하)를 선택해 주세요.`);
+    }
     const body = new FormData();
     body.append('file', file);
     const media = await wordpressRequest('/wp-json/wp/v2/media', session.nonce, {

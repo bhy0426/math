@@ -51,7 +51,7 @@ GOOGLE_CLIENT_SECRET=본인_클라이언트_비밀값
 GOOGLE_REDIRECT_URI=https://math.cresero.com/auth/google/callback
 ```
 
-6. 서버를 재시작하고 관리 화면의 구글 로그인 사용을 켠다. 로그인 화면에서 구글 로그인 또는 내 정보에서 구글 연결을 확인한다. 로컬 개발은 별도로 `http://127.0.0.1:3000/auth/google/callback`을 등록해 사용한다.
+6. 서버를 재시작하고 관리 화면의 구글 로그인 사용을 켠다. 로그인 화면에서 구글 로그인 또는 내 정보에서 구글 연결을 확인한다. Windows 로컬에서는 `http://127.0.0.1:3000/auth/google/callback`을 개발자 콘솔에 추가하고 `.env`의 `GOOGLE_REDIRECT_URI`도 같은 값으로 설정한다.
 
 현재 구현은 서버의 인가 코드 방식이며 openid 식별자만 요구한다. 서버가 토큰을 교환한 뒤 Google userinfo의 `sub`로 계정을 구분한다. 이메일·이름을 받아 기존 계정과 자동 병합하지 않는다. 직접 제출한 ID 토큰을 디코딩해서 인증으로 쓰는 경로는 없다. state·PKCE로 인증 시작과 callback을 연결하고 토큰은 DB·프론트·로그에 저장하지 않는다.
 
@@ -64,9 +64,9 @@ GOOGLE_REDIRECT_URI=https://math.cresero.com/auth/google/callback
 | 로그인         | `/auth/google` 또는 `/auth/kakao`                 | 연결 회원의 기존 역할·승인 상태로 로그인             |
 | 기존 회원 연결 | `/auth/google/link` 또는 `/auth/kakao/link`       | 로그인한 현재 회원에게만 연결                        |
 | 비밀번호 찾기  | `/auth/google/recover` 또는 `/auth/kakao/recover` | 연결된 활성 회원의 5분 복구 세션                     |
-| 추가 가입      | `POST /api/auth/{공급자}/register`                | 공급자 인증 후 닉네임을 입력하면 승인 대기 학생 가입 |
+| 신규 가입      | `POST /auth/{공급자}/register`                    | 공급자 인증 후 닉네임을 입력하면 승인 대기 학생 가입 |
 
-설정·가입 필요·연결 여부는 `/api/auth/{공급자}/status`로 읽는다. 키·비밀값은 응답하지 않는다. 인증 시작·callback은 `/auth`와 `/api/auth` 별칭을 제공하지만 같은 구현이다.
+공급자별 설정·가입 필요·연결 여부는 `GET /auth/{공급자}/status`로 읽는다. 인증 시작·연결·복구·콜백·가입도 `/auth/{공급자}` 아래에 있다. 공통 인증 설정은 `GET /api/auth/fields`, 가입 닉네임 중복 확인은 `POST /api/auth/register/check`를 사용한다. 키·비밀값은 응답하지 않는다.
 
 ## 실계정 확인 순서
 
@@ -82,4 +82,4 @@ GOOGLE_REDIRECT_URI=https://math.cresero.com/auth/google/callback
 
 ## 검증 범위
 
-Mocha는 공급자 모의 응답으로 닉네임 가입, 승인 대기, 기존 소셜 연결 보존, 공급자 설정 변경, 비밀번호 재설정을 확인한다. 운영 서버의 실계정 로그인은 배포 후에 확인한다.
+Mocha는 공급자 모의 응답으로 닉네임 가입, 승인 대기, 기존 소셜 연결 보존, 공급자 설정 변경, 비밀번호 재설정을 확인한다. 2026-12-12 운영 상태 API에서 카카오는 사용 가능했고 구글은 OAuth 설정이 비어 있었다. 공급자 상태 조회와 실계정 로그인은 별도 확인이다.

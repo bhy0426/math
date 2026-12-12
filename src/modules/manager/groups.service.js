@@ -12,6 +12,8 @@ const { parsePositiveInteger, parseRequiredText, fail } = require('../../shared/
 const { accessPeriod } = require('../courses/access');
 const { saveLectureGrants } = require('./lecture-access.service');
 
+const groupRevokeStatuses = ['active', 'suspended'];
+
 function ids(values) {
     if (!Array.isArray(values)) fail(400, '선택 목록을 배열로 보내세요.');
     const unique = new Set();
@@ -72,7 +74,11 @@ async function remove(groupId) {
 }
 
 // 선택한 ID를 서버에서 다시 확인한다. null은 목록 조회 시에만 전체 학생을 뜻한다.
-async function selectedStudents(groupId, userIds, { transaction, attributes = ['id'] } = {}) {
+async function selectedStudents(
+    groupId,
+    userIds,
+    { transaction, attributes = ['id'], allowSuspended = false } = {},
+) {
     const selected = userIds === null ? null : ids(userIds);
     if (selected?.length === 0) fail(400, '학생을 한 명 이상 선택하세요.');
     const include = [
@@ -87,9 +93,10 @@ async function selectedStudents(groupId, userIds, { transaction, attributes = ['
             attributes: [],
         });
     }
+    const status = allowSuspended ? { [Op.in]: groupRevokeStatuses } : 'active';
     const students = await User.findAll({
         attributes,
-        where: { status: 'active', ...(selected && { id: { [Op.in]: selected } }) },
+        where: { status, ...(selected && { id: { [Op.in]: selected } }) },
         include,
         order: [['id', 'ASC']],
         transaction,
@@ -138,7 +145,7 @@ async function editAccess(groupId, body, adminId) {
     const grant = body.action === 'grant';
     const period = grant && accessPeriod(body);
     await sequelize.transaction(async (transaction) => {
-        await selectedStudents(groupId, userIds, { transaction });
+        await selectedStudents(groupId, userIds, { transaction, allowSuspended: !grant });
         const lectures = await Lecture.findAll({
             attributes: ['id'],
             where: { id: { [Op.in]: lectureIds } },
@@ -168,4 +175,13 @@ async function editAccess(groupId, body, adminId) {
     };
 }
 
-module.exports = { list, create, rename, remove, editMembers, editAccess, selectedStudents };
+module.exports = {
+    list,
+    create,
+    rename,
+    remove,
+    editMembers,
+    editAccess,
+    selectedStudents,
+    groupRevokeStatuses,
+};

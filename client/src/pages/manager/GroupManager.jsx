@@ -102,7 +102,7 @@ function GroupStudents({ group, onSave, busy }) {
     const fieldKeys = fields?.map((field) => field.key).join(',');
     const path = '/manager/users?groupId=' + group.id;
     const members = usePagedResource(path, fieldKeys);
-    const currentGroup = useResource(path + '&scope=active', fieldKeys);
+    const currentGroup = useResource(path + '&scope=access', fieldKeys);
     const selection = useAction();
     const assigned = new Set(group.memberIds);
     const [selectedIds, setSelectedIds] = useState(group.memberIds);

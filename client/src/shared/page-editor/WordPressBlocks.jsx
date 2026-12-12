@@ -28,7 +28,7 @@ import { init as button } from '@wordpress/block-library/build-module/button/ind
 import { init as html } from '@wordpress/block-library/build-module/html/index.mjs';
 import { init as missing } from '@wordpress/block-library/build-module/missing/index.mjs';
 import { CONTENT_BLOCKS } from './content.mjs';
-import { listPageImages } from './media';
+import { imageUploadSettings, listPageImages } from './media';
 import '@wordpress/format-library';
 import '@wordpress/components/build-style/style.css';
 import '@wordpress/block-editor/build-style/style.css';
@@ -162,14 +162,7 @@ export default function WordPressBlocks({
             canEditHTML: false,
             imageEditing: false,
             mediaUpload: upload,
-            maxUploadFileSize: 10 * 1024 * 1024,
-            allowedMimeTypes: {
-                jpg: 'image/jpeg',
-                jpeg: 'image/jpeg',
-                png: 'image/png',
-                webp: 'image/webp',
-                gif: 'image/gif',
-            },
+            ...imageUploadSettings,
             enableOpenverseMediaCategory: false,
             __experimentalBlockDirectory: false,
             __experimentalBlockPatterns: [],

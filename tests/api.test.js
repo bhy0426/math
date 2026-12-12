@@ -184,6 +184,16 @@ describe('학원 사이트 API 통합 테스트', function () {
         assert.equal((await admin('GET', `/courses/${number}`)).status, 404);
     });
 
+    it('시청 권한이 있는 학생은 강좌 상세 정보를 조회한다', async () => {
+        const course = await Course.findByPk(courseId);
+        const result = await student('GET', `/courses/${courseId}`);
+
+        assert.equal(result.status, 200);
+        assert.equal(result.json.course.id, courseId);
+        assert.equal(result.json.course.title, course.title);
+        assert.equal(result.json.course.description, course.description);
+    });
+
     it('같은 학생 역할도 영상별 허용·미허용·만료·미게시 여부로 구분', async () => {
         assert.equal(
             (await student('GET', `/courses/${courseId}/lectures`)).json.lectures.length,

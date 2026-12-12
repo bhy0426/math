@@ -7,6 +7,7 @@ const { reserveLoginAttempt, finishLoginAttempt } = require('./login-limit');
 const { listFields, legacyEmailLoginEnabled } = require('../user/member-fields.service');
 const {
     listProviderOptions,
+    readLoginSettings,
     publicProviders,
     requireProviderProof,
     proofMatches,
@@ -20,13 +21,13 @@ function status(user) {
 
 async function publicConfiguration() {
     return sequelize.transaction(async (transaction) => {
-        const fields = (await listFields({ transaction })).filter((field) => field.enabled);
+        const settings = await readLoginSettings({ transaction });
+        const fields = settings.fields.filter((field) => field.enabled);
         return {
             fields,
-            providers: publicProviders(await listProviderOptions({ transaction })),
+            providers: publicProviders(settings.providers),
             passwordLoginEnabled:
-                fields.some((field) => field.key === 'username') ||
-                (await legacyEmailLoginEnabled({ transaction })),
+                fields.some((field) => field.key === 'username') || settings.legacyEmail,
         };
     });
 }

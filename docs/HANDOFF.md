@@ -6,7 +6,7 @@
 
 같은 날짜에 가입·로그인 설정에 카카오/구글 사용 체크를 추가했다. 이번에는 화면뿐 아니라 기존 인증 서비스의 정책 검사도 변경했다. API 주소와 기존 회원·소셜 연결은 유지하며, 새 테이블 없이 `member_fields.revision`·`users.password_login_enabled` 두 열과 소셜 설정 두 행만 추가한다. 자동 준비는 Sequelize 마이그레이션을 사용한다. 이전 이관의 동시 실행에서 롤백된 트랜잭션을 재사용하던 오류도 보완했고, MySQL 교착 상태만 새 트랜잭션으로 최대 3회 재시도한다.
 
-구글은 실제 OAuth 키가 아직 등록되지 않아 사용 체크를 켜도 `(준비 중)`으로 보인다. 현재 NAS와 기존 PC에서 키 미설정을 확인했다. 키 없는 상태를 로그인 완료로 간주하지 않는다. [설정 규칙·외부 연결·파일 읽는 순서](social-login.md)를 함께 본다. 이 변경 전 NAS 소스와 전체 앱 DB 백업은 `app/.local/backups/social-login-options-20261130/`에 있으며 비공개 백업을 Git이나 공유 ZIP에 포함하지 않는다.
+2026-12-12 NAS의 공개 인증 상태에서 카카오는 사용 가능하고 구글은 OAuth 키 미설정으로 `(준비 중)`인 것을 확인했다. 이 확인은 공급자 설정 상태에 대한 것이다. [설정 규칙·외부 연결·파일 읽는 순서](social-login.md)를 함께 본다. 11월 30일 소셜 설정 변경 전 NAS 소스와 전체 앱 DB 백업은 `app/.local/backups/social-login-options-20261130/`에 있으며 비공개 백업을 Git이나 공유 ZIP에 포함하지 않는다.
 
 ## 1. 먼저 알아둘 규칙
 
@@ -59,23 +59,24 @@ tests                              Mocha와 합성 자료
 
 이 절은 Windows PC 기준이다. 운영 NAS의 실행·포트·반영·커밋 방법은 [NAS 작업 안내](NAS.md)에 있다.
 
-Node.js 22.12 이상. 확인한 버전은 26.13.0이다.
+Windows에서 확인한 Node.js 버전은 **26.13.0**이다. `node -v`로 확인한다. NAS는 [프로젝트 전용 Node.js](NAS.md#2-실행-명령)를 사용한다.
+
+MySQL 데이터베이스와 접속 계정을 먼저 준비한다. `.env.example`을 `.env`로 복사하고 DB 정보와 고유한 `SESSION_SECRET`을 입력한다. 예시의 NAS 주소를 `PORT=3000`, `APP_URL=http://127.0.0.1:3000`으로 바꾼다. 로컬에서 소셜 로그인을 시험할 때는 [공급자별 안내](social-login.md)에 따라 개발자 콘솔과 `.env`의 콜백을 로컬 주소로 맞춘다.
 
 ```powershell
 # 프로젝트 폴더에서 실행한다.
 npm.cmd ci
-# .env.example을 .env로 복사하고 실제 비공개 값을 입력한다.
 npm.cmd run db:init
 npm.cmd run dev
 ```
 
 기본 주소: `http://127.0.0.1:3000/`. 일반 실행은 `npm.cmd start`, 종료는 터미널의 `Ctrl+C`다. 같은 DB와 `SESSION_SECRET`을 사용하면 유효한 MySQL 세션은 서버 재시작 후에도 유지된다. 메모리 세션을 사용하던 이전 버전에서 처음 전환할 때에는 한 번 다시 로그인해야 한다.
 
-새 PC는 MySQL의 **데이터베이스 자체와 계정**을 먼저 준비하고 `.env`에 입력한다. `db:init`은 그 DB 안의 테이블·열·역할을 준비하는 명령이다. 기존 회원이 있으면 최초 관리자 환경 변수로 계정을 덮어쓰지 않는다. 새 DB가 비어 있을 때만 `ADMIN_NICKNAME`, `ADMIN_USERNAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`로 관리자를 생성한다. 새 비밀번호는 8~128자다.
+`db:init`은 지정한 DB 안의 테이블·열·역할을 준비한다. 빈 DB에 최초 관리자를 만들려면 이 명령을 실행하기 전에 `ADMIN_EMAIL`과 `ADMIN_PASSWORD`를 입력한다. 비밀번호는 8~128자다. `ADMIN_NICKNAME`을 비우면 ‘관리자’를 쓰고, `ADMIN_USERNAME`을 비우면 등록한 이메일로 로그인한다. 기존 회원이 있으면 이 설정으로 계정을 덮어쓰지 않는다.
 
 ### 마스터 계정 설정
 
-1. 기존 관리자 계정으로 실제 로그인할 수 있는지 확인하고 학원 관리에서 회원 번호를 확인한다. 새 DB라면 먼저 최초 관리자를 만든다.
+1. 기존 관리자 계정으로 실제 로그인할 수 있는지 확인하고 학원 관리에서 회원 번호를 확인한다. 새 DB라면 `MASTER_USER_ID`를 비운 상태에서 먼저 최초 관리자를 만든다.
 2. 서버 비공개 .env에 MASTER_USER_ID를 설정하고 변경본을 시작한다. 활성 관리자 번호일 때만 새 마스터로 지정된다.
 3. 등록된 계정은 DB에 보존된다. 일반 관리 작업은 별도 관리자 계정을 활용할 수 있다. 마스터 로그인에 문제가 생기면 기존 서버 운영자 권한과 백업을 사용해 담당자와 복구한다.
 
@@ -83,11 +84,13 @@ npm.cmd run dev
 
 ## 5. 공유 DB 적용 상태
 
-개발 DB는 Filess.io 온라인 MySQL이다. 회원 항목·구글 연결 등 누락 테이블을 준비했다. 기존 중복 닉네임은 사용자 요청대로 보존하고 닉네임 고유 인덱스만 보류한다. 새로 입력하는 닉네임은 앱에서 중복 검사한다. DB 고유 제약은 기존 중복 정리 후 db:init을 실행하면 추가된다. 사이트의 가입·회원 수정은 공통 설정 행을 잠근 뒤 중복 검사와 저장을 수행한다. DB에서 직접 쓰는 작업까지 고유성을 보장하려면 기존 중복을 정리하고 인덱스를 적용해야 한다.
+운영 DB는 NAS의 MySQL `mathsite`다. 2026-12-12 운영 DB에서 닉네임 고유 인덱스 `users_nickname_unique`가 적용된 것을 확인했다. 사이트의 가입·회원 수정은 공통 설정 행을 잠근 뒤 중복 검사와 저장을 수행한다.
+
+이전 공동 개발에는 Filess.io MySQL을 사용했다. 당시에는 기존 중복 닉네임을 보존하고 해당 고유 인덱스 적용을 보류했다. 과거 DB를 가져올 때 중복이 남아 있다면 마이그레이션은 그 인덱스만 건너뛴다. 중복을 확인·정리한 뒤 `db:init`을 다시 실행하면 추가할 수 있다.
 
 로컬 mathsite_test에는 매핑·제약을 적용해 검사했다. 기존 중복 닉네임과 누락된 member_fields 테이블을 함께 재현한 회귀 검사도 포함한다. 서버는 시작할 때 initialize를 호출해 필요한 구조를 준비한다.
 
-구형 공유 DB에서는 `signup_codes.sent_at` 열에 `NOT NULL` 제약이 있어 첫 가입 코드를 저장할 때 오류가 났다. 발송 요청은 먼저 코드 행을 확보한 뒤 같은 트랜잭션에서 발송 시각을 기록한다. 마이그레이션은 기존 열이 `NOT NULL`인 경우에만 `NULL`을 허용하도록 변경한다. 이후 실제 가입 화면에서 첫 코드를 발송했고, 로컬 회귀 테스트로 기존 인증코드 행도 보존되는지 확인했다. [마이그레이션](../database/migrate.js)
+이메일 인증 가입을 사용하던 당시의 공유 DB에서는 `signup_codes.sent_at`의 `NOT NULL` 제약 때문에 첫 인증코드를 저장할 때 오류가 났다. 이 제약을 조정한 뒤 실제 인증코드 발송과 기존 행 보존을 확인했다. 구형 자료를 위한 [마이그레이션](../database/migrate.js)에는 이 변경이 남아 있다. 현재 신규 가입은 소셜 인증 뒤 닉네임만 받는다.
 
 회원 번호는 MySQL이 회원 행을 추가할 때 발급한다. 닉네임 중복 확인은 회원 번호를 발급하지 않는다. 소셜 인증과 닉네임을 검증한 뒤에 회원을 저장한다. 삽입 경쟁이나 트랜잭션 롤백으로 번호가 빌 수 있으며, 공유 DB에서 과거에 번호가 건너뛴 정확한 원인은 당시 기록이 필요하다. 기존 회원 번호는 권한·질문 등에서 참조한다.
 
@@ -116,7 +119,7 @@ await user.update({ nickname: nextNickname });
 
 열을 추가할 때는 모델과 `database/migrate.js`의 QueryInterface 처리를 함께 수정한다. `sync()`는 없는 테이블·인덱스를 준비하지만 기존 열 변경을 모두 알아서 처리하지 않는다. `force:true`나 `alter:true`로 공유 DB를 재구성하지 않는다. 현재 마이그레이션은 열 존재 확인, 필요한 NULL 허용 변경, 중복 검사, 모델 동기화를 수행한다.
 
-그룹 이름은 `student_groups`, 학생과 그룹의 연결은 `group_members`에 저장한다. 학생 안내 메일의 요청자·요청 식별 정보는 `mail_broadcasts`, 학생별 발송 상태는 `mail_broadcast_deliveries`에 저장한다. 전체 모델 등록 목록은 [모델 진입점](../src/models/index.js), 관계는 [데이터 관계도](code-map.md#데이터-관계)와 각 모델의 `associate`에서 확인한다. 구형 메일 가입·복구·발송 자료도 보존한다. 과거 `site_settings` 테이블이 DB에 남아 있어도 조회하지 않는다. 자료 보존을 위해 자동 삭제하지 않았다.
+그룹 이름은 `student_groups`, 학생과 그룹의 연결은 `group_members`에 저장한다. `mail_broadcasts`와 `mail_broadcast_deliveries`는 과거 학생 안내 메일의 요청과 발송 상태를 보존한다. 전체 모델 등록 목록은 [모델 진입점](../src/models/index.js), 관계는 [데이터 관계도](code-map.md#데이터-관계)와 각 모델의 `associate`에서 확인한다. 구형 메일 가입·복구·발송 자료와 남아 있는 구형 `site_settings` 테이블은 자동 삭제하지 않는다.
 
 ### 소셜 계정 테이블 이관
 
@@ -124,7 +127,7 @@ await user.update({ nickname: nextNickname });
 
 전체 DB 백업과 소셜 연결 원본은 이 PC의 `.local/backups`에 보관하며 검증 기록은 `social-migration-verification.json`이다. 공유 DB를 사용하는 다른 PC에도 이 수정본을 적용해야 한다.
 
-관리 정책과 데이터 보존 테이블을 포함해 16개를 등록한다. 회원·인증, 회원 그룹, 강좌·시청 권한, 게시판, 메일 발송으로 묶은 [데이터 관계도](code-map.md#데이터-관계)를 먼저 본다. `kakao_accounts`와 `google_accounts`의 연결 정보는 `social_accounts` 하나로 옮긴다.
+회원·인증, 회원 그룹, 강좌·시청 권한, 게시판 및 보존용 메일 테이블은 [데이터 관계도](code-map.md#데이터-관계)에서 확인한다. `kakao_accounts`와 `google_accounts`의 연결 정보는 이전 DB 이관 시 `social_accounts` 하나로 옮긴다.
 
 | 열                 | 저장하는 정보                                                      |
 | ------------------ | ------------------------------------------------------------------ |
@@ -164,7 +167,7 @@ await user.update({ nickname: nextNickname });
 
 ## 9. 비밀번호 저장
 
-`auth/password.js`의 PBKDF2-HMAC-SHA256은 비밀번호마다 임의 salt를 넣고 **600,000회** 반복 계산한다. 저장값에는 알고리즘·반복 횟수·salt·해시가 들어간다. 단순 해시를 몇 번 이어 붙이는 방식은 쓰지 않는다. [OWASP 권고](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)를 참고했다.
+`auth/password.js`의 PBKDF2-HMAC-SHA256은 비밀번호마다 임의 salt를 넣고 기본 **600,000회** 반복 계산한다. `PASSWORD_PBKDF2_ITERATIONS`로 600,000~2,000,000회 사이에서 설정할 수 있다. 저장값에는 알고리즘·반복 횟수·salt·해시가 들어간다. [OWASP 권고](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)를 참고했다.
 
 기존 scrypt 해시는 기존 비밀번호로 검증하고 성공한 로그인 때 새 저장 형식으로 갱신한다. 과거의 짧은 비밀번호도 이 이전 과정은 허용하지만, 재설정은 8~128자만 받는다. 반복 횟수는 비밀번호 길이나 추측 용이성을 대신하지 않는다.
 
@@ -222,7 +225,7 @@ npm.cmd run db:stop
 
 회원·강좌·게시판·소셜 인증·닉네임 중복 확인·회원 그룹을 Mocha로 검사한다. 테스트는 로컬 `mathsite_test` 합성 자료를 재생성한다. `.env.local`의 DB_HOST는 localhost 또는 127.0.0.1이어야 하며 테스트가 DB_NAME을 mathsite_test로 강제한다. 테스트용 DB·권한·로컬 MySQL은 미리 준비한다. 새 PC에서는 자신의 MySQL 서비스로 켜도 된다. 이 PC의 db:start/stop은 전용 MySQL 경로와 `.local/mysql-admin.env`가 필요한 보조 도구다. NAS에는 `mathsite_test` DB와 전용 계정이 준비되어 있고, 빌드가 곧 운영 반영이므로 `npm test --ignore-scripts`로 실행한다. 기준 결과와 Workbench 연결은 [NAS 작업 안내](NAS.md#5-테스트)에 있다. Nginx가 없는 환경에서는 실제 Nginx 시험이 pending으로 표시된다.
 
-공유 DB 연결 장애 당시 서버 쪽에는 유휴 상태(`Sleep`)인 세션 5개가 열려 있었다. 해당 세션을 정리한 후 API가 다시 응답했고 실제 가입을 검증했다. 유휴 세션도 계정의 동시 접속 한도를 사용한다.
+과거 Filess 공유 DB 연결 장애 당시 서버 쪽에는 유휴 상태(`Sleep`)인 세션 5개가 열려 있었다. 해당 세션을 정리한 후 API가 다시 응답했고 당시 가입을 검증했다. 유휴 세션도 계정의 동시 접속 한도를 사용한다.
 
 원격 DB의 연결 한도는 사람 수나 수정 횟수가 아니라 **열린 연결 수**다. Workbench 탭·SQL 편집기·각 PC의 Node 서버가 따로 사용할 수 있다. Sequelize 풀은 PC당 max=1, min=0이며 10초 유휴 후 정리 대상이 된다. DB의 동시 접속 한도에 도달하면 API가 503과 Retry-After 헤더를 보낸다. 시작 중 한도에 걸려도 화면 서버는 열린다. 이때 서버가 20초마다 한 번씩 DB 준비를 재시도하고, 성공하면 정상 API 처리를 시작한다. 재연결과 데이터 준비 중에는 각 단계가 표시된다. 화면의 조회 요청은 서버가 보낸 시간 뒤에 다시 시도하며, 등록·수정 요청은 자동 재전송하지 않는다. 사용하지 않는 본인의 Workbench 연결이나 개발 서버를 닫은 뒤 다시 시도한다. DB가 새 접속까지 거절하면, 소유자가 Filess의 Shared → 해당 DB → Overview → Quick Actions → Kill connections에서 기존 연결을 일괄 종료할 수 있다. 팀원 작업도 끊긴다. 종료 직후의 연결 수는 종료 전 사용자를 알려 주지 않는다.
 
@@ -230,7 +233,7 @@ npm.cmd run db:stop
 
 공유 ZIP은 코드·package-lock·공개 CA·시험용 영상·문서만 포함한다. `.env`, `.env.local`, `.local`, 실제 영상·DB 백업·node_modules·dist는 제외한다. DB 원본 백업은 회원정보와 인증 데이터를 포함하므로 개인 보관 위치에 두고 Git이나 팀 인수인계 ZIP에 포함하지 않는다. 비밀값은 비공개 전달 후 각 PC에서 입력한다.
 
-외부 연결에서 남은 작업은 기존 중복 정리 후 닉네임 고유 인덱스 적용, Google OAuth 클라이언트 등록, 새 코드의 실제 카카오·구글 계정 인증 확인이다. 과거 카카오 실계정 연결 기록과 이번 공급자 응답 대체 검사는 구분한다. HTTPS 공개 배포·보고서 PDF·대면 회의 사진·제출은 팀의 후속 작업이다.
+운영 사이트는 HTTPS로 공개되어 있고 닉네임 고유 제약을 적용했다. 외부 연결에서 남은 작업은 Google OAuth 클라이언트 등록과 현재 버전에서 카카오·구글 실계정 인증 확인이다. 과거 카카오 실계정 기록과 Mocha의 공급자 모의 응답 검사는 별도 검증이다. 보고서 PDF·대면 회의 사진·제출은 팀의 후속 작업이다.
 
 ## 13. 팀이 이어서 수정할 때
 

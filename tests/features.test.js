@@ -225,9 +225,16 @@ describe('추가 기능과 FFmpeg·Nginx 통합', () => {
             (await admin('GET', `/manager/users/${id}`)).json.user.roleName,
             '수정한 역할',
         );
+        const role = await admin('GET', `/manager/users/${id}/role`);
+        assert.equal(role.status, 200);
+        assert.deepEqual(role.json, { userId: id, roleId, role: 'trial', roleName: '수정한 역할' });
+
+        const invalidProfile = { email: 'cannot-change@example.test' };
+        assert.equal((await admin('PATCH', `/manager/users/${id}`, invalidProfile)).status, 400);
         assert.equal((await student('DELETE', `/manager/users/${id}`)).status, 403);
         assert.equal((await admin('DELETE', '/manager', { roleId })).status, 409);
         assert.equal((await admin('DELETE', `/manager/users/${id}`)).status, 200);
+        assert.equal((await admin('PATCH', `/manager/users/${id}`, invalidProfile)).status, 404);
         assert.equal((await admin('DELETE', '/manager', { roleId })).status, 200);
     });
 
@@ -266,6 +273,23 @@ describe('추가 기능과 FFmpeg·Nginx 통합', () => {
         }
         assert.equal((await viewer('POST', '/auth/reset', { token: 'old' })).status, 404);
         assert.deepEqual(await User.findByPk(studentId, { raw: true }), before);
+    });
+
+    it('학생이 내 정보에서 수정한 닉네임을 저장하고 다시 조회한다', async () => {
+        const account = await User.findByPk(studentId);
+        const originalNickname = account.nickname;
+        const nickname = '프로필 수정 검증 학생';
+
+        try {
+            const result = await student('PATCH', '/user', { nickname });
+            assert.equal(result.status, 200);
+            assert.equal(result.json.user.id, studentId);
+            assert.equal(result.json.user.nickname, nickname);
+            assert.equal((await account.reload()).nickname, nickname);
+            assert.equal((await student('GET', '/user')).json.user.nickname, nickname);
+        } finally {
+            await User.update({ nickname: originalNickname }, { where: { id: studentId } });
+        }
     });
 
     it('프로필 수정은 중복된 닉네임과 아이디를 거절하고 이메일을 수정하지 않는다', async () => {
@@ -459,6 +483,35 @@ describe('추가 기능과 FFmpeg·Nginx 통합', () => {
         );
         assert.equal((await admin('POST', url + '/playback')).json.format, 'original');
         await admin('DELETE', url);
+    });
+
+    it('관리자가 변환에 실패한 강의를 다시 변환하면 HLS 재생이 준비된다', async () => {
+        const filename = crypto.randomUUID() + '.mp4';
+        const lecture = await Lecture.create({
+            course_id: courseId,
+            title: '수동 영상 변환 검사',
+            description: '',
+            video_file: filename,
+            mime_type: 'video/mp4',
+            video_status: 'FAILED',
+        });
+        const url = `/courses/${courseId}/lectures/${lecture.id}`;
+
+        try {
+            await fs.copyFile(
+                path.join(__dirname, 'fixtures/sample.mp4'),
+                path.join(process.env.UPLOAD_DIR, filename),
+            );
+            const result = await admin('POST', url + '/convert');
+            assert.equal(result.status, 202, result.json?.message);
+            assert.equal(result.json.message, '영상 변환을 시작했습니다.');
+
+            await waitForConversions();
+            assert.equal((await lecture.reload()).video_status, 'READY');
+            assert.equal((await admin('POST', url + '/playback')).json.format, 'hls');
+        } finally {
+            await admin('DELETE', url);
+        }
     });
 
     it('변환 중 잘못된 파일로 교체를 요청해도 이전 원본의 변환이 끝난다', async () => {

@@ -197,6 +197,59 @@ describe('회원 그룹과 강의 시청 권한 일괄 관리', () => {
             1,
         );
     });
+    it('정지 학생의 기존 권한만 회수하고 새 부여와 그룹 밖 회수는 거절한다', async () => {
+        const url = await newGroup('정지 회원 회수 확인반', [member.id]);
+        const groupId = url.split('/').pop();
+        const selected = await lecture('회수할 강의');
+        const retained = await lecture('유지할 강의');
+        const target = {
+            action: 'grant',
+            userIds: [member.id],
+            lectureIds: [selected.id, retained.id],
+        };
+        const scope = '/manager/users?groupId=' + groupId;
+        const access = url + '/access';
+        const testAccess = { user_id: member.id, lecture_id: selected.id };
+        try {
+            assert.equal((await admin('POST', access, target)).status, 200);
+            await member.update({ status: 'suspended' });
+
+            assert.deepEqual((await admin('GET', scope + '&scope=active')).json.users, []);
+            const roster = await admin('GET', scope + '&scope=access');
+            assert.equal(roster.status, 200);
+            assert.deepEqual(
+                roster.json.users.map(({ id, status }) => ({ id, status })),
+                [{ id: member.id, status: 'suspended' }],
+            );
+
+            assert.equal((await admin('POST', access, target)).status, 409);
+            const revoke = { ...target, action: 'revoke', lectureIds: [selected.id] };
+            assert.equal(
+                (await admin('POST', access, { ...revoke, userIds: [member.id, other.id] })).status,
+                409,
+            );
+            assert.equal(await LectureAccess.count({ where: testAccess }), 1);
+
+            const removed = await admin('POST', access, revoke);
+            assert.equal(removed.status, 200, removed.json?.message);
+            assert.equal(removed.json.studentCount, 1);
+            assert.equal(removed.json.lectureCount, 1);
+            assert.equal(await LectureAccess.count({ where: testAccess }), 0);
+            assert.equal(
+                await LectureAccess.count({
+                    where: { user_id: member.id, lecture_id: retained.id },
+                }),
+                1,
+            );
+
+            await member.update({ status: 'active' });
+            const info = '/courses/' + course.id + '/lectures/' + selected.id + '?info=1';
+            assert.equal((await student('GET', info)).status, 403);
+        } finally {
+            await member.update({ status: 'active' });
+            await admin('DELETE', url);
+        }
+    });
     it('저장 직전 소속·승인·강의·기간을 검사하여 잘못된 일괄 작업 전체를 취소한다', async () => {
         const url = await newGroup('시험반', [member.id, other.id]);
         const item = await lecture('수열');

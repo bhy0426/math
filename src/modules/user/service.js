@@ -1,15 +1,14 @@
 const { fail } = require('../../shared/helpers');
 const { sequelize } = require('../../models');
-const { findUser, publicUser } = require('./account');
-const { listFields, validateFields } = require('./member-fields.service');
+const { requireUser, publicUser } = require('./account');
+const { listFields, validateFields, validateProfileKeys } = require('./member-fields.service');
 
-async function edit(userId, body) {
-    if (Object.keys(body).some((key) => !['nickname', 'username'].includes(key)))
-        fail(400, '입력 항목을 확인하고 다시 제출하세요.');
+async function edit(userId, body, { validateAfterLookup = false } = {}) {
+    if (!validateAfterLookup) validateProfileKeys(body);
     return sequelize.transaction(async (transaction) => {
         const fields = await listFields({ transaction, lock: transaction.LOCK.UPDATE });
-        const account = await findUser(userId, { transaction });
-        if (!account) fail(404, '회원이 없습니다.');
+        const account = await requireUser(userId, { transaction });
+        if (validateAfterLookup) validateProfileKeys(body);
         const values = await validateFields(body, {
             partial: true,
             currentUser: account,

@@ -8,10 +8,13 @@ import PagedAccessSelect, { useAccessOptions } from './PagedAccessSelect';
 export default function GroupAccess({ group, students, busy }) {
     const courses = useAccessOptions('/courses', 'courses');
     const courseId = courses.selected?.id;
-    const [userIds, setUserIds] = useState(() => students.map((student) => student.id));
-    const selectedUsers = students
-        .filter((student) => userIds.includes(student.id))
-        .map((student) => student.id);
+    const activeStudents = students.filter((student) => student.status === 'active');
+    const [includeSuspended, setIncludeSuspended] = useState(false);
+    const [userIds, setUserIds] = useState(() => activeStudents.map((student) => student.id));
+    const visibleStudents = includeSuspended ? students : activeStudents;
+    const selectedStudents = visibleStudents.filter((student) => userIds.includes(student.id));
+    const selectedUsers = selectedStudents.map((student) => student.id);
+    const canGrant = selectedStudents.every((student) => student.status === 'active');
     const action = useAction();
     const disabled = busy || action.busy;
     return (
@@ -21,9 +24,18 @@ export default function GroupAccess({ group, students, busy }) {
                 이번에 선택한 학생과 강의에 시청 권한을 적용합니다. 나중에 그룹에 추가한 학생은 따로
                 선택해 주세요.
             </p>
+            {students.length > activeStudents.length && (
+                <Field
+                    label="정지 학생 포함 (권한 회수용)"
+                    type="checkbox"
+                    checked={includeSuspended}
+                    onChange={(event) => setIncludeSuspended(event.target.checked)}
+                    disabled={disabled}
+                />
+            )}
             <StudentChecklist
                 label="권한을 바꿀 학생"
-                students={students}
+                students={visibleStudents}
                 selectedIds={selectedUsers}
                 onChange={setUserIds}
                 disabled={disabled}
@@ -42,6 +54,7 @@ export default function GroupAccess({ group, students, busy }) {
                     courseId={courseId}
                     groupId={group.id}
                     userIds={selectedUsers}
+                    canGrant={canGrant}
                     action={action}
                     disabled={disabled}
                 />
@@ -65,7 +78,7 @@ async function loadLectureIds(path, signal) {
     return [...ids];
 }
 
-function LectureSelection({ courseId, groupId, userIds, action, disabled }) {
+function LectureSelection({ courseId, groupId, userIds, canGrant, action, disabled }) {
     const path = '/courses/' + courseId + '/lectures';
     const list = usePagedResource(path);
     const lectures = list.data?.lectures ?? [];
@@ -99,6 +112,7 @@ function LectureSelection({ courseId, groupId, userIds, action, disabled }) {
     if (list.error && !list.data) return <p role="status">{list.error}</p>;
 
     function apply(change, expiry) {
+        if (!canApply || (change === 'grant' && !canGrant)) return;
         return action.run(() =>
             api('POST', `/manager/groups/${groupId}/access`, {
                 action: change,
@@ -141,7 +155,7 @@ function LectureSelection({ courseId, groupId, userIds, action, disabled }) {
             <p>
                 선택한 학생 {userIds.length}명 · 강의 {lectureIds.length}개
             </p>
-            <button disabled={!canApply}>시청 허용</button>
+            <button disabled={!canApply || !canGrant}>시청 허용</button>
             <DeleteButton
                 key={userIds.join(',') + ':' + lectureIds.join(',')}
                 disabled={!canApply}

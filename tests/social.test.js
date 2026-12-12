@@ -661,6 +661,56 @@ describe('구글·카카오 복구와 회원 항목 설정', () => {
             assert.equal((await request('GET', '/user')).json.user.id, accountId);
         });
 
+        it('유일한 로그인 수단이 꺼진 정지 회원은 수단을 복구한 뒤 정지를 해제한다', async () => {
+            const request = client(() => base);
+            await authorize(request, 'google', 'suspended-google-only');
+            const created = await request('POST', '/auth/google/register', {
+                nickname: '로그인 수단 복구 학생',
+            });
+            assert.equal(created.status, 201);
+            const accountId = created.json.user.id;
+            const path = `/manager/users/${accountId}/status`;
+            assert.equal((await admin('PATCH', path, { status: 'active' })).status, 200);
+            assert.equal((await admin('PATCH', path, { status: 'suspended' })).status, 200);
+            const suspended = await User.findByPk(accountId);
+
+            assert.equal((await save(fieldKeys, ['kakao'])).status, 200);
+            const rejected = await admin('PATCH', path, { status: 'active' });
+            assert.equal(rejected.status, 409);
+            assert.match(rejected.json.message, /로그인 수단/);
+            const after = await User.findByPk(accountId);
+            assert.equal(after.status, 'suspended');
+            assert.equal(after.session_version, suspended.session_version);
+
+            assert.equal((await save()).status, 200);
+            const restored = await admin('PATCH', path, { status: 'active' });
+            assert.equal(restored.status, 200);
+            assert.equal(restored.json.user.status, 'active');
+            assert.equal((await authorize(request, 'google', 'suspended-google-only')).status, 303);
+            assert.equal((await request('GET', '/user')).json.user.id, accountId);
+        });
+
+        it('이전 비밀번호로 로그인할 수 있는 소셜 연결 회원의 정지 해제를 허용한다', async () => {
+            const student = client(() => base);
+            await login(student, 'student');
+            await authorize(student, 'google', 'suspended-legacy-password', 'link');
+            await User.update({ password_login_enabled: null }, { where: { id: studentId } });
+            const path = `/manager/users/${studentId}/status`;
+
+            assert.equal((await admin('PATCH', path, { status: 'suspended' })).status, 200);
+            assert.equal((await save(fieldKeys, ['kakao'])).status, 200);
+            assert.equal((await admin('PATCH', path, { status: 'active' })).status, 200);
+            assert.equal(
+                (
+                    await login(
+                        client(() => base),
+                        'student',
+                    )
+                ).status,
+                200,
+            );
+        });
+
         it('다른 관리자가 있어도 설정을 바꾼 관리자의 유일한 로그인 수단은 끌 수 없다', async () => {
             const owner = await User.findOne({ where: { username: 'admin' } });
             await authorize(admin, 'google', 'owner-only-google', 'link');

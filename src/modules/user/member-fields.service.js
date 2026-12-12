@@ -11,18 +11,27 @@ const definitions = [
     },
 ];
 
-async function listFields(options = {}) {
-    const saved = await MemberField.findAll({ ...options, order: [['key', 'ASC']] });
-    return definitions.map(({ key, label }) => ({
+function isEnabled(row) {
+    return row?.enabled ?? true;
+}
+
+async function readMemberFieldSettings(options = {}) {
+    const rows = await MemberField.findAll({ ...options, order: [['key', 'ASC']] });
+    const fields = definitions.map(({ key, label }) => ({
         key,
         label,
-        enabled: key === 'nickname' || (saved.find((row) => row.key === key)?.enabled ?? true),
+        enabled: key === 'nickname' || isEnabled(rows.find((row) => row.key === key)),
     }));
+    return { rows, fields, legacyEmail: isEnabled(rows.find((row) => row.key === 'email')) };
+}
+
+async function listFields(options) {
+    return (await readMemberFieldSettings(options)).fields;
 }
 
 // 이미 저장된 이메일을 로그인 정보로 쓰던 계정의 호환 경로다.
 async function legacyEmailLoginEnabled(options = {}) {
-    return (await MemberField.findByPk('email', options))?.enabled ?? true;
+    return isEnabled(await MemberField.findByPk('email', options));
 }
 
 async function ensureFieldDefaults() {
@@ -66,6 +75,11 @@ function validateFieldSettings(body) {
     return fields;
 }
 
+function validateProfileKeys(body) {
+    if (Object.keys(body).some((key) => !definitions.some((field) => field.key === key)))
+        fail(400, '입력 항목을 확인하고 다시 제출하세요.');
+}
+
 async function validateFields(body, { partial = false, currentUser, fields, transaction } = {}) {
     fields ??= await listFields({ transaction });
     const values = {};
@@ -106,8 +120,10 @@ function selectFields(value, fields) {
 module.exports = {
     ensureFieldDefaults,
     listFields,
+    readMemberFieldSettings,
     legacyEmailLoginEnabled,
     validateFieldSettings,
+    validateProfileKeys,
     validateFields,
     selectFields,
 };

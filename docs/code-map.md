@@ -53,11 +53,26 @@ POST /api/boards
 
 하연이가 플레이어를 바꿀 때 [VideoPlayer.jsx](../client/src/pages/courses/VideoPlayer.jsx)의 `src`, `format`, `onError` 입력을 유지하면 나머지 화면에서 같은 방식으로 재생할 수 있다. 영상 공급자를 바꿀 때에도 학생에게 재생 주소를 발급하는 API의 시청 권한 검사를 유지한다.
 
+## 그룹 시청 권한 회수 따라가기
+
+그룹 관리 화면은 기본으로 활성 학생을 보여 준다. **정지 학생 포함**을 켜면 회수할 정지 학생도 선택할 수 있다. [그룹 화면](../client/src/pages/manager/GroupManager.jsx) · [권한 선택](../client/src/pages/manager/GroupAccess.jsx)
+
+```text
+POST /api/manager/groups/:groupId/access
+  groups.routes.js → groups.service.js의 editAccess
+    grant  → 활성 학생의 시청 권한 저장
+    revoke → 활성·정지 학생의 기존 시청 권한 삭제
+```
+
+두 작업 모두 선택한 학생이 해당 그룹에 속하는지 확인한다. 회원의 활성·정지 상태 변경과 그룹의 개별 시청 권한 회수는 각각 따로 적용된다. [그룹 라우터](../src/modules/manager/groups.routes.js) · [권한 서비스](../src/modules/manager/groups.service.js)
+
+회원 정보 수정은 관리자와 본인 화면에서 [프로필 서비스](../src/modules/user/service.js)의 `edit`을 함께 쓴다. 로그인 설정을 여러 개 읽는 흐름은 [로그인 설정](../src/modules/auth/login-options.service.js)의 `readLoginSettings`에서 시작한다.
+
 ## 모델 폴더 읽기
 
 `src/models/index.js`를 먼저 보고 수정할 테이블의 파일로 이동한다. 각 파일은 `Sequelize.Model`을 상속한 클래스 하나를 내보낸다. `static init(sequelize)`는 열·테이블 이름·인덱스를 등록하고, 관계가 있는 모델의 `static associate(db)`는 외래키와 조회 관계를 연결한다.
 
-| 모델 파일                                                        | 클래스                 | DB 테이블                      |
+| 모델 파일                                                    | 클래스              | DB 테이블                   |
 | ------------------------------------------------------------ | ------------------- | --------------------------- |
 | [user.js](../src/models/user.js)                             | `User`              | `users`                     |
 | [web-session.js](../src/models/web-session.js)               | `WebSession`        | `web_sessions`              |
@@ -87,13 +102,13 @@ POST /api/boards
 
 현재 모델은 19개 테이블을 다음 기능 묶음으로 나누어 읽는다. 각 테이블은 한 종류의 정보나 관계를 저장한다.
 
-| 기능 묶음         | 테이블                                                                                                                       |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| 회원·인증         | `users`, `roles`, `social_accounts`, `member_fields`, `signup_codes`, `password_resets`, `web_sessions`, `login_attempts` |
-| 학원 관리 정책      | `management_policies`                                                                                                     |
-| 회원 그룹         | `student_groups`, `group_members`                                                                                         |
-| 강좌·시청 권한      | `courses`, `lectures`, `lecture_access`                                                                                   |
-| 게시판           | `boards`, `board_submissions`, `questions`                                                                                |
+| 기능 묶음               | 테이블                                                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| 회원·인증               | `users`, `roles`, `social_accounts`, `member_fields`, `signup_codes`, `password_resets`, `web_sessions`, `login_attempts` |
+| 학원 관리 정책          | `management_policies`                                                                                                     |
+| 회원 그룹               | `student_groups`, `group_members`                                                                                         |
+| 강좌·시청 권한          | `courses`, `lectures`, `lecture_access`                                                                                   |
+| 게시판                  | `boards`, `board_submissions`, `questions`                                                                                |
 | 보존된 메일 발송 데이터 | `mail_broadcasts`, `mail_broadcast_deliveries`                                                                            |
 
 ```mermaid

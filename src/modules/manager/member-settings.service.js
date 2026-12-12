@@ -1,13 +1,9 @@
 const { Op } = require('sequelize');
 const { sequelize, MemberField, User, Role } = require('../../models');
 const { fail } = require('../../shared/helpers');
+const { validateFieldSettings } = require('../user/member-fields.service');
 const {
-    listFields,
-    validateFieldSettings,
-    legacyEmailLoginEnabled,
-} = require('../user/member-fields.service');
-const {
-    listProviderOptions,
+    readLoginSettings,
     publicProviders,
     validateProviderSettings,
     canLogin,
@@ -15,10 +11,10 @@ const {
 } = require('../auth/login-options.service');
 
 async function readSettings() {
-    return sequelize.transaction(async (transaction) => ({
-        fields: await listFields({ transaction }),
-        providers: publicProviders(await listProviderOptions({ transaction })),
-    }));
+    return sequelize.transaction(async (transaction) => {
+        const { fields, providers } = await readLoginSettings({ transaction });
+        return { fields, providers: publicProviders(providers) };
+    });
 }
 
 // 설정 행 → 회원 행 순서로 잠근다. 기존에 가능한 마지막 로그인 수단을 제거하지 않는다.
@@ -34,16 +30,12 @@ async function checkRemainingLogin(current, next, transaction, actorId) {
         users.map((account) => account.id),
         { transaction },
     );
-    const legacyEmail = await legacyEmailLoginEnabled({ transaction });
     const actor = users.find((account) => account.id === actorId);
     if (actorId && (!actor || actor.status !== 'active' || !actor.roleRecord.can_manage))
         fail(403, '관리자만 변경할 수 있습니다.');
     const blocked = users.filter((account) => {
         const accounts = links.get(account.id) || [];
-        return (
-            canLogin(account, accounts, { ...current, legacyEmail }) &&
-            !canLogin(account, accounts, { ...next, legacyEmail })
-        );
+        return canLogin(account, accounts, current) && !canLogin(account, accounts, next);
     });
     if (blocked.some((account) => account.id === actorId))
         fail(
@@ -69,8 +61,8 @@ async function editFields(body, actorId) {
     const fields = validateFieldSettings(body);
     const providers = await sequelize.transaction(async (transaction) => {
         const options = { transaction, lock: transaction.LOCK.UPDATE };
-        const currentFields = await listFields(options);
-        const currentProviders = await listProviderOptions(options);
+        const current = await readLoginSettings(options);
+        const { fields: currentFields, providers: currentProviders, legacyEmail } = current;
         const requested = validateProviderSettings(body, currentProviders);
         const fieldsChanged = fields.some(
             (field) =>
@@ -92,8 +84,8 @@ async function editFields(body, actorId) {
         )
             fail(409, '신규 가입에 사용할 카카오 또는 구글 로그인 하나를 켜 두세요.');
         await checkRemainingLogin(
-            { fields: currentFields, providers: currentProviders },
-            { fields, providers: nextProviders },
+            current,
+            { fields, providers: nextProviders, legacyEmail },
             transaction,
             actorId,
         );

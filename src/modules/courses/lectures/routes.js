@@ -1,15 +1,15 @@
 const router = require('express').Router({ mergeParams: true });
 const { requireManagementAccess } = require('../../../middleware/authorize');
-const { upload } = require('../upload');
+const { uploadVideo } = require('../upload');
 const service = require('./service');
 
 router.get('/', async (req, res) =>
     res.json(await service.list(req.params.courseId, req.query, req.user)),
 );
-router.post('/', requireManagementAccess, upload.single('video'), async (req, res) =>
+router.post('/', requireManagementAccess, uploadVideo, async (req, res) =>
     res.status(201).json(await service.create(req.params.courseId, req.body, req.file, req.user)),
 );
-router.patch('/:lectureId', requireManagementAccess, upload.single('video'), async (req, res) =>
+router.patch('/:lectureId', requireManagementAccess, uploadVideo, async (req, res) =>
     res.json(
         await service.edit(req.params.courseId, req.params.lectureId, req.body, req.file, req.user),
     ),

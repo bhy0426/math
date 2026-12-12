@@ -7,6 +7,7 @@ const { fail } = require('../../shared/helpers');
 const { uploadDir, videoPath } = require('../../shared/media-files');
 
 const hlsRoot = path.resolve(process.env.HLS_DIR || path.join(uploadDir, 'hls'));
+const segmentSeconds = 6;
 let queue = Promise.resolve();
 const jobs = new Map();
 
@@ -69,11 +70,11 @@ function runFfmpeg(input, directory, job) {
                 '-b:a',
                 '128k',
                 '-force_key_frames',
-                'expr:gte(t,n_forced*6)',
+                `expr:gte(t,n_forced*${segmentSeconds})`,
                 '-f',
                 'hls',
                 '-hls_time',
-                '6',
+                String(segmentSeconds),
                 '-hls_playlist_type',
                 'vod',
                 '-hls_segment_filename',

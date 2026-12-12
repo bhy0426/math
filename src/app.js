@@ -85,8 +85,6 @@ app.use((error, req, res, next) => {
         return res.status(409).json({ message: '이미 등록된 값입니다.' });
     if (error.code === 'ER_ROW_IS_REFERENCED_2')
         return res.status(409).json({ message: '사용 중인 데이터는 삭제할 수 없습니다.' });
-    if (error.code === 'LIMIT_FILE_SIZE')
-        return res.status(413).json({ message: '영상은 250MB 이하만 업로드할 수 있습니다.' });
     const status = error.status || (error.name === 'MulterError' ? 400 : 500);
     if (status >= 500) console.error('요청 처리 실패:', error.code || error.name);
     res.status(status).json({

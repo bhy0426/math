@@ -3,7 +3,7 @@ const { MemberField, SocialAccount } = require('../../models');
 const { fail } = require('../../shared/helpers');
 const { kakaoConfig, googleConfig } = require('./social.config');
 const { hasPasswordDigest } = require('./password');
-const { listFields, legacyEmailLoginEnabled } = require('../user/member-fields.service');
+const { readMemberFieldSettings } = require('../user/member-fields.service');
 
 const definitions = [
     { key: 'kakao', label: '카카오', config: kakaoConfig },
@@ -23,6 +23,10 @@ async function listProviderOptions(options = {}) {
         where: { key: { [Op.in]: definitions.map(({ key }) => key + '_login') } },
         order: [['key', 'ASC']],
     });
+    return providerOptionsFromRows(rows);
+}
+
+function providerOptionsFromRows(rows) {
     return definitions.map(({ key, label, config: readConfig }) => {
         const row = rows.find((item) => item.key === key + '_login');
         const config = readConfig();
@@ -96,9 +100,11 @@ function canUsePassword(account, hasSocialConnection) {
     );
 }
 
-function canLogin(account, links, settings) {
-    const password =
-        canUsePassword(account, links.length > 0) && hasPasswordDigest(account.password_hash);
+function canLogin(account, links, settings, { allowLegacyPassword = false } = {}) {
+    const passwordAllowed = allowLegacyPassword
+        ? account.password_login_enabled !== false
+        : canUsePassword(account, links.length > 0);
+    const password = passwordAllowed && hasPasswordDigest(account.password_hash);
     if (
         password &&
         ((settings.legacyEmail && account.email) ||
@@ -118,11 +124,8 @@ function canLogin(account, links, settings) {
 }
 
 async function readLoginSettings(options) {
-    return {
-        fields: await listFields(options),
-        providers: await listProviderOptions(options),
-        legacyEmail: await legacyEmailLoginEnabled(options),
-    };
+    const { rows, fields, legacyEmail } = await readMemberFieldSettings(options);
+    return { fields, providers: providerOptionsFromRows(rows), legacyEmail };
 }
 
 async function loginLinks(userIds, options) {

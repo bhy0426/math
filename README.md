@@ -31,7 +31,11 @@ NAS 사이트에서 관리자로 로그인한 뒤 **페이지 편집**을 누르
 
 > **NAS(운영 서버)에서 작업한다면** [NAS 작업 안내](docs/NAS.md)를 먼저 본다. 실제 포트, 빌드·재시작, 테스트, 커밋 방법이 정리되어 있다. 아래 명령은 Windows PC 기준이다.
 
-Node.js 22.13 이상. `.env.example`을 `.env`로 복사하고 본인의 DB·세션 설정을 입력한다. DB 자체와 접속 계정은 먼저 준비해야 한다.
+Windows에서는 설치·빌드를 확인한 **Node.js 26.13.0**을 사용한다. `node -v`로 현재 버전을 확인한다. MySQL 데이터베이스와 접속 계정을 먼저 만들고, `.env.example`을 `.env`로 복사한 뒤 DB 접속 정보와 고유한 `SESSION_SECRET`을 입력한다.
+
+예시 파일에는 NAS 주소가 들어 있다. Windows에서 실행할 때 `PORT=3000`, `APP_URL=http://127.0.0.1:3000`으로 바꾼다. 로컬 소셜 로그인을 사용하면 외부 개발자 콘솔과 `.env`에 `http://127.0.0.1:3000/auth/kakao/callback` 또는 `http://127.0.0.1:3000/auth/google/callback`을 동일하게 등록한다.
+
+빈 DB에서 최초 관리자를 만들려면 `npm.cmd run db:init` 전에 `ADMIN_EMAIL`과 `ADMIN_PASSWORD`를 입력한다. `ADMIN_NICKNAME`과 `ADMIN_USERNAME`은 선택이다. 설정 순서는 [새 PC 설정](docs/HANDOFF.md#4-실행과-새-pc-설정)을 참고한다.
 
 ```powershell
 npm.cmd ci

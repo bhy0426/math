@@ -1,7 +1,6 @@
 const { Op, col, fn, where, Transaction } = require('sequelize');
 const { Board, sequelize } = require('../../models');
-const { fail, parsePositiveInteger } = require('../../shared/helpers');
-const { listPage } = require('../../shared/list-page');
+const { listPage, readPageParams } = require('../../shared/list-page');
 const { parseCursor, readPinOrder, pinOrderChanged, nextCursor } = require('./pin-order');
 
 const order = [
@@ -29,9 +28,7 @@ async function list(query) {
             attributes,
         );
 
-    const limit = parsePositiveInteger(query.limit ?? 20);
-    const page = parsePositiveInteger(query.page ?? 1);
-    if (limit > 100) fail(400, '페이지 범위를 확인하세요.');
+    const { page, limit } = readPageParams(query);
     const cursor = parseCursor(query.cursor);
     return sequelize.transaction(
         { isolationLevel: Transaction.ISOLATION_LEVELS.REPEATABLE_READ },

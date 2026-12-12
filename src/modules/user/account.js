@@ -1,5 +1,5 @@
 const { User, Role } = require('../../models');
-const { parsePositiveInteger } = require('../../shared/helpers');
+const { fail, parsePositiveInteger } = require('../../shared/helpers');
 const { listFields, selectFields } = require('./member-fields.service');
 
 function findUser(userId, options = {}) {
@@ -7,6 +7,12 @@ function findUser(userId, options = {}) {
         include: { model: Role, as: 'roleRecord' },
         ...options,
     });
+}
+
+async function requireUser(userId, options) {
+    const account = await findUser(userId, options);
+    if (!account) fail(404, '회원이 없습니다.');
+    return account;
 }
 
 async function publicUser(user, fields) {
@@ -22,4 +28,4 @@ async function publicUser(user, fields) {
     };
 }
 
-module.exports = { findUser, publicUser };
+module.exports = { findUser, requireUser, publicUser };

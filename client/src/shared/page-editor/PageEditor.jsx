@@ -129,16 +129,8 @@ function PageEditing({ session, onClose, onSaved }) {
             setUploads((count) => count + 1);
             try {
                 const media = [];
-                for (const file of Array.from(filesList)) {
-                    if (
-                        !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(
-                            file.type,
-                        ) ||
-                        file.size > 10 * 1024 * 1024
-                    )
-                        throw new Error('JPG·PNG·WebP·GIF 이미지(10MB 이하)를 선택해 주세요.');
+                for (const file of Array.from(filesList))
                     media.push(await uploadPageMedia(session, file));
-                }
                 onFileChange(media);
                 setMessage('사진을 불러왔습니다. 페이지 저장 후 공개됩니다.');
             } catch (error) {
