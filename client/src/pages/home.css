@@ -17,9 +17,6 @@
     color: var(--accent);
     text-decoration: none;
 }
-.home-intro {
-    margin-top: 48px;
-}
 .home-intro .page-body a {
     color: var(--accent);
     text-decoration: underline;
@@ -137,12 +134,6 @@ a.banner-link:hover .banner-button {
     margin-top: 2px;
 }
 
-.home-lists {
-    display: grid;
-    grid-template-columns: minmax(0, 62fr) minmax(0, 49fr);
-    gap: 6%;
-    margin-top: 53px;
-}
 .home-list-heading {
     display: flex;
     align-items: center;
@@ -168,7 +159,7 @@ a.banner-link:hover .banner-button {
         400 20px/1 Arial,
         sans-serif;
 }
-.home-lists [role='status'] {
+:is(.home-notices, .home-courses) [role='status'] {
     color: var(--muted);
     font-size: 15px;
     padding-top: 10px;
@@ -285,11 +276,6 @@ a.banner-link:hover .banner-button {
     }
     .home-shortcuts small {
         font-size: 12px;
-    }
-    .home-lists {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 38px;
-        margin-top: 38px;
     }
     .banner-copy .banner-button {
         font-size: 14px;
@@ -468,19 +454,6 @@ a.banner-link:hover .banner-button {
     border-width: 6px 0 6px 10px;
     border-left-color: currentColor;
 }
-.home .home-login-note {
-    text-align: center;
-    padding: 28px 12px;
-    border-bottom: 1px solid var(--light-line);
-}
-.home-login-note a {
-    color: var(--accent);
-    text-decoration: underline;
-}
-.home [id],
-#intro {
-    scroll-margin-top: 20px;
-}
 @media (max-width: 640px) {
     .home-banner:has(.banner-arrow) .banner-copy {
         margin-left: 36px;
@@ -599,9 +572,6 @@ a.banner-link:hover .banner-button {
     position: absolute;
     inset: 0;
 }
-.home-region.edit-region + .home-region.edit-region {
-    margin-top: 26px;
-}
 .home-list-heading {
     flex-wrap: wrap;
     gap: 14px;
@@ -612,10 +582,6 @@ a.banner-link:hover .banner-button {
 }
 .home-list-heading h2 {
     overflow-wrap: anywhere;
-}
-.home .home-saved {
-    color: #0457a5;
-    margin-bottom: 8px;
 }
 @media (max-width: 780px) {
     .home-list-heading {

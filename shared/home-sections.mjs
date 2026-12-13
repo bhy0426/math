@@ -1,4 +1,5 @@
 import { maxButtonLength, validateBoxes } from './banner-layout.mjs';
+import { validateCanvasBoxes } from './page-canvas.mjs';
 import {
     bannerDestination,
     defaultShortcuts,
@@ -12,6 +13,19 @@ export const maxBanners = 6;
 export const minSeconds = 1;
 export const maxSeconds = 300;
 export const defaultSeconds = 7;
+export const minSectionWidth = 4;
+export const maxSectionHeight = 1200;
+export const maxCustomSections = 8;
+// 배열 순서대로 12칸에 배치한다. 높이 0은 내용에 맞춰 자동으로 늘어난다.
+export const defaultLayout = [
+    { id: 'banners', width: 12, height: 0 },
+    { id: 'shortcuts', width: 12, height: 0 },
+    { id: 'courses', width: 7, height: 0 },
+    { id: 'boards', width: 5, height: 0 },
+    { id: 'intro', width: 12, height: 0 },
+];
+const customIds = new Set(Array.from({ length: maxCustomSections }, (_, i) => 'custom-' + (i + 1)));
+const regionKeys = { id: '', width: 12, height: 0, frame: undefined };
 export const listLimits = { courses: 4, boards: 6 };
 export const textLimits = {
     kicker: 26,
@@ -126,8 +140,38 @@ function list(item, max) {
     return { title: text(item.title, textLimits.listTitle), limit: item.limit };
 }
 
+function validateRegion(item) {
+    const custom = customIds.has(item?.id);
+    checkKeys(item, custom ? { ...regionKeys, boxes: undefined } : regionKeys);
+    const { id, width, height, frame } = item;
+    if (!custom && !defaultLayout.some((area) => area.id === id))
+        throw new Error('등록되지 않은 메인 영역입니다.');
+    if (!Number.isInteger(width) || width < minSectionWidth || width > 12)
+        throw new Error(`영역 너비는 ${minSectionWidth}~12칸으로 설정하세요.`);
+    if (!Number.isInteger(height) || height < 0 || height > maxSectionHeight)
+        throw new Error(`최소 높이는 0~${maxSectionHeight}px로 설정하세요.`);
+    const region = { id, width, height };
+    if (Object.hasOwn(item, 'frame')) {
+        if (!['line', 'paper', 'accent'].includes(frame))
+            throw new Error('사용할 수 없는 영역 프레임입니다.');
+        region.frame = frame;
+    }
+    if (custom) region.boxes = validateCanvasBoxes(item.boxes);
+    return region;
+}
+
+export function validateLayout(layout) {
+    if (!Array.isArray(layout) || layout.length > defaultLayout.length + maxCustomSections)
+        throw new Error(`자유 영역은 최대 ${maxCustomSections}개까지 추가할 수 있습니다.`);
+    const regions = layout.map(validateRegion);
+    const ids = new Set(regions.map((area) => area.id));
+    if (ids.size !== regions.length || defaultLayout.some((area) => !ids.has(area.id)))
+        throw new Error('중복되거나 누락된 메인 영역을 확인하세요.');
+    return regions;
+}
+
 export function validateSections(sections) {
-    checkKeys(sections, defaultSections);
+    checkKeys(sections, { ...defaultSections, layout: undefined });
     const { banners, autoPlay, shortcuts, courses, boards } = sections;
     if (!Array.isArray(banners) || !banners.length || banners.length > maxBanners)
         throw new Error('배너 개수를 확인하세요.');
@@ -149,5 +193,6 @@ export function validateSections(sections) {
         shortcuts: links,
         courses: list(courses, listLimits.courses),
         boards: list(boards, listLimits.boards),
+        ...(Object.hasOwn(sections, 'layout') && { layout: validateLayout(sections.layout) }),
     };
 }

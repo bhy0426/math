@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { listLimits, textLimits, validateSections } from '../../../../shared/home-sections.mjs';
-import { api } from '../../shared/api';
+import CanvasStudio from '../../shared/canvas-editor/CanvasStudio';
+import { FrameOptions } from './RegionTools';
+import { replaceRegion } from './regions.mjs';
+import { saveSections } from './HomeTools';
 import useEditingGuard from '../../shared/page-editor/useEditingGuard';
 import BannerStudio from './BannerStudio';
 import BannerFields from './BannerFields';
@@ -9,6 +12,8 @@ import './editor.css';
 // 하나의 영역만 열고 화면에서 바로 확인한다. 저장하기 전까지 다른 방문자에게는 공개하지 않는다.
 export default function SectionEditor({
     area,
+    item,
+    layoutChanged,
     label,
     original,
     sections,
@@ -29,14 +34,17 @@ export default function SectionEditor({
     function update(next) {
         onChange({ ...sections, [area]: next });
     }
+    function changeRegion(next) {
+        onChange(replaceRegion(sections, next));
+    }
 
     function startPreview() {
         try {
             validateSections(sections);
             setError('');
-            setPreviewSlide(slide);
+            setPreviewSlide(area === 'banners' ? slide : 0);
             requestAnimationFrame(() =>
-                document.querySelector('.banner-carousel')?.scrollIntoView({ block: 'nearest' }),
+                document.getElementById(area)?.scrollIntoView({ block: 'nearest' }),
             );
         } catch (reason) {
             setError(reason.message);
@@ -49,14 +57,7 @@ export default function SectionEditor({
         setSaving(true);
         setError('');
         try {
-            const content = JSON.stringify(validateSections(sections));
-            const result = await api('PUT', '/pages/home-sections', {
-                title: '메인 영역',
-                content,
-                revision: original.revision,
-                status: 'publish',
-            });
-            onClose({ sections: JSON.parse(result.content), revision: result.revision });
+            onClose(await saveSections(sections, original.revision));
         } catch (reason) {
             setError(reason.message);
         } finally {
@@ -65,15 +66,19 @@ export default function SectionEditor({
     }
 
     if (previewSlide !== null) {
-        const item = sections.banners[previewSlide];
-        const timed = sections.autoPlay && sections.banners.length > 1 && item.autoAdvance;
+        const banner = sections.banners[previewSlide];
+        const timed = sections.autoPlay && sections.banners.length > 1 && banner.autoAdvance;
         return (
             <div className="section-editor editor-caption">
-                <strong className="admin-caption">관리자 · 배너 미리보기</strong>
+                <strong className="admin-caption">관리자 · {label} 미리보기</strong>
                 <span>
-                    {previewSlide + 1} / {sections.banners.length} ·{' '}
-                    {timed ? '표시 시간 ' + item.seconds + '초' : '자동 전환 없음'} · 미리보기
-                    중에는 링크로 이동하지 않습니다.
+                    {area === 'banners' && (
+                        <>
+                            {previewSlide + 1} / {sections.banners.length} ·{' '}
+                            {timed ? '표시 시간 ' + banner.seconds + '초' : '자동 전환 없음'} ·{' '}
+                        </>
+                    )}
+                    미리보기 중에는 링크로 이동하지 않습니다.
                 </span>
                 <button type="button" onClick={() => setPreviewSlide(null)}>
                     편집으로 돌아가기
@@ -84,6 +89,14 @@ export default function SectionEditor({
 
     return (
         <>
+            {item.boxes && (
+                <CanvasStudio
+                    boxes={item.boxes}
+                    busy={busy}
+                    setUploading={setUploading}
+                    onChange={(boxes) => changeRegion({ ...item, boxes })}
+                />
+            )}
             {area === 'banners' && (
                 <BannerStudio
                     key={slide + '-' + value.length}
@@ -97,14 +110,17 @@ export default function SectionEditor({
                 <fieldset disabled={busy}>
                     <div className="editor-caption">
                         <strong className="admin-caption">관리자 · {label} 수정 중</strong>
-                        <span>저장하면 모두에게 적용됩니다.</span>
-                        {area === 'banners' && (
-                            <button type="button" onClick={startPreview}>
-                                미리보기
-                            </button>
-                        )}
+                        <span>
+                            {layoutChanged
+                                ? '저장하면 변경한 배치도 함께 공개됩니다.'
+                                : '저장하면 모두에게 적용됩니다.'}
+                        </span>
+                        <button type="button" onClick={startPreview}>
+                            미리보기
+                        </button>
                     </div>
-                    {area === 'banners' ? (
+                    <FrameOptions item={item} change={changeRegion} />
+                    {item.boxes ? null : area === 'banners' ? (
                         <BannerFields
                             sections={sections}
                             onChange={onChange}

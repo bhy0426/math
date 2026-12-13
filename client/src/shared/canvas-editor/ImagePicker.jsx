@@ -1,5 +1,40 @@
 import { useEffect, useState } from 'react';
-import { listPageImages } from '../page-editor/media';
+import { listPageImages, uploadPageMedia } from '../page-editor/media';
+import { maxAltLength } from '../../../../shared/banner-layout.mjs';
+
+// 사진 상자와 사진 프레임에서 동일한 업로드·보관함·대체 문구 규칙을 쓴다.
+export function BoxPhotoPicker({ image, onSelect, setUploading }) {
+    const [message, setMessage] = useState('');
+    function choose(url, description) {
+        const alt =
+            (description || '')
+                .replace(/[<>\x00-\x1f]/g, ' ')
+                .trim()
+                .slice(0, maxAltLength) || '사진';
+        onSelect({ image: url, alt });
+    }
+    async function upload(event) {
+        const file = event.target.files[0];
+        event.target.value = '';
+        if (!file) return;
+        setUploading(true);
+        setMessage('사진을 올리는 중…');
+        try {
+            const { url } = await uploadPageMedia(file);
+            choose(url, file.name.replace(/\.[^.]+$/, ''));
+        } catch (error) {
+            setMessage(error.message);
+        } finally {
+            setUploading(false);
+        }
+    }
+    return (
+        <div className="box-photo-panel">
+            <ImagePicker image={image} onSelect={choose} upload={upload} />
+            {message && <p role="status">{message}</p>}
+        </div>
+    );
+}
 
 export function UploadButton({ multiple = false, upload, label }) {
     return (

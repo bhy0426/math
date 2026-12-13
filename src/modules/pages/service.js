@@ -1,7 +1,11 @@
 const { Page, PageImage } = require('../../models');
 const { fail, parseRequiredText } = require('../../shared/helpers');
 const { renderPageHtml, validatePageContent } = require('./content');
-const { defaultSections, validateSections } = require('../../../shared/home-sections.mjs');
+const {
+    defaultSections,
+    validateLayout,
+    validateSections,
+} = require('../../../shared/home-sections.mjs');
 const { isPresetImage } = require('../../../shared/banner-layout.mjs');
 
 // 기존 여섯 페이지의 이관 목록과 분리해 홈 본문을 덮어쓰지 않는다.
@@ -75,17 +79,22 @@ async function validateImages(areas) {
     if (urls.size) fail(400, '사진 보관함에 없는 이미지입니다.');
 }
 
-async function sectionContent(content) {
+async function sectionContent(content, previous) {
     let sections;
     try {
         sections = validateSections(JSON.parse(content));
+        // 예전 편집기에서 배너 등만 저장해도 기존 영역 배치는 유지한다.
+        if (!sections.layout && previous) {
+            const { layout } = JSON.parse(previous);
+            if (layout) sections.layout = validateLayout(layout);
+        }
     } catch (error) {
         fail(
             400,
             error instanceof SyntaxError ? '메인 영역의 저장 형식을 확인하세요.' : error.message,
         );
     }
-    await validateImages(sections.banners);
+    await validateImages([...sections.banners, ...(sections.layout ?? [])]);
     return JSON.stringify(sections);
 }
 
@@ -114,7 +123,7 @@ async function savePage(slug, body) {
     if (slug === sectionsSlug) {
         if (status !== 'publish' || title !== sectionsTitle)
             fail(400, '메인 영역 설정은 공개 상태로만 저장할 수 있습니다.');
-        page.content = await sectionContent(content);
+        page.content = await sectionContent(content, current?.content);
     } else if (current?.content === content) {
         html = current.html;
     } else {

@@ -1,7 +1,5 @@
-import { useState } from 'react';
-import { maxBoxes, maxAltLength } from '../../../../shared/banner-layout.mjs';
-import { uploadPageMedia } from '../page-editor/media';
-import ImagePicker from './ImagePicker';
+import { maxAltLength, maxBoxes } from '../../../../shared/banner-layout.mjs';
+import { BoxPhotoPicker } from './ImagePicker';
 import LinkFields from './LinkFields';
 
 function BoxOrder({ index, count, reorder }) {
@@ -41,44 +39,41 @@ export default function BoxTools({
     change,
     setUploading,
     allowInherit,
+    panel,
+    setPanel,
 }) {
-    const [panel, setPanel] = useState('');
-    const [message, setMessage] = useState('');
     const image = box?.kind === 'image';
     const full = count >= maxBoxes;
     function toggle(next) {
-        setMessage('');
         setPanel(panel === next ? '' : next);
     }
-    function choose(url, description) {
-        const alt =
-            (description || '')
-                .replace(/[<>\x00-\x1f]/g, ' ')
-                .trim()
-                .slice(0, maxAltLength) || '사진';
-        if (panel === 'replace') change({ image: url, alt });
-        else add({ image: url, alt });
+    function choose(photo) {
+        if (panel === 'replace') change(photo);
+        else add(photo);
         setPanel('');
-        setMessage('');
-    }
-    async function upload(event) {
-        const file = event.target.files[0];
-        event.target.value = '';
-        if (!file) return;
-        setUploading(true);
-        setMessage('사진을 올리는 중…');
-        try {
-            const { url } = await uploadPageMedia(file);
-            choose(url, file.name.replace(/\.[^.]+$/, ''));
-        } catch (error) {
-            setMessage(error.message);
-        } finally {
-            setUploading(false);
-        }
     }
     return (
         <>
             <div className="box-actions">
+                <button
+                    type="button"
+                    aria-expanded={panel === 'frames'}
+                    onClick={() => toggle('frames')}
+                >
+                    <svg
+                        aria-hidden="true"
+                        width="16"
+                        height="16"
+                        viewBox="0 0 16 16"
+                        fill="none"
+                        stroke="currentColor"
+                    >
+                        <rect x="1.5" y="2.5" width="13" height="11" />
+                        <path d="M7 3v10 M7 8h7" />
+                    </svg>
+                    프레임
+                    <span aria-hidden="true">{panel === 'frames' ? '▴' : '▾'}</span>
+                </button>
                 <button
                     type="button"
                     aria-label="사진 상자 추가"
@@ -131,14 +126,12 @@ export default function BoxTools({
                 </div>
             )}
             {((panel === 'add' && !full) || (panel === 'replace' && image)) && (
-                <div className="box-photo-panel">
-                    <ImagePicker
-                        image={panel === 'replace' ? box.image : null}
-                        onSelect={choose}
-                        upload={upload}
-                    />
-                    {message && <p role="status">{message}</p>}
-                </div>
+                <BoxPhotoPicker
+                    key={panel}
+                    image={panel === 'replace' ? box.image : null}
+                    onSelect={choose}
+                    setUploading={setUploading}
+                />
             )}
         </>
     );

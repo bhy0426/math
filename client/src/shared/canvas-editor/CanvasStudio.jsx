@@ -3,10 +3,10 @@ import { maxBoxes, canvasHeight, canvasWidth } from '../../../../shared/banner-l
 import CanvasView from './CanvasView';
 import CanvasToolbar from './CanvasToolbar';
 import BoxTools from './BoxTools';
+import FramePanel from './FramePanel';
 import { alignBoxes, moveBoxes, resizeBox, rotateBox, updateBox } from './geometry.mjs';
+import { placeFrame, textBox } from './presets.mjs';
 import './canvas-studio.css';
-
-import { textBox } from './presets.mjs';
 
 // 상자의 배치와 편집 이력은 각 작업 영역에만 속한다. 바깥 배경은 호출한 화면이 그린다.
 export default function CanvasStudio({
@@ -21,6 +21,7 @@ export default function CanvasStudio({
     const [selection, select] = useState(() => (boxes.length ? [0] : []));
     const selected = selection.filter((index) => index < boxes.length);
     const [multiple, setMultiple] = useState(false);
+    const [panel, setPanel] = useState('');
     const [writing, setWriting] = useState(null);
     const [guides, setGuides] = useState(null);
     const [past, setPast] = useState([]);
@@ -71,14 +72,24 @@ export default function CanvasStudio({
         apply(next);
         select([target]);
     }
+    function insert(items) {
+        if (!items.length || boxes.length + items.length > maxBoxes) return;
+        apply([...boxes, ...items]);
+        select(items.map((_, index) => boxes.length + index));
+    }
     function add(photo) {
         if (boxes.length >= maxBoxes) return;
         const offset = (boxes.length % 6) * 22;
         const box = photo
             ? { kind: 'image', ...photo, x: 555 + offset, y: 70 + offset, width: 256, height: 156 }
             : textBox('텍스트 입력', 410 + offset, 130 + offset, 310, 64, 32);
-        apply([...boxes, box]);
-        select([boxes.length]);
+        insert([box]);
+    }
+    function addFrame(name, photo) {
+        insert(placeFrame(name, boxes, photo));
+        setPanel('');
+        setMultiple(false);
+        stage.current.focus({ preventScroll: true });
     }
     function remove() {
         const next = boxes.filter((box, i) => box.kind === 'button' || !selected.includes(i));
@@ -229,6 +240,8 @@ export default function CanvasStudio({
                 align={(axis, edge) => apply(alignBoxes(boxes, selected, axis, edge))}
             >
                 <BoxTools
+                    panel={panel}
+                    setPanel={setPanel}
                     allowInherit={Boolean(renderFrame)}
                     box={selected.length === 1 ? boxes[selected[0]] : null}
                     index={selected.length === 1 ? selected[0] : -1}
@@ -240,19 +253,30 @@ export default function CanvasStudio({
                     setUploading={setUploading}
                 />
             </CanvasToolbar>
-            <div
-                ref={stage}
-                className={stageClass}
-                tabIndex={0}
-                role="group"
-                aria-label={label + ' 상자 편집'}
-                onPointerMove={move}
-                onPointerUp={end}
-                onPointerCancel={end}
-                onLostPointerCapture={end}
-                onKeyDown={keyDown}
-            >
-                {renderFrame ? renderFrame(canvas) : canvas}
+            <div className="canvas-workspace">
+                {panel === 'frames' && (
+                    <FramePanel
+                        available={maxBoxes - boxes.length}
+                        banner={Boolean(renderFrame)}
+                        insert={addFrame}
+                        close={() => setPanel('')}
+                        setUploading={setUploading}
+                    />
+                )}
+                <div
+                    ref={stage}
+                    className={stageClass}
+                    tabIndex={0}
+                    role="group"
+                    aria-label={label + ' 상자 편집'}
+                    onPointerMove={move}
+                    onPointerUp={end}
+                    onPointerCancel={end}
+                    onLostPointerCapture={end}
+                    onKeyDown={keyDown}
+                >
+                    {renderFrame ? renderFrame(canvas) : canvas}
+                </div>
             </div>
             <div className="studio-help">
                 <b>{selected.length}개 선택</b>

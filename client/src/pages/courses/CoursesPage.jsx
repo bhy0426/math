@@ -25,7 +25,7 @@ export default function CoursesPage() {
             aria-pressed={editing}
             onClick={() => setEditMode(!editMode)}
         >
-            {editing ? '편집 모드 종료' : '편집 모드'}
+            {editing ? '강좌 관리 종료' : '강좌 관리'}
         </AdminEditButton>
     );
     return courseId ? (

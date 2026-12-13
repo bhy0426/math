@@ -9,6 +9,47 @@ describe('Gutenberg의 글·사진 저장과 기존 기능 보존', function () 
     const paragraph = '<!-- wp:paragraph --><p>기존 문단 &amp; 안내</p><!-- /wp:paragraph -->';
     const unknown = '<!-- wp:plugin/special {"id":23} /-->';
 
+    it('프레임을 추가해도 기존 상자·링크를 보존하며 16개를 초과하면 묶음을 넣지 않는다', async () => {
+        const { frames, placeFrame, textBox } =
+            await import('../client/src/shared/canvas-editor/presets.mjs');
+        const { validateCanvasBoxes } = await import('../shared/page-canvas.mjs');
+        const first = {
+            ...textBox('기존 글', 30, 30, 240, 72, 26),
+            link: { to: '/courses', newTab: false },
+        };
+        const original = structuredClone(first);
+        for (const name of Object.keys(frames)) {
+            const added = placeFrame(name, [first]);
+            const boxes = [first, ...added];
+            assert.equal(added.length, frames[name].length);
+            assert.deepEqual(validateCanvasBoxes(boxes), boxes);
+            assert.deepEqual(first, original);
+            assert.deepEqual(placeFrame(name, Array(16).fill(first)), []);
+        }
+    });
+
+    it('메인 배치 이동·크기 조절은 원본을 바꾸지 않고 남은 번호만 사용한다', async () => {
+        const { moveRegion, regionSize, nextRegionId, homeRequest } =
+            await import('../client/src/pages/home/regions.mjs');
+        const { defaultLayout, defaultSections, maxCustomSections } =
+            await import('../shared/home-sections.mjs');
+        const moved = moveRegion(defaultLayout, 1, 0);
+        assert.equal(defaultLayout[0].id, 'banners');
+        assert.equal(moved[0].id, 'shortcuts');
+        assert.deepEqual(moveRegion(moved, 0, 1), defaultLayout);
+        assert.deepEqual(regionSize(1, -10), { width: 4, height: 0 });
+        assert.deepEqual(regionSize(22, 2000), { width: 12, height: 1200 });
+        const request = homeRequest({ ...defaultSections, layout: moved }, 6);
+        assert.deepEqual(JSON.parse(request.content).layout, moved);
+        assert.equal(request.revision, 6);
+        const full = Array.from({ length: maxCustomSections }, (_, i) => ({
+            id: 'custom-' + (i + 1),
+        }));
+        assert.equal(nextRegionId(full), null);
+        full.splice(1, 1);
+        assert.equal(nextRegionId(full), 'custom-2');
+    });
+
     it('이전 서버의 내부 포트가 달라도 사진 주소를 같은 공개 경로로 연다', async () => {
         const { normalizeLegacyImageUrls } = await import('../shared/page-images.mjs');
         assert.equal(

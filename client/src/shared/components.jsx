@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { createContext, lazy, Suspense, useContext, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from './auth';
 import { usePageContent, PageContent } from './page-content';
@@ -6,6 +7,25 @@ const PageEditor = lazy(() => import('./page-editor/PageEditor'));
 
 export function canEditPage(user) {
     return Boolean(user?.canManage && user.role === 'admin');
+}
+
+// 편집 가능한 페이지만 헤더에 진입 버튼을 보낸다. 페이지를 떠나면 모드도 사라진다.
+export const EditSlot = createContext(null);
+
+export function PageEditSwitch({ active, disabled, onClick }) {
+    const slot = useContext(EditSlot);
+    if (!slot) return null;
+    return createPortal(
+        <AdminEditButton
+            aria-pressed={active}
+            disabled={disabled}
+            title={disabled ? '열려 있는 객체 편집을 먼저 마쳐 주세요.' : undefined}
+            onClick={onClick}
+        >
+            {active ? '페이지 편집 종료' : '페이지 편집'}
+        </AdminEditButton>,
+        slot,
+    );
 }
 
 // 편집 진입 버튼은 각 화면에서 권한을 확인한 뒤에만 표시한다.
@@ -54,11 +74,14 @@ export function Page({
     message,
     children,
     className = '',
-    editDisabled = false,
-    onEditingChange,
+    // 홈에서는 다른 영역과 동일한 도구로 이 본문도 연다.
+    homeEditor,
 }) {
     const { user } = useAuth();
-    const [editing, setEditing] = useState(false);
+    const [mode, setMode] = useState(false);
+    const [open, setOpen] = useState(false);
+    const editing = homeEditor ? homeEditor.open : open;
+    const close = homeEditor ? homeEditor.close : () => setOpen(false);
     const [version, setVersion] = useState(0);
     const [notice, setNotice] = useState('');
     const { page, status } = usePageContent(slug, version);
@@ -78,15 +101,13 @@ export function Page({
         return () => pending.abort();
     }, [hash, key, status]);
     const heading = page?.title || title;
-    const canEdit = Boolean(slug && !editDisabled && canEditPage(user));
-    useEffect(() => {
-        onEditingChange?.(editing);
-    }, [editing, onEditingChange]);
+    const canEdit = Boolean(slug && canEditPage(user));
     useEffect(() => {
         document.title = heading + ' | MathSite';
     }, [heading]);
     useEffect(() => {
-        setEditing(false);
+        setOpen(false);
+        setMode(false);
         setNotice('');
     }, [slug, canEdit]);
     const content = page ? (
@@ -96,18 +117,21 @@ export function Page({
     );
     return (
         <article className={`page-layout ${className}`} data-page={slug}>
+            {canEdit && !homeEditor && (
+                <PageEditSwitch active={mode} disabled={editing} onClick={() => setMode(!mode)} />
+            )}
             <EditRegion
                 className="page-intro"
-                label={canEdit && !editing && '페이지 제목 · 안내 본문'}
+                label={canEdit && mode && !editing && '페이지 제목 · 안내 본문'}
                 action={
                     <AdminEditButton
                         title="페이지 제목과 글·사진·자유 배치 편집"
                         onClick={() => {
                             setNotice('');
-                            setEditing(true);
+                            setOpen(true);
                         }}
                     >
-                        페이지 편집
+                        객체 편집
                     </AdminEditButton>
                 }
             >
@@ -128,9 +152,9 @@ export function Page({
                             slug={slug}
                             heading={heading}
                             fallback={content}
-                            onClose={() => setEditing(false)}
+                            onClose={close}
                             onSaved={() => {
-                                setEditing(false);
+                                close();
                                 setVersion((value) => value + 1);
                                 setNotice('페이지를 저장했습니다.');
                             }}

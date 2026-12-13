@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { EditSlot, canEditPage } from './components';
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from './auth';
 import { useAction } from './hooks';
@@ -16,6 +17,7 @@ import { currentPage, mainNavigation } from './site-navigation';
 // 사이트 전체의 배치와 메뉴만 구성한다. 공용 입력/페이지 컴포넌트에서는 이 파일을 참조하지 않는다.
 export default function Layout({ children }) {
     const { user, changeSession, fields, error } = useAuth();
+    const [editSlot, setEditSlot] = useState(null);
     const viewer = user ? `${user.id}:${user.canManage}` : 'guest';
     const action = useAction();
     const navigate = useNavigate();
@@ -43,6 +45,7 @@ export default function Layout({ children }) {
             <header className="site-header">
                 <div className="utility-row">
                     <nav className="account-nav site-wrap" aria-label="계정 메뉴">
+                        {canEditPage(user) && <div className="edit-slot" ref={setEditSlot} />}
                         {user ? (
                             <>
                                 <span className="member-name">
@@ -155,7 +158,7 @@ export default function Layout({ children }) {
                             <span aria-current="page">{breadcrumb}</span>
                         </nav>
                     )}
-                    {children}
+                    <EditSlot.Provider value={editSlot}>{children}</EditSlot.Provider>
                 </div>
             </main>
             <footer className="site-footer">

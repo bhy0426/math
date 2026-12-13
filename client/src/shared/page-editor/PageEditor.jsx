@@ -140,11 +140,11 @@ function PageEditing({ page, content, onClose, onSaved }) {
     function tools(inserter = null) {
         if (activeCanvas) return null;
         return (
-            <aside className="page-editor-tools" aria-label="페이지 편집 도구">
+            <aside className="page-editor-tools" aria-label="객체 편집 도구">
                 <strong className="admin-caption">
-                    관리자 · {preview ? '미리보기 · 아직 저장되지 않았습니다' : '페이지 편집 중'}
+                    관리자 · {preview ? '미리보기 · 아직 저장되지 않았습니다' : '객체 편집 중'}
                 </strong>
-                <Toolbar label="페이지 편집 작업">
+                <Toolbar label="객체 편집 작업">
                     <ToolbarGroup>
                         {!preview && inserter}
                         {!preview && <InsertCanvas disabled={busy || uploads > 0} />}

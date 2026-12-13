@@ -1,0 +1,108 @@
+.canvas-studio .box-actions button[aria-expanded] {
+    gap: 6px;
+    color: #163966;
+    font-weight: 650;
+}
+.canvas-studio .box-actions button[aria-expanded='true'] {
+    background: #163966;
+    color: white;
+}
+.canvas-workspace:has(.frame-panel) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 274px;
+}
+.canvas-studio .frame-panel {
+    grid-column: 2;
+    grid-row: 1;
+    contain: size;
+    overflow: auto;
+    background: #f4f7fa;
+    padding: 8px 10px 12px;
+    border: 1px solid #bfcad5;
+    font-size: 13px;
+}
+.frame-heading,
+.frame-options button > span {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.frame-heading strong {
+    margin-right: auto;
+    font-size: 14px;
+}
+.canvas-studio .frame-panel p {
+    margin: 4px 0 10px;
+    color: #465e74;
+    font: inherit;
+    line-height: 1.4;
+    word-break: keep-all;
+}
+.canvas-studio .frame-panel :is(button, .upload-option) {
+    padding: 6px;
+    margin: 0;
+    background: white;
+    color: #113459;
+    border: 1px solid #bfccdb;
+    border-radius: 0;
+    min-width: 0;
+    font: inherit;
+    cursor: pointer;
+}
+.canvas-studio .frame-heading button {
+    padding: 0 6px;
+    font-size: 19px;
+    line-height: 1.2;
+    background: none;
+    border-color: transparent;
+}
+.frame-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+.frame-options button > span {
+    margin-top: 5px;
+    font-size: 12px;
+    font-weight: 650;
+}
+.frame-options button > span small {
+    font-size: 11px;
+    color: #546d82;
+    font-weight: 400;
+}
+.canvas-studio .frame-panel button:is(:hover:not(:disabled), :focus-visible) {
+    outline: 2px solid #155b9a;
+    outline-offset: -1px;
+}
+.canvas-studio .frame-panel button:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+.frame-sample {
+    overflow: hidden;
+    pointer-events: none;
+    margin-block: 3px;
+}
+.canvas-studio .frame-sample .canvas-box {
+    outline: none;
+}
+.canvas-studio .frame-panel .image-picker {
+    margin-block: 8px;
+}
+@container (max-width: 830px) {
+    .canvas-workspace:has(.frame-panel) {
+        display: block;
+    }
+    .canvas-studio .frame-panel {
+        contain: none;
+        max-height: min(285px, 44vh);
+    }
+    .frame-options {
+        grid-template-columns: repeat(auto-fit, minmax(min(116px, 47%), 1fr));
+    }
+    .frame-panel > .frame-sample {
+        width: min(200px, 90%);
+    }
+}

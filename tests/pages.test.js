@@ -14,8 +14,11 @@ const { resetData } = require('./reset-data');
 const { client } = require('./http-client');
 const app = require('../src/app');
 const {
+    defaultLayout,
     defaultSections,
     maxBanners,
+    maxCustomSections,
+    validateLayout,
     textLimits,
     bannerDestination,
 } = require('../shared/home-sections.mjs');
@@ -422,6 +425,75 @@ describe('같은 학원 화면에서 안내문·사진 편집', function () {
                 400,
             );
             assert.equal((await admin('PUT', url, { ...draft.json, content: '{' })).status, 400);
+        });
+
+        it('영역 순서·크기와 자유 영역을 저장하고 구버전의 배너 수정에도 배치를 유지한다', async () => {
+            const { json: image } = await admin('POST', '/pages/media', upload(png));
+            const layout = structuredClone(defaultLayout).reverse();
+            layout[0].width = 4;
+            layout[0].height = 1200;
+            layout[1].frame = 'paper';
+            layout[3].frame = 'line';
+            layout.splice(1, 0, {
+                id: 'custom-8',
+                width: 8,
+                height: 200,
+                frame: 'accent',
+                boxes: [headline, { ...photo, image: image.url }, { ...photo, image: 'textbooks' }],
+            });
+            const saved = await save({ ...defaultSections, layout });
+            assert.equal(saved.status, 200);
+            assert.deepEqual((await student('GET', url)).json.sections.layout, layout);
+            const legacy = { ...defaultSections, autoPlay: false };
+            assert.equal((await save(legacy, 1)).status, 200);
+            assert.deepEqual((await guest('GET', url)).json.sections, { ...legacy, layout });
+            assert.equal((await save({ ...legacy, layout: defaultLayout }, 1)).status, 409);
+            assert.equal((await save({ ...legacy, layout: defaultLayout }, 2)).status, 200);
+            assert.deepEqual((await guest('GET', url)).json.sections.layout, defaultLayout);
+        });
+
+        it('기본 영역 누락·중복, 범위 밖 크기, 잘못된 객체·사진은 기존 배치를 바꾸지 못한다', async () => {
+            const custom = { id: 'custom-1', width: 6, height: 0, boxes: [headline] };
+            const layout = [...defaultLayout, custom];
+            assert.equal((await save({ ...defaultSections, layout })).status, 200);
+            const invalidChanges = [
+                { id: 'custom-9' },
+                { width: 3 },
+                { width: 13 },
+                { width: '6' },
+                { height: -1 },
+                { height: 1201 },
+                { height: 1.5 },
+                { frame: 'other' },
+                { frame: null },
+                { boxes: [] },
+                { boxes: [photo] },
+                { boxes: [{ ...headline, link: { to: '/manager', newTab: false } }] },
+            ];
+            for (const invalid of [
+                null,
+                layout.slice(1),
+                [...layout, custom],
+                [...layout, defaultLayout[0]],
+                [{ ...defaultLayout[0], boxes: [headline] }, ...layout.slice(1)],
+                [{ ...defaultLayout[0], frame: 'other' }, ...layout.slice(1)],
+                ...invalidChanges.map((changes) => [...defaultLayout, { ...custom, ...changes }]),
+            ]) {
+                assert.equal((await save({ ...defaultSections, layout: invalid }, 1)).status, 400);
+            }
+            assert.deepEqual((await guest('GET', url)).json, {
+                sections: { ...defaultSections, layout },
+                revision: 1,
+            });
+        });
+
+        it('자유 영역은 서로 다른 번호로 최대 8개까지 배치한다', () => {
+            const layout = [...defaultLayout];
+            for (let i = 1; i <= maxCustomSections; i++) {
+                layout.push({ id: 'custom-' + i, width: 6, height: 0, boxes: [headline] });
+            }
+            assert.deepEqual(validateLayout(layout), layout);
+            assert.throws(() => validateLayout([...layout, layout.at(-1)]));
         });
 
         it('사진·순서·표시 개수를 저장하고 기존 홈 본문과 별개로 버전을 검사한다', async () => {
