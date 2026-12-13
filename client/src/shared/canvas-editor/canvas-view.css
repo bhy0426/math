@@ -52,6 +52,10 @@
     object-position: center;
     animation: none;
 }
+.canvas-box.photo-box img.preset-photo {
+    object-fit: cover;
+    object-position: right center;
+}
 .canvas-links {
     pointer-events: none;
 }

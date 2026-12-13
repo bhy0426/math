@@ -1,7 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../shared/auth';
-import { AdminEditButton, Field, Form, Page, Pagination } from '../../shared/components';
+import {
+    AdminEditButton,
+    EditRegion,
+    Field,
+    Form,
+    Page,
+    Pagination,
+} from '../../shared/components';
 import { usePagedResource, useResource } from '../../shared/hooks';
 import CourseEditor from './CourseEditor';
 import LectureEditor from './LectureEditor';
@@ -57,7 +64,11 @@ function CourseList({ editing, editToggle }) {
                 />
                 {editToggle}
             </div>
-            {editing && <CourseEditor />}
+            {editing && (
+                <EditRegion label="새 강좌 정보">
+                    <CourseEditor />
+                </EditRegion>
+            )}
             {!courses.data && !courses.error && <p>불러오는 중…</p>}
             <div className="table-scroll">
                 <table className="data-table">
@@ -129,13 +140,21 @@ function CourseDetail({ courseId, editing, editToggle }) {
             </div>
             {course.data && (
                 <div className="course-detail-layout">
-                    <aside className="course-summary">
+                    <EditRegion
+                        as="aside"
+                        className="course-summary"
+                        label={editing && '강좌 정보'}
+                    >
                         <p className="content">{course.data.course.description}</p>
                         {editing && (
                             <CourseEditor course={course.data.course} onChange={course.reload} />
                         )}
-                    </aside>
-                    <section className="lecture-section">
+                    </EditRegion>
+                    <EditRegion
+                        as="section"
+                        className="lecture-section"
+                        label={editing && '강의 영상 · 순서 · 공개 설정'}
+                    >
                         <SearchForm label="강의 영상 검색" onSearch={setSearch} />
                         <ul className="lecture-list">
                             {lectures.data?.lectures.map((lecture) => (
@@ -160,7 +179,7 @@ function CourseDetail({ courseId, editing, editToggle }) {
                         {editing && (
                             <LectureEditor courseId={courseId} onChange={lectures.reload} />
                         )}
-                    </section>
+                    </EditRegion>
                 </div>
             )}
         </Page>

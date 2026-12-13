@@ -104,7 +104,7 @@ export default function BoardsPage() {
                         </section>
                     )}
                     {user.canManage && (!selectedId || selected) && (
-                        <section>
+                        <section className="edit-region edit-form">
                             <h3>공지 작성·수정</h3>
                             <Form
                                 key={selectedId || `new-${draftKey}`}
@@ -114,6 +114,7 @@ export default function BoardsPage() {
                                 <Field
                                     label="제목"
                                     name="title"
+                                    placeholder="예시) 겨울방학 특강 일정 안내"
                                     defaultValue={selected?.title || ''}
                                     maxLength={160}
                                     required
@@ -122,6 +123,7 @@ export default function BoardsPage() {
                                     label="내용"
                                     as="textarea"
                                     name="content"
+                                    placeholder="대상 학년, 수업 날짜와 시간, 준비물을 적어 주세요."
                                     defaultValue={selected?.content || ''}
                                     required
                                 />

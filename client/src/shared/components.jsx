@@ -31,6 +31,21 @@ export function AdminEditButton({ children, className = '', ...props }) {
     );
 }
 
+// 편집 권한이 있는 화면만 label을 넘긴다. 조회와 미리보기에서는 원래 요소만 남긴다.
+export function EditRegion({ as: Tag = 'div', className = '', label, action, children, ...props }) {
+    return (
+        <Tag className={label ? `edit-region ${className}` : className || undefined} {...props}>
+            {label && (
+                <div className="edit-region-bar">
+                    <strong>{label}</strong>
+                    {action}
+                </div>
+            )}
+            {children}
+        </Tag>
+    );
+}
+
 // slug가 있는 화면은 공통 안내 콘텐츠를 사용한다. 학원 업무 화면은 children으로 받는다.
 export function Page({
     title,
@@ -81,7 +96,21 @@ export function Page({
     );
     return (
         <article className={`page-layout ${className}`} data-page={slug}>
-            <div className="page-intro">
+            <EditRegion
+                className="page-intro"
+                label={canEdit && !editing && '페이지 제목 · 안내 본문'}
+                action={
+                    <AdminEditButton
+                        title="페이지 제목과 글·사진·자유 배치 편집"
+                        onClick={() => {
+                            setNotice('');
+                            setEditing(true);
+                        }}
+                    >
+                        페이지 편집
+                    </AdminEditButton>
+                }
+            >
                 {editing && canEdit ? (
                     <Suspense
                         fallback={
@@ -111,23 +140,12 @@ export function Page({
                     <>
                         <div className="page-heading">
                             <h2>{heading}</h2>
-                            {canEdit && (
-                                <AdminEditButton
-                                    title="페이지 제목과 글·사진·자유 배치 편집"
-                                    onClick={() => {
-                                        setNotice('');
-                                        setEditing(true);
-                                    }}
-                                >
-                                    페이지 편집
-                                </AdminEditButton>
-                            )}
                         </div>
                         <p role="status">{message || notice}</p>
                         {content}
                     </>
                 )}
-            </div>
+            </EditRegion>
             {children && <div className="page-content">{children}</div>}
         </article>
     );

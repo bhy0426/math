@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import CanvasStudio, { textBox } from '../../shared/canvas-editor/CanvasStudio';
+import CanvasStudio from '../../shared/canvas-editor/CanvasStudio';
+import { textBox } from '../../shared/canvas-editor/presets.mjs';
 import { BannerContent } from './Banner';
 
 // 처음 편집할 때만 기존 문구에 위치를 지정한다. 화면을 여는 것만으로는 저장하지 않는다.

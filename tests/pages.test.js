@@ -340,6 +340,21 @@ describe('같은 학원 화면에서 안내문·사진 편집', function () {
             );
         });
 
+        it('본문 기본 틀의 교재·질문 사진은 업로드 없이 공개하고 다시 편집할 수 있다', async () => {
+            const { json: page } = await admin('GET', url + '/edit');
+            const count = await PageImage.count();
+            const pictures = [
+                { ...photo, image: 'textbooks', alt: '교재' },
+                { ...photo, image: 'questions', alt: '질문 노트', x: 300 },
+            ];
+            const content = block(pictures);
+            const saved = await admin('PUT', url, { ...page, content, status: 'publish' });
+            assert.equal(saved.status, 200);
+            assert.equal((await guest('GET', url)).json.html, canvasMarkup(pictures));
+            assert.equal((await admin('GET', url + '/edit')).json.content, content);
+            assert.equal(await PageImage.count(), count);
+        });
+
         it('잘못된 상자·링크·사진·직접 넣은 HTML 표식은 기존 저장본을 변경하지 않는다', async () => {
             const { json: page } = await admin('GET', url + '/edit');
             for (const invalid of [
@@ -349,6 +364,11 @@ describe('같은 학원 화면에서 안내문·사진 편집', function () {
                 block([{ ...headline, x: -1 }]),
                 block([{ ...headline, link: { to: '/manager', newTab: false } }]),
                 block([photo]),
+                block([{ ...photo, image: 'textbooks' }, photo]),
+                block([{ ...photo, image: 'textbook' }]),
+                block([{ ...photo, image: 'Questions' }]),
+                block([{ ...photo, image: 'questions', alt: '' }]),
+                block([{ ...photo, image: 'https://example.org/questions.png' }]),
                 canvasMarkup([headline]),
                 block([headline]) + canvasMarkup([headline]),
                 '<!-- wp:mathsite/canvas {} /-->',
@@ -528,6 +548,19 @@ describe('같은 학원 화면에서 안내문·사진 편집', function () {
                 sections: defaultSections,
                 revision: 1,
             });
+        });
+
+        it('본문 기본 사진은 배너 배경과 배너 사진 상자에 사용할 수 없다', async () => {
+            const sections = structuredClone(defaultSections);
+            for (const image of ['textbooks', 'questions']) {
+                sections.banners[0] = { ...defaultSections.banners[0], image };
+                assert.equal((await save(sections)).status, 400);
+                sections.banners[0] = {
+                    ...defaultSections.banners[0],
+                    boxes: [cta, { ...photo, image }],
+                };
+                assert.equal((await save(sections)).status, 400);
+            }
         });
 
         it('사진은 보관함 경로·한 줄 설명·위치·회전·링크만 허용한다', () => {

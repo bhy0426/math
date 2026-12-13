@@ -32,9 +32,11 @@
     font: 13px/1.5 sans-serif;
 }
 .page-editor-tools {
+    /* 긴 본문에서는 화면 하단에 붙고, 짧을 때는 다음 영역을 가리지 않는다. */
+    position: sticky;
     bottom: 16px;
-    right: 16px;
-    width: min(680px, calc(100% - 32px));
+    margin: 20px 0 0 auto;
+    width: min(720px, 100%);
     max-height: 35vh;
     overflow: auto;
     padding: 12px;
@@ -85,11 +87,14 @@
 .page-editor-tools p {
     margin: 6px 0 0;
 }
+.page-editor-tools .components-accessible-toolbar,
 .page-editor-tools .components-toolbar,
 .page-editor-tools .components-toolbar-group {
     display: flex;
     flex-wrap: wrap;
     min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
 }
 .page-editor-tools .components-toolbar {
     border: 1px solid #ddd;
@@ -101,11 +106,13 @@
 .page-editor-inspector label {
     margin: 0;
 }
+/* 배치 중에는 상자 전용 도구를 쓰고, 적용하면 블록 이동 도구를 다시 보여 준다. */
+.page-editor:has(.canvas-draft)
+    .block-editor-block-popover:has(.block-editor-block-contextual-toolbar) {
+    display: none;
+}
 .page-editor .components-popover {
     z-index: 130;
-}
-body:has(.page-editor-tools) {
-    padding-bottom: 190px;
 }
 @media (max-width: 600px) {
     .block-editor-block-toolbar {
@@ -121,9 +128,10 @@ body:has(.page-editor-tools) {
         width: min(280px, calc(100% - 16px));
     }
     .page-editor-tools {
-        bottom: 8px;
-        right: 8px;
-        width: calc(100% - 16px);
+        position: static;
+        max-height: none;
+        width: 100%;
+        margin: 18px 0;
     }
 }
 
@@ -176,7 +184,106 @@ body:has(.page-editor-tools) {
     color: #112846;
     font-weight: 700;
 }
+@media (max-width: 580px) {
+    .canvas-draft-bar span {
+        order: 1;
+        width: 100%;
+    }
+    .canvas-draft-bar strong {
+        margin-right: auto;
+    }
+}
 .canvas-draft [role='alert'] {
     padding: 10px;
     color: #a31212;
+}
+
+/* 편집 전용 경계는 저장되는 블록과 공개 미리보기 바깥에 둔다. */
+.page-editor:has(.editor-styles-wrapper) .page-editor-heading,
+.page-editor
+    .editor-styles-wrapper
+    > .block-editor-block-list__layout
+    > [data-block]:not(.page-canvas-block) {
+    outline: 1px dashed #a6b7cb;
+    outline-offset: 3px;
+}
+.page-editor:has(.editor-styles-wrapper) .page-editor-heading:focus,
+.page-editor
+    .editor-styles-wrapper
+    > .block-editor-block-list__layout
+    > [data-block].is-selected:not(.page-canvas-block) {
+    outline: 2px solid #155b9a;
+}
+.template-shelf {
+    border: 1px solid #b7c7d8;
+    background: #f4f7fa;
+    color: #183451;
+    margin: 16px 0 22px;
+    font:
+        14px/1.45 Pretendard,
+        'Malgun Gothic',
+        sans-serif;
+    container-type: inline-size;
+}
+.template-shelf summary {
+    cursor: pointer;
+    padding: 11px 14px;
+    font-weight: 700;
+}
+.template-shelf summary span {
+    padding-left: 8px;
+    font-size: 13px;
+    font-weight: 400;
+    color: #4c6176;
+}
+.template-options {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    padding: 2px 14px 14px;
+}
+.template-options button {
+    margin: 0;
+    padding: 0;
+    background: white;
+    color: #183451;
+    border: 1px solid #b7c7d8;
+    border-radius: 0;
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+}
+.template-options button:is(:hover, :focus-visible) {
+    outline: 2px solid #155b9a;
+    outline-offset: -1px;
+}
+.template-options strong {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 10px;
+    font-size: 13px;
+    border-top: 1px solid #e2e7ed;
+}
+.template-options strong::after {
+    content: '＋';
+    color: #155b9a;
+}
+@container (max-width:590px) {
+    .template-shelf summary span {
+        display: block;
+        padding-left: 14px;
+    }
+    .template-options {
+        grid-template-columns: 1fr;
+        gap: 6px;
+    }
+    .template-options button {
+        display: grid;
+        grid-template-columns: 52% 1fr;
+        align-items: center;
+    }
+    .template-options strong {
+        border: 0;
+    }
 }

@@ -101,8 +101,13 @@ function validateLink(link) {
     bannerDestination(link.to, link.newTab);
 }
 
-function validateImageBox({ image, alt }) {
-    validatePhoto(image);
+// 본문 기본 틀에 포함된 두 사진만 보관함 주소 없이 사용할 수 있다.
+export function isPresetImage(image) {
+    return image === 'textbooks' || image === 'questions';
+}
+
+function validateImageBox({ image, alt }, allowPreset) {
+    if (!allowPreset || !isPresetImage(image)) validatePhoto(image);
     if (
         typeof alt !== 'string' ||
         !alt.trim() ||
@@ -169,7 +174,7 @@ function validateBox(box, button) {
     )
         throw new Error('상자의 크기와 작업 영역 안의 위치를 확인하세요.');
     if (Object.hasOwn(box, 'link')) validateLink(box.link);
-    if (isImage) validateImageBox(box);
+    if (isImage) validateImageBox(box, button === undefined);
     else validateTextBox(box, button);
     return { ...box };
 }

@@ -136,7 +136,7 @@ function Questions({ user }) {
                 </>
             )}
             {selected && (
-                <section>
+                <section className={user.canManage ? 'edit-region edit-form' : undefined}>
                     <h3>답변</h3>
                     <p className="content">{selected.answer || '등록된 답변이 없습니다.'}</p>
                     {user.canManage && (
@@ -149,6 +149,7 @@ function Questions({ user }) {
                                 label="답변"
                                 as="textarea"
                                 name="answer"
+                                placeholder="풀이에서 막힌 부분과 다음 단계를 설명해 주세요."
                                 defaultValue={selected.answer || ''}
                                 required
                             />

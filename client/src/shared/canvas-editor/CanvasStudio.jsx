@@ -6,24 +6,7 @@ import BoxTools from './BoxTools';
 import { alignBoxes, moveBoxes, resizeBox, rotateBox, updateBox } from './geometry.mjs';
 import './canvas-studio.css';
 
-export function textBox(text, x, y, width, height, size, color = '#0b1e35') {
-    return {
-        kind: 'text',
-        text,
-        x,
-        y,
-        width,
-        height,
-        size,
-        color,
-        font: 'sans',
-        bold: true,
-        italic: false,
-        underline: false,
-        align: 'left',
-        highlight: 'transparent',
-    };
-}
+import { textBox } from './presets.mjs';
 
 // 상자의 배치와 편집 이력은 각 작업 영역에만 속한다. 바깥 배경은 호출한 화면이 그린다.
 export default function CanvasStudio({

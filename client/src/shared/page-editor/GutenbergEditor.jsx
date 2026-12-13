@@ -178,6 +178,7 @@ export default function GutenbergEditor({
     onChange,
     upload,
     settingsOpen,
+    beforeBlocks,
     protectedIds,
     protectedHtml,
     busy,
@@ -218,6 +219,7 @@ export default function GutenbergEditor({
                 settings={settings}
             >
                 <ProtectExistingBlocks protectedIds={protectedIds} busy={busy} />
+                {beforeBlocks}
                 <BlockTools className="page-body page-editor-canvas editor-styles-wrapper">
                     <BlockList />
                 </BlockTools>

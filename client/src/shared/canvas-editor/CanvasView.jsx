@@ -6,10 +6,15 @@ import {
     canvasHeight,
     maxTextLength,
     maxButtonLength,
+    isPresetImage,
 } from '../../../../shared/banner-layout.mjs';
 
 import { rotationHandle } from './geometry.mjs';
+import textbooks from '../../assets/site/textbooks.webp';
+import questions from '../../assets/site/questions.webp';
 import './canvas-view.css';
+
+const photos = { textbooks, questions };
 
 const fonts = {
     sans: 'inherit',
@@ -162,7 +167,12 @@ function CanvasBox({ box, index, controls, scale, link, pause, defaultTarget }) 
             onDoubleClick={controls && (() => controls.edit(index))}
         >
             {photo ? (
-                <img src={box.image} alt={box.alt} draggable={false} />
+                <img
+                    src={isPresetImage(box.image) ? photos[box.image] : box.image}
+                    className={isPresetImage(box.image) ? 'preset-photo' : undefined}
+                    alt={box.alt}
+                    draggable={false}
+                />
             ) : writing ? (
                 <textarea
                     autoFocus

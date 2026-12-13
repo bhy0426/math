@@ -5,16 +5,18 @@ import { ToolbarButton } from '@wordpress/components';
 import { useDispatch, useRegistry } from '@wordpress/data';
 import { canvasBlockName, validateCanvasBoxes } from '../../../../shared/page-canvas.mjs';
 import { canvasSettings } from './content.mjs';
-import CanvasStudio, { textBox } from '../canvas-editor/CanvasStudio';
+import CanvasStudio from '../canvas-editor/CanvasStudio';
+import { layouts, pageBoxes, textBox } from '../canvas-editor/presets.mjs';
 import CanvasView from '../canvas-editor/CanvasView';
 
 export const CanvasEditing = createContext(null);
 
 // 선택한 본문 블록 바로 뒤에 끼워 넣는다. 선택이 없으면 본문 끝에 붙인다.
-export function InsertCanvas({ disabled }) {
+function useInsertCanvas() {
+    const { setStarter } = useContext(CanvasEditing);
     const registry = useRegistry();
     const { insertBlock } = useDispatch(store);
-    function insert() {
+    return function insert(boxes) {
         const editor = registry.select(store);
         let selected = editor.getSelectedBlockClientId();
         let parent = selected ? editor.getBlockRootClientId(selected) : '';
@@ -26,10 +28,57 @@ export function InsertCanvas({ disabled }) {
         const index = selected
             ? editor.getBlockIndex(selected, parent) + 1
             : editor.getBlockCount();
-        insertBlock(createBlock(canvasBlockName), index, parent);
-    }
+        const block = createBlock(canvasBlockName);
+        setStarter(boxes ? { id: block.clientId, boxes } : null);
+        insertBlock(block, index, parent);
+    };
+}
+
+export function TemplateShelf({ slug, empty }) {
+    const insert = useInsertCanvas();
+    const { busy } = useContext(CanvasEditing);
+    const [expanded, setExpanded] = useState(empty);
     return (
-        <ToolbarButton disabled={disabled} onClick={insert}>
+        <details
+            className="template-shelf"
+            open={expanded}
+            onToggle={(event) => setExpanded(event.currentTarget.open)}
+        >
+            <summary>
+                글·사진 기본 틀{' '}
+                <span>
+                    {empty ? '원하는 배치를 골라 시작하세요.' : '선택한 블록 뒤에 추가합니다.'}
+                </span>
+            </summary>
+            {expanded && (
+                <div className="template-options">
+                    {Object.entries(layouts).map(([layout, label]) => {
+                        const boxes = pageBoxes(slug, layout);
+                        return (
+                            <button
+                                key={layout}
+                                type="button"
+                                disabled={busy}
+                                onClick={() => insert(boxes)}
+                                aria-label={label + ' 틀 추가'}
+                            >
+                                <div aria-hidden="true">
+                                    <CanvasView boxes={boxes} preview />
+                                </div>
+                                <strong>{label}</strong>
+                            </button>
+                        );
+                    })}
+                </div>
+            )}
+        </details>
+    );
+}
+
+export function InsertCanvas({ disabled }) {
+    const insert = useInsertCanvas();
+    return (
+        <ToolbarButton disabled={disabled} onClick={() => insert()}>
             자유 배치 추가
         </ToolbarButton>
     );
@@ -80,7 +129,7 @@ function CanvasDraft({ boxes, apply, cancel }) {
 }
 
 function Edit({ clientId, attributes, setAttributes }) {
-    const { active, select, busy } = useContext(CanvasEditing);
+    const { active, select, busy, starter } = useContext(CanvasEditing);
     const { removeBlock } = useDispatch(store);
     const props = useBlockProps({ className: 'page-canvas-block' });
     const { boxes } = attributes;
@@ -92,7 +141,7 @@ function Edit({ clientId, attributes, setAttributes }) {
         <div {...props}>
             {active === clientId ? (
                 <CanvasDraft
-                    boxes={boxes}
+                    boxes={boxes ?? (starter?.id === clientId ? starter.boxes : null)}
                     apply={(next) => {
                         setAttributes({ boxes: next });
                         select(null);

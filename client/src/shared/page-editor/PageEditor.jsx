@@ -6,7 +6,7 @@ import { useStateWithHistory } from '@wordpress/compose';
 import { api } from '../api';
 import { uploadPageMedia } from './media';
 import { createContent, previewHtml } from './content.mjs';
-import { CanvasEditing, InsertCanvas } from './CanvasBlock';
+import { CanvasEditing, InsertCanvas, TemplateShelf } from './CanvasBlock';
 import { PageHtml } from '../page-content';
 import GutenbergEditor from './GutenbergEditor';
 import './style.css';
@@ -54,6 +54,7 @@ function PageEditing({ page, content, onClose, onSaved }) {
     });
     const current = useRef(history.value);
     current.current = history.value;
+    const [starter, setStarter] = useState(null);
     const [activeCanvas, setActiveCanvas] = useState(null);
     const [preview, setPreview] = useState(false);
     const [settingsOpen, setSettingsOpen] = useState(false);
@@ -247,12 +248,22 @@ function PageEditing({ page, content, onClose, onSaved }) {
             ) : (
                 <CanvasEditing.Provider
                     value={{
+                        starter,
+                        setStarter,
                         active: activeCanvas,
                         select: setActiveCanvas,
                         busy: busy || uploads > 0,
                     }}
                 >
                     <GutenbergEditor
+                        beforeBlocks={
+                            !activeCanvas && (
+                                <TemplateShelf
+                                    slug={page.slug}
+                                    empty={!history.value.blocks.length}
+                                />
+                            )
+                        }
                         value={history.value.blocks}
                         onInput={(blocks) => history.setValue({ ...current.current, blocks }, true)}
                         onChange={(blocks) => history.setValue({ ...current.current, blocks })}

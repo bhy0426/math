@@ -122,6 +122,32 @@ describe('Gutenberg의 글·사진 저장과 기존 기능 보존', function () 
         ]);
     }
 
+    it('여섯 페이지의 기본 틀 3종은 독립적이고 기존 문단을 보존한 채 다시 열린다', async () => {
+        const { pageBoxes, layouts } =
+            await import('../client/src/shared/canvas-editor/presets.mjs');
+        const original = content.createContent(paragraph);
+        for (const slug of ['home', 'info', 'courses', 'boards', 'login', 'register']) {
+            for (const kind of Object.keys(layouts)) {
+                const boxes = pageBoxes(slug, kind);
+                assert.equal(boxes.filter((box) => box.kind === 'image').length, 1);
+                assert.ok(boxes.some((box) => box.kind === 'text'));
+                const block = make('mathsite/canvas', { boxes });
+                const raw = original.serialize([...original.blocks, block]);
+                assert.ok(raw.startsWith(paragraph));
+                const reopened = content.createContent(raw);
+                assert.deepEqual(reopened.blocks[1].attributes.boxes, boxes);
+                assert.equal(reopened.serialize(reopened.blocks), raw);
+                assert.equal(
+                    parsed(content.previewHtml(raw)).querySelectorAll('[data-mathsite-canvas]')
+                        .length,
+                    1,
+                );
+                boxes[1].text = '수정';
+                assert.notEqual(pageBoxes(slug, kind)[1].text, boxes[1].text);
+            }
+        }
+    });
+
     it('자유 배치 영역을 여러 개 넣고 다시 열어도 다른 본문과 사진을 그대로 유지한다', () => {
         const photo = {
             kind: 'image',

@@ -2,6 +2,7 @@ const { Page, PageImage } = require('../../models');
 const { fail, parseRequiredText } = require('../../shared/helpers');
 const { renderPageHtml, validatePageContent } = require('./content');
 const { defaultSections, validateSections } = require('../../../shared/home-sections.mjs');
+const { isPresetImage } = require('../../../shared/banner-layout.mjs');
 
 // 기존 여섯 페이지의 이관 목록과 분리해 홈 본문을 덮어쓰지 않는다.
 const sectionsSlug = 'home-sections';
@@ -61,7 +62,7 @@ async function validateImages(areas) {
     for (const { image, boxes = [] } of areas) {
         if (image?.startsWith('/')) urls.add(image);
         for (const box of boxes) {
-            if (box.kind === 'image') urls.add(box.image);
+            if (box.kind === 'image' && !isPresetImage(box.image)) urls.add(box.image);
         }
     }
     if (!urls.size) return;

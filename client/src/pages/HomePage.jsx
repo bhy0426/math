@@ -2,7 +2,7 @@ import { lazy, Suspense, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { defaultSections } from '../../../shared/home-sections.mjs';
 import { useAuth } from '../shared/auth';
-import { AdminEditButton, Page, canEditPage } from '../shared/components';
+import { AdminEditButton, EditRegion, Page, canEditPage } from '../shared/components';
 import { useResource } from '../shared/hooks';
 import school from '../assets/site/school.svg';
 import play from '../assets/site/play.svg';
@@ -35,19 +35,22 @@ export default function HomePage() {
     const sections = draft?.sections ?? current?.sections ?? defaultSections;
     const editable = canEditPage(user) && !editingBody;
 
-    function editButton(area) {
+    function editTools(area, label) {
         if (!editable || !current || draft) return null;
-        return (
-            <AdminEditButton
-                className="section-edit"
-                onClick={() => {
-                    setNotice('');
-                    setDraft({ area, sections });
-                }}
-            >
-                {labels[area]} 수정
-            </AdminEditButton>
-        );
+        return {
+            label,
+            action: (
+                <AdminEditButton
+                    className="section-edit"
+                    onClick={() => {
+                        setNotice('');
+                        setDraft({ area, sections });
+                    }}
+                >
+                    {labels[area]} 수정
+                </AdminEditButton>
+            ),
+        };
     }
 
     function editor(area) {
@@ -92,7 +95,10 @@ export default function HomePage() {
                     </p>
                 )}
                 {(draft?.area !== 'banners' || preview || !editable) && (
-                    <div className="home-region">
+                    <EditRegion
+                        className="home-region"
+                        {...editTools('banners', '슬라이드 · 글 · 사진 · 링크')}
+                    >
                         <Banner
                             key={preview ? 'preview' : 'home'}
                             banners={sections.banners}
@@ -102,11 +108,13 @@ export default function HomePage() {
                             autoPlay={sections.autoPlay}
                             editing={Boolean(draft) || editingBody}
                         />
-                        {editButton('banners')}
-                    </div>
+                    </EditRegion>
                 )}
                 {editor('banners')}
-                <div className="home-region">
+                <EditRegion
+                    className="home-region"
+                    {...editTools('shortcuts', '메뉴 이름 · 설명 · 순서')}
+                >
                     <nav id="shortcuts" className="home-shortcuts" aria-label="바로가기">
                         {sections.shortcuts.map(({ to, label, text }) => (
                             <Link key={to} to={to}>
@@ -118,8 +126,7 @@ export default function HomePage() {
                             </Link>
                         ))}
                     </nav>
-                    {editButton('shortcuts')}
-                </div>
+                </EditRegion>
                 {editor('shortcuts')}
                 {!user && (hash === '#courses' || hash === '#boards') && (
                     <p id={hash.slice(1)} className="home-login-note">
@@ -131,7 +138,7 @@ export default function HomePage() {
                     <MemberLists
                         canManage={user.canManage}
                         sections={sections}
-                        editButton={editButton}
+                        editTools={editTools}
                         editor={editor}
                     />
                 )}
@@ -151,12 +158,16 @@ export default function HomePage() {
 }
 
 // 로그인한 계정에 허용된 결과만 기존 목록 API에서 받는다.
-function MemberLists({ canManage, sections, editButton, editor }) {
+function MemberLists({ canManage, sections, editTools, editor }) {
     const courses = useResource('/courses?limit=' + sections.courses.limit);
     const boards = useResource('/boards?limit=' + sections.boards.limit);
     return (
         <div className="home-lists">
-            <section id="courses">
+            <EditRegion
+                as="section"
+                id="courses"
+                {...editTools('courses', '목록 제목 · 표시 개수')}
+            >
                 <ListHeading
                     title={
                         canManage && sections.courses.title === defaultSections.courses.title
@@ -164,7 +175,6 @@ function MemberLists({ canManage, sections, editButton, editor }) {
                             : sections.courses.title
                     }
                     to="/courses"
-                    edit={editButton('courses')}
                 />
                 {editor('courses')}
                 <div className="home-courses">
@@ -189,13 +199,9 @@ function MemberLists({ canManage, sections, editButton, editor }) {
                         empty="볼 수 있는 강좌가 없습니다."
                     />
                 </div>
-            </section>
-            <section id="boards">
-                <ListHeading
-                    title={sections.boards.title}
-                    to="/boards"
-                    edit={editButton('boards')}
-                />
+            </EditRegion>
+            <EditRegion as="section" id="boards" {...editTools('boards', '목록 제목 · 표시 개수')}>
+                <ListHeading title={sections.boards.title} to="/boards" />
                 {editor('boards')}
                 <div className="home-notices">
                     {boards.data?.boards.map((board) => (
@@ -214,16 +220,15 @@ function MemberLists({ canManage, sections, editButton, editor }) {
                         empty="등록된 공지가 없습니다."
                     />
                 </div>
-            </section>
+            </EditRegion>
         </div>
     );
 }
 
-function ListHeading({ title, to, edit }) {
+function ListHeading({ title, to }) {
     return (
         <div className="home-list-heading">
             <h2>{title}</h2>
-            {edit}
             <Link to={to} aria-label={title + ' 전체보기'}>
                 전체보기<span aria-hidden="true">+</span>
             </Link>
