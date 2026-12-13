@@ -90,6 +90,32 @@ describe('Gutenberg의 글·사진 저장과 기존 기능 보존', function () 
         }
     });
 
+    it('편집 메뉴를 열어도 단축키를 유지하고 다른 메뉴와 대화상자는 건드리지 않는다', async () => {
+        const { editorCommand } = await import('../client/src/shared/editor-keys.mjs');
+        const menu = document.createElement('div');
+        menu.setAttribute('role', 'menu');
+        const target = menu.appendChild(document.createElement('button'));
+        const copy = () => editorCommand({ key: 'c', ctrlKey: true, target });
+        assert.equal(copy(), null);
+        menu.setAttribute('data-editor-shortcuts', '');
+        assert.equal(copy(), 'copy');
+        document.createElement('dialog').appendChild(menu);
+        assert.equal(copy(), null);
+    });
+
+    it('한글 자판 단축키도 글자 조합 중이거나 입력칸에 있으면 내버려 둔다', async () => {
+        const { editorCommand } = await import('../client/src/shared/editor-keys.mjs');
+        const hangul = { key: 'ㅊ', code: 'KeyC', ctrlKey: true };
+        assert.equal(editorCommand(hangul), 'copy');
+        assert.equal(editorCommand({ ...hangul, key: 'ㅍ', code: 'KeyV' }), 'paste');
+        assert.equal(editorCommand({ ...hangul, key: 'ㅋ', code: 'KeyZ', shiftKey: true }), 'redo');
+        assert.equal(editorCommand({ ...hangul, isComposing: true }), null);
+        assert.equal(
+            editorCommand({ ...hangul, target: document.createElement('textarea') }),
+            null,
+        );
+    });
+
     it('네 변은 한 축, 꼭짓점은 두 축을 조절하고 반대편 좌표를 유지한다', async () => {
         const { dragFree } = await import('../client/src/pages/home/free-position.mjs');
         const item = {

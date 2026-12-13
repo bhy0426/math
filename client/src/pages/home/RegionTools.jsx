@@ -87,9 +87,9 @@ export function HomeRegion({ layout, index, update, edit, selected, select, open
         const node = event.currentTarget;
         const edge = event.target.closest('[data-edge]')?.dataset.edge;
         if (!edge && event.target.closest('.region-settings, .region-tools button')) return;
+        select(item.id);
         if (item.position && window.innerWidth <= 980) return;
         event.preventDefault();
-        select(item.id);
         node.focus({ preventScroll: true });
         const grid = node.parentElement;
         const gap = parseFloat(getComputedStyle(grid).columnGap) || 0;
@@ -167,6 +167,9 @@ export function HomeRegion({ layout, index, update, edit, selected, select, open
     }
     const pointer = {
         tabIndex: 0,
+        onFocus: (event) => {
+            if (event.target === event.currentTarget) select(item.id);
+        },
         onKeyDown: nudge,
         onDragStart: (event) => event.preventDefault(),
         onPointerDown: begin,

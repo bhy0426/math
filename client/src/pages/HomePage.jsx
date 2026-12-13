@@ -81,7 +81,7 @@ export default function HomePage() {
         grid,
         layout,
         select,
-        selected,
+        selected: free ? focused : selected,
         edit: start,
         update,
         add,
@@ -144,6 +144,7 @@ export default function HomePage() {
         start(nextId, { ...sections, layout: [...layout, added] });
     }
     function close(result) {
+        actions.close();
         if (result) {
             setSaved(result);
             clear();

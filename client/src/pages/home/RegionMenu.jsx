@@ -62,6 +62,7 @@ function Menu({ point, close, children }) {
         <div
             ref={panel}
             role="menu"
+            data-editor-shortcuts=""
             className="region-menu"
             aria-label="영역 작업"
             onContextMenu={(event) => event.preventDefault()}
@@ -95,7 +96,7 @@ export default function useRegionMenu({
     const next = nextRegionId(layout);
 
     function open(event) {
-        if (event.target.closest('.region-settings') || window.innerWidth <= 980) return;
+        if (event.target.closest('.region-settings')) return;
         event.preventDefault();
         const id = event.target.closest('[data-region]')?.dataset.region;
         if (id) select(id);
@@ -103,7 +104,11 @@ export default function useRegionMenu({
             id,
             x: event.clientX,
             y: event.clientY,
-            position: pastePosition(grid.current, event.clientX, event.clientY),
+            // 한 열로 보이는 좁은 화면의 좌표로 PC 배치를 덮어쓰지 않는다.
+            position:
+                window.innerWidth > 980
+                    ? pastePosition(grid.current, event.clientX, event.clientY)
+                    : undefined,
         });
     }
     function paste(source, position) {
@@ -134,8 +139,11 @@ export default function useRegionMenu({
     }
     // 같은 동작을 메뉴와 키보드가 공유한다. 붙여넣기 위치만 우클릭 지점에 맞춘다.
     function command(action) {
-        const target = layout.find((r) => r.id === selected && !r.hidden);
+        // 빈 곳의 메뉴에서는 이전에 선택했던 영역이 삭제되지 않게 한다.
+        const target = point ? item : layout.find((r) => r.id === selected && !r.hidden);
         close();
+        if (action === 'undo') return undo?.();
+        if (action === 'redo') return redo?.();
         if (action === 'paste') return paste(clipboard, point?.position);
         if (!target) return;
         if (action === 'copy') copy(target);
@@ -184,6 +192,7 @@ export default function useRegionMenu({
     );
     return {
         open,
+        close,
         command,
         menu,
         reset: () => {

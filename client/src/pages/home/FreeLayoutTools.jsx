@@ -49,7 +49,9 @@ export default function FreeLayoutTools({ layout, selected, select, update, edit
                     onChange={(event) => {
                         const id = event.target.value;
                         select(id);
-                        document.getElementById(id)?.scrollIntoView({ block: 'nearest' });
+                        const region = document.getElementById(id);
+                        region?.focus({ preventScroll: true });
+                        region?.scrollIntoView({ block: 'nearest' });
                     }}
                 >
                     {layout

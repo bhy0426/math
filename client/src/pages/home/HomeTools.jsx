@@ -50,8 +50,7 @@ export function HomeTools({
             const action = editorCommand(event);
             if (!action || preview || action === 'save') return;
             event.preventDefault();
-            if (action === 'undo') return undo?.();
-            if (action === 'redo') return redo?.();
+            if (event.repeat && action !== 'undo' && action !== 'redo') return;
             command(action);
         }
         window.addEventListener('keydown', shortcut);

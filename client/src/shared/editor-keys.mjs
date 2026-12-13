@@ -9,10 +9,14 @@ export function editorCommand(event) {
         event.isComposing ||
         event.nativeEvent?.isComposing ||
         event.keyCode === 229 ||
-        target?.closest?.('dialog, [role="dialog"], [role="alertdialog"], [role="menu"]')
+        target?.closest?.(
+            'dialog, [role="dialog"], [role="alertdialog"], [role="menu"]:not([data-editor-shortcuts])',
+        )
     )
         return null;
-    const key = event.key?.toLowerCase();
+    // 한글 입력 상태에서 key가 'ㅊ'처럼 전달되면 같은 물리 키의 영문자를 쓴다.
+    const hangul = /^[ㄱ-ㅎㅏ-ㅣ]$/.test(event.key) && event.code?.startsWith('Key');
+    const key = hangul ? event.code.slice(3).toLowerCase() : event.key?.toLowerCase();
     const modifier = ctrlKey || metaKey;
     if (modifier && !shiftKey && key === 's') return 'save';
     if (target?.isContentEditable || target?.closest?.('input, textarea, select')) return null;
