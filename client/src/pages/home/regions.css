@@ -22,7 +22,7 @@
 .home-region[data-region='banners'] + [data-region='shortcuts'] {
     margin-top: 0;
 }
-.home-grid.arranging .home-region:not(:first-child) {
+.home-grid.arranging:not(.measuring, .free-grid) .home-region:not(:first-child) {
     margin-top: 30px;
 }
 .region-body {
@@ -334,5 +334,137 @@
     }
     .region-tools button:not(.admin-edit) {
         padding-inline: 6px;
+    }
+}
+
+/* 같은 격자 칸에 겹쳐 놓으면 가장 아래 영역까지 본문 높이가 자동으로 늘어난다. */
+.measuring :is(.region-tools, .region-settings, .region-resize) {
+    display: none;
+}
+@media (min-width: 981px) {
+    .home-grid.free-grid {
+        grid-template-columns: minmax(0, 1fr);
+        isolation: isolate;
+        column-gap: 0;
+    }
+    .home-grid.free-grid .home-region[data-region] {
+        grid-area: 1 / 1;
+        justify-self: start;
+        width: var(--width);
+        margin: var(--top) 0 0 var(--left);
+        z-index: var(--layer);
+        scroll-margin-top: 165px;
+    }
+    /* 안내 문구가 뒤쪽 글과 섞이지 않게 한다. 자유 영역은 투명하게 유지한다. */
+    .free-grid
+        .home-region:not([data-region^='custom-'])
+        .region-body:not([data-frame='paper'], [data-frame='accent']) {
+        background-color: white;
+    }
+    .free-grid [data-region='shortcuts'] .region-body {
+        box-shadow: 0 6px 18px #12355d12;
+    }
+    .free-grid
+        :is([data-region='courses'], [data-region='boards'], [data-region='intro'])
+        .region-tools {
+        top: max(-36px, calc(0px - var(--top)));
+    }
+    .free-grid .home-region[data-selected] {
+        outline: 2px solid var(--accent);
+        outline-offset: 1px;
+    }
+    .free-grid .region-tools {
+        position: absolute;
+        left: 0;
+        top: 0;
+        z-index: 5;
+        max-width: 100%;
+        margin: 0;
+        color: white;
+        background: var(--tool-ink);
+        gap: 0;
+    }
+    .free-grid .region-tools strong {
+        padding: 0 8px;
+        margin: 0;
+    }
+    .free-grid .region-grip:not(.admin-edit) {
+        color: white;
+    }
+    .free-grid .home-region:not([data-selected], :hover, :focus-within) .region-tools {
+        opacity: 0.78;
+    }
+}
+.layer-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    border-top: 1px solid #525b69;
+    padding-top: 8px;
+    margin-top: 3px;
+}
+.layer-tools > label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin: 0 6px 0 0;
+    font: inherit;
+}
+.layer-tools select {
+    padding: 5px;
+    background: white;
+    border: 0;
+    border-radius: 2px;
+    color: var(--tool-ink);
+    font: inherit;
+    min-height: 32px;
+}
+.layer-tools output {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    margin-left: auto;
+    color: #d6dbe5;
+    font-size: 12px;
+}
+.layer-tools > button[aria-expanded='true'] {
+    border-color: var(--tool-mark);
+    color: var(--tool-mark);
+}
+.home-tools .layer-tools .region-settings {
+    max-height: 30vh;
+    overflow: auto;
+    box-sizing: border-box;
+    width: 100%;
+    color: var(--tool-ink);
+    margin: 3px 0 0;
+}
+.layer-tools .region-settings button {
+    background: white;
+    color: var(--tool-ink);
+}
+@container (max-width: 380px) {
+    .free-grid .region-body .home-shortcuts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .free-grid .region-body .home-shortcuts a {
+        padding-block: 8px;
+    }
+}
+@media (max-width: 980px) {
+    .home-tools :is(.free-mode, .grid-mode, .layer-tools) {
+        display: none;
+    }
+    .free-grid :is(.region-tools .region-grip, .region-resize) {
+        display: none;
+    }
+    .home-tools:has(.grid-mode) > span {
+        display: none;
+    }
+    .home-tools:has(.grid-mode)::after {
+        content: '모바일은 한 열로 표시합니다. 위치와 겹침 순서는 PC에서 조절하세요.';
+        color: #d6dbe5;
+        font-size: 12px;
     }
 }

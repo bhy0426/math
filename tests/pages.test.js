@@ -452,6 +452,62 @@ describe('같은 학원 화면에서 안내문·사진 편집', function () {
             assert.deepEqual((await guest('GET', url)).json.sections.layout, defaultLayout);
         });
 
+        it('같은 위치에 겹친 영역의 순서와 좌표를 유지하고 다시 일반 배치로 전환한다', async () => {
+            const custom = {
+                id: 'custom-1',
+                width: 6,
+                height: 180,
+                frame: 'line',
+                boxes: [headline],
+            };
+            const grid = [...defaultLayout, custom];
+            const layout = grid.map((area) => ({
+                ...area,
+                position: { x: 7500, y: 30000, width: 2500 },
+            }));
+            layout[0].position = { x: 0, y: 0, width: 10000 };
+            layout.reverse();
+            assert.equal((await save({ ...defaultSections, layout: grid })).status, 200);
+            assert.equal((await save({ ...defaultSections, layout }, 1)).status, 200);
+            assert.deepEqual((await student('GET', url)).json.sections.layout, layout);
+            const editor = await admin('GET', url + '/edit');
+            assert.deepEqual(JSON.parse(editor.json.content).layout, layout);
+            assert.equal((await save({ ...defaultSections, layout: grid }, 2)).status, 200);
+            assert.deepEqual((await guest('GET', url)).json.sections.layout, grid);
+        });
+
+        it('잘못된 좌표·임의 겹침 순서·배치 방식 혼합을 거부하고 저장본을 보존한다', async () => {
+            const position = { x: 0, y: 0, width: 5000 };
+            const layout = defaultLayout.map((area) => ({ ...area, position }));
+            assert.equal((await save({ ...defaultSections, layout })).status, 200);
+            const invalidPositions = [
+                null,
+                { x: 0, y: 0 },
+                { ...position, x: -1 },
+                { ...position, x: 5001 },
+                { ...position, x: 0.5 },
+                { ...position, width: 2499 },
+                { ...position, width: 10001 },
+                { ...position, width: '5000' },
+                { ...position, y: -1 },
+                { ...position, y: 30001 },
+                { ...position, y: 1.5 },
+                { ...position, zIndex: 1 },
+            ];
+            for (const first of [
+                defaultLayout[0],
+                { ...layout[0], zIndex: 1 },
+                ...invalidPositions.map((value) => ({ ...layout[0], position: value })),
+            ]) {
+                const invalid = [first, ...layout.slice(1)];
+                assert.equal((await save({ ...defaultSections, layout: invalid }, 1)).status, 400);
+            }
+            assert.deepEqual((await guest('GET', url)).json, {
+                sections: { ...defaultSections, layout },
+                revision: 1,
+            });
+        });
+
         it('기본 영역 누락·중복, 범위 밖 크기, 잘못된 객체·사진은 기존 배치를 바꾸지 못한다', async () => {
             const custom = { id: 'custom-1', width: 6, height: 0, boxes: [headline] };
             const layout = [...defaultLayout, custom];

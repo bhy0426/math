@@ -16,6 +16,10 @@ export const defaultSeconds = 7;
 export const minSectionWidth = 4;
 export const maxSectionHeight = 1200;
 export const maxCustomSections = 8;
+// 자유 배치에서는 가로 위치와 너비를 화면 폭의 1/10000 단위로, 세로 위치는 px로 저장한다.
+export const regionScale = 10000;
+export const minFreeWidth = 2500;
+export const maxRegionTop = 30000;
 // 배열 순서대로 12칸에 배치한다. 높이 0은 내용에 맞춰 자동으로 늘어난다.
 export const defaultLayout = [
     { id: 'banners', width: 12, height: 0 },
@@ -25,7 +29,7 @@ export const defaultLayout = [
     { id: 'intro', width: 12, height: 0 },
 ];
 const customIds = new Set(Array.from({ length: maxCustomSections }, (_, i) => 'custom-' + (i + 1)));
-const regionKeys = { id: '', width: 12, height: 0, frame: undefined };
+const regionKeys = { id: '', width: 12, height: 0, frame: undefined, position: undefined };
 export const listLimits = { courses: 4, boards: 6 };
 export const textLimits = {
     kicker: 26,
@@ -140,6 +144,20 @@ function list(item, max) {
     return { title: text(item.title, textLimits.listTitle), limit: item.limit };
 }
 
+function validatePosition(position) {
+    checkKeys(position, { x: 0, y: 0, width: regionScale });
+    const { x, y, width } = position;
+    if (![x, y, width].every(Number.isInteger))
+        throw new Error('영역의 좌표와 너비는 정수로 입력하세요.');
+    if (x < 0 || width < minFreeWidth || x + width > regionScale) {
+        const minPercent = (minFreeWidth / regionScale) * 100;
+        throw new Error(`영역 너비를 ${minPercent}% 이상으로 설정하고 화면 안에 배치하세요.`);
+    }
+    if (y < 0 || y > maxRegionTop)
+        throw new Error(`영역의 세로 위치는 0~${maxRegionTop}px로 설정하세요.`);
+    return { x, y, width };
+}
+
 function validateRegion(item) {
     const custom = customIds.has(item?.id);
     checkKeys(item, custom ? { ...regionKeys, boxes: undefined } : regionKeys);
@@ -151,6 +169,7 @@ function validateRegion(item) {
     if (!Number.isInteger(height) || height < 0 || height > maxSectionHeight)
         throw new Error(`최소 높이는 0~${maxSectionHeight}px로 설정하세요.`);
     const region = { id, width, height };
+    if (Object.hasOwn(item, 'position')) region.position = validatePosition(item.position);
     if (Object.hasOwn(item, 'frame')) {
         if (!['line', 'paper', 'accent'].includes(frame))
             throw new Error('사용할 수 없는 영역 프레임입니다.');
@@ -167,6 +186,10 @@ export function validateLayout(layout) {
     const ids = new Set(regions.map((area) => area.id));
     if (ids.size !== regions.length || defaultLayout.some((area) => !ids.has(area.id)))
         throw new Error('중복되거나 누락된 메인 영역을 확인하세요.');
+    const positioned = regions.filter((area) => area.position).length;
+    if (positioned > 0 && positioned !== regions.length)
+        throw new Error('모든 영역에 같은 배치 방식을 사용하세요.');
+    // 자유 배치에서 겹치는 영역은 배열의 뒤쪽이 위에 오므로 저장 순서를 보존한다.
     return regions;
 }
 

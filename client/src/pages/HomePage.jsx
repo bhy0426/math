@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { defaultLayout, defaultSections } from '../../../shared/home-sections.mjs';
 import { useAuth } from '../shared/auth';
@@ -13,6 +13,8 @@ import news from '../assets/site/news.svg';
 import Banner from './home/Banner';
 import { CourseList, BoardList } from './home/HomeLists';
 import { HomeTools } from './home/HomeTools';
+import { captureLayout, newPosition, regionStyle } from './home/free-position.mjs';
+import FreeLayoutTools from './home/FreeLayoutTools';
 import { RegionTools } from './home/RegionTools';
 import { nextRegionId, regionName } from './home/regions.mjs';
 import './home.css';
@@ -42,6 +44,8 @@ export default function HomePage() {
     const { data, error, reload } = useResource('/pages/home-sections');
     const { hash } = useLocation();
     const [saved, setSaved] = useState(null);
+    const grid = useRef(null);
+    const [selected, select] = useState('banners');
     const [mode, setMode] = useState(false);
     const [saving, setSaving] = useState(false);
     const [preview, setPreview] = useState(false);
@@ -61,6 +65,25 @@ export default function HomePage() {
         !!pending && JSON.stringify(pending) !== JSON.stringify(base.layout ?? defaultLayout);
     const showingTools = editing && current && !area && !preview && !saving;
     const nextId = nextRegionId(layout);
+    const free = !!layout[0].position;
+    const focused = layout.some(({ id }) => id === selected) ? selected : layout[0].id;
+
+    function update(next) {
+        setNotice('');
+        setPending(next);
+    }
+
+    function switchLayout() {
+        if (!free) {
+            update(captureLayout(grid.current, layout));
+        } else if (
+            window.confirm(
+                '자유 좌표를 지우고 현재 순서로 자동 정렬할까요? 배치 저장 전에는 취소할 수 있습니다.',
+            )
+        ) {
+            update(layout.map(({ position, ...item }) => item));
+        }
+    }
 
     function revert() {
         if (changed && !window.confirm('저장하지 않은 배치 변경을 취소할까요?')) return false;
@@ -95,6 +118,8 @@ export default function HomePage() {
             height: 0,
             boxes: [textBox('새 안내 문구', 64, 60, 540, 80, 46)],
         };
+        if (free) item.position = newPosition(layout, grid.current);
+        select(nextId);
         start(nextId, { ...sections, layout: [...layout, item] });
     }
     function close(result) {
@@ -156,7 +181,19 @@ export default function HomePage() {
                     saved={close}
                     saving={saving}
                     setSaving={setSaving}
-                />
+                    free={free}
+                    switchLayout={switchLayout}
+                >
+                    {free && showingTools && (
+                        <FreeLayoutTools
+                            layout={layout}
+                            selected={focused}
+                            select={select}
+                            update={update}
+                            edit={start}
+                        />
+                    )}
+                </HomeTools>
             )}
             {notice && (
                 <p role="status" className="home-saved">
@@ -164,7 +201,12 @@ export default function HomePage() {
                 </p>
             )}
             <div
-                className={'home-grid' + (showingTools ? ' arranging' : '')}
+                ref={grid}
+                className={
+                    'home-grid' +
+                    (showingTools ? ' arranging' : '') +
+                    (free && !area ? ' free-grid' : '')
+                }
                 onClickCapture={(event) => {
                     if (
                         editing &&
@@ -175,7 +217,7 @@ export default function HomePage() {
                 }}
             >
                 {(sections.layout ?? defaultLayout).map((item, index) => {
-                    const { id, boxes, width, height, frame } = item;
+                    const { id, boxes, frame } = item;
                     const active = area === id;
                     const opened = active && previewSlide === null;
                     const custom = !!boxes;
@@ -198,16 +240,15 @@ export default function HomePage() {
                                 (showingTools ? ' edit-region' : '') +
                                 (opened ? ' opened' : '')
                             }
-                            style={{ '--span': width, '--height': height + 'px' }}
+                            data-selected={showingTools && free && focused === id ? '' : undefined}
+                            onPointerDown={showingTools && free ? () => select(id) : undefined}
+                            style={regionStyle(item, index)}
                         >
                             {showingTools && (
                                 <RegionTools
                                     layout={layout}
                                     index={index}
-                                    update={(next) => {
-                                        setNotice('');
-                                        setPending(next);
-                                    }}
+                                    update={update}
                                     edit={() => start(id)}
                                 />
                             )}

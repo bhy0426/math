@@ -28,6 +28,39 @@ describe('Gutenberg의 글·사진 저장과 기존 기능 보존', function () 
         }
     });
 
+    it('자유 배치 이동은 폭에 비례하고 영역 순서를 바꿔도 저장 좌표는 유지한다', async () => {
+        const { dragFree, regionStyle } =
+            await import('../client/src/pages/home/free-position.mjs');
+        const { moveRegion } = await import('../client/src/pages/home/regions.mjs');
+        const item = { id: 'boards', width: 5, height: 0, position: { x: 0, y: 200, width: 5000 } };
+        const start = { item, pageWidth: 1000 };
+        const moved = dragFree(start, 83, -65);
+        assert.deepEqual(moved.position, { x: 830, y: 135, width: 5000 });
+        assert.deepEqual(dragFree(start, 800, -300).position, { x: 5000, y: 0, width: 5000 });
+        assert.deepEqual(item.position, { x: 0, y: 200, width: 5000 });
+        const reordered = moveRegion([moved, { id: 'courses' }], 0, 1);
+        assert.equal(reordered[1], moved);
+        assert.equal(regionStyle(reordered[1], 1)['--layer'], 2);
+        assert.equal(regionStyle(reordered[1], 1)['--left'], '8.3%');
+    });
+
+    it('자유 영역 크기를 바꿀 때 왼쪽 위는 고정하고 오른쪽 경계를 지킨다', async () => {
+        const { dragFree } = await import('../client/src/pages/home/free-position.mjs');
+        const item = {
+            id: 'boards',
+            width: 5,
+            height: 0,
+            position: { x: 1200, y: 75, width: 5000 },
+        };
+        const start = { item, pageWidth: 1000, height: 150, resize: true };
+        const grown = dragFree(start, 820, 80);
+        assert.deepEqual(grown.position, { x: 1200, y: 75, width: 8800 });
+        assert.equal(grown.height, 230);
+        const narrow = dragFree(start, -990, 0);
+        assert.equal(narrow.position.width, 2500);
+        assert.equal(narrow.height, 0);
+    });
+
     it('메인 배치 이동·크기 조절은 원본을 바꾸지 않고 남은 번호만 사용한다', async () => {
         const { moveRegion, regionSize, nextRegionId, homeRequest } =
             await import('../client/src/pages/home/regions.mjs');
