@@ -61,6 +61,95 @@ describe('Gutenberg의 글·사진 저장과 기존 기능 보존', function () 
         assert.equal(narrow.height, 0);
     });
 
+    it('글 상자와 메인 영역은 중심과 양 끝에 맞추고 Alt로 맞춤을 해제한다', async () => {
+        const { alignRegion } = await import('../client/src/pages/home/free-position.mjs');
+        const item = { position: { x: 1000, y: 100, width: 3000 } };
+        const start = { item, pageWidth: 1000, height: 100, targets: { x: [500], y: [200] } };
+        const aligned = alignRegion(start, 249, 51, false);
+        assert.deepEqual(aligned.item.position, { x: 3500, y: 150, width: 3000 });
+        assert.deepEqual([aligned.x, aligned.y], [500, 200]);
+        assert.deepEqual(alignRegion(start, 249, 51, true).item.position, {
+            x: 3490,
+            y: 151,
+            width: 3000,
+        });
+    });
+
+    it('편집 단축키는 글 입력 중인 사용자의 텍스트 변경과 복사를 가로채지 않는다', async () => {
+        const { editorCommand } = await import('../client/src/shared/editor-keys.mjs');
+        const press = (key, extra = {}) => editorCommand({ key, ctrlKey: true, ...extra });
+        assert.equal(press('z'), 'undo');
+        assert.equal(press('Z', { shiftKey: true }), 'redo');
+        assert.equal(press('c'), 'copy');
+        assert.equal(press('v'), 'paste');
+        assert.equal(press('s'), 'save');
+        assert.equal(press('Delete', { ctrlKey: false }), 'delete');
+        for (const key of ['c', 'v', 'z', 'x']) {
+            assert.equal(press(key, { target: { isContentEditable: true } }), null);
+            assert.equal(press(key, { isComposing: true }), null);
+        }
+    });
+
+    it('네 변은 한 축, 꼭짓점은 두 축을 조절하고 반대편 좌표를 유지한다', async () => {
+        const { dragFree } = await import('../client/src/pages/home/free-position.mjs');
+        const item = {
+            id: 'courses',
+            width: 6,
+            height: 200,
+            position: { x: 2000, y: 150, width: 4000 },
+        };
+        const start = { item, pageWidth: 1000, height: 200, resize: true };
+        for (const edge of ['e', 'w', 's', 'n', 'ne', 'nw', 'se', 'sw']) {
+            const result = dragFree({ ...start, edge }, 20, 10);
+            const west = edge.includes('w'),
+                north = edge.includes('n');
+            const width = west ? 3800 : edge.includes('e') ? 4200 : 4000;
+            const height = north ? 190 : edge.includes('s') ? 210 : 200;
+            assert.deepEqual(
+                result.position,
+                { x: west ? 2200 : 2000, y: north ? 160 : 150, width },
+                edge,
+            );
+            assert.equal(result.height, height, edge);
+        }
+    });
+
+    it('전체 폭을 가로로 끌면 본문 안에 맞추고 비율 고정 중에는 반대 꼭짓점을 지킨다', async () => {
+        const { dragFree } = await import('../client/src/pages/home/free-position.mjs');
+        const full = {
+            id: 'banners',
+            width: 12,
+            height: 0,
+            position: { x: 0, y: 100, width: 10000 },
+        };
+        assert.deepEqual(dragFree({ item: full, pageWidth: 1000 }, 80, 17).position, {
+            x: 800,
+            y: 117,
+            width: 9200,
+        });
+        const item = { ...full, ratio: [2, 1], position: { x: 2500, y: 100, width: 4000 } };
+        const start = { item, pageWidth: 1000, height: 200, resize: true, edge: 'nw' };
+        assert.deepEqual(dragFree(start, -30, -20).position, { x: 2100, y: 80, width: 4400 });
+        assert.deepEqual(dragFree(start, 10, -500).position, { x: 500, y: 0, width: 6000 });
+        assert.deepEqual(item.position, { x: 2500, y: 100, width: 4000 });
+    });
+
+    it('기본 영역 사본은 최초 원본을 참조하고 자유 영역은 독립적으로 복제한다', async () => {
+        const { copyRegion, removeRegion, layerTargets } =
+            await import('../client/src/pages/home/regions.mjs');
+        const { defaultLayout } = await import('../shared/home-sections.mjs');
+        const first = copyRegion(defaultLayout[1], 'custom-1');
+        assert.equal(copyRegion(first, 'custom-2').source, 'shortcuts');
+        const hidden = removeRegion(defaultLayout, defaultLayout[1]);
+        assert.equal(hidden[1].hidden, true);
+        assert.equal(layerTargets(hidden, 0)[2][1], 2);
+        assert.equal(defaultLayout[1].hidden, undefined);
+        const custom = { id: 'custom-3', boxes: [{ text: '처음' }] };
+        copyRegion(custom, 'custom-4').boxes[0].text = '고친 글';
+        assert.equal(custom.boxes[0].text, '처음');
+        assert.deepEqual(removeRegion([...hidden, first], first), hidden);
+    });
+
     it('메인 배치 이동·크기 조절은 원본을 바꾸지 않고 남은 번호만 사용한다', async () => {
         const { moveRegion, regionSize, nextRegionId, homeRequest } =
             await import('../client/src/pages/home/regions.mjs');

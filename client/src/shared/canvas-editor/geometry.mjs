@@ -1,3 +1,4 @@
+import { marks, snapAxis } from '../alignment.mjs';
 import {
     canvasWidth,
     canvasHeight,
@@ -97,7 +98,7 @@ function bounds(boxes, axis) {
     const { length } = axes[axis];
     const start = Math.min(...boxes.map((box) => box[axis]));
     const end = Math.max(...boxes.map((box) => box[axis] + box[length]));
-    return [start, (start + end) / 2, end];
+    return marks(start, end - start);
 }
 
 // 하나는 작업 영역을 기준으로, 여러 개는 선택한 상자들의 바깥선을 기준으로 정렬한다.
@@ -129,20 +130,7 @@ function movement(frames, selected, axis, step, tolerance) {
     });
     const min = Math.ceil(-moving[0] - 1e-8),
         max = Math.floor(limit - moving[2] + 1e-8);
-    let shift = clamp(step, min, max);
-    let guide = null;
-    let nearest = tolerance;
-    for (const edge of moving) {
-        for (const target of targets) {
-            const distance = Math.abs(target - edge - step);
-            const offset = Math.round(target - edge);
-            if (distance >= nearest || offset < min || offset > max) continue;
-            nearest = distance;
-            shift = offset;
-            guide = target;
-        }
-    }
-    return { shift, guide };
+    return snapAxis(moving, targets, step, tolerance, min, max);
 }
 
 export function moveBoxes(boxes, selected, dx, dy, tolerance = 0) {

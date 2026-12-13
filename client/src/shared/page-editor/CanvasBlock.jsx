@@ -5,6 +5,7 @@ import { ToolbarButton } from '@wordpress/components';
 import { useDispatch, useRegistry } from '@wordpress/data';
 import { canvasBlockName, validateCanvasBoxes } from '../../../../shared/page-canvas.mjs';
 import { canvasSettings } from './content.mjs';
+import { listenEditorSave } from '../editor-keys.mjs';
 import CanvasStudio from '../canvas-editor/CanvasStudio';
 import { layouts, pageBoxes, textBox } from '../canvas-editor/presets.mjs';
 import CanvasView from '../canvas-editor/CanvasView';
@@ -92,8 +93,10 @@ function CanvasDraft({ boxes, apply, cancel }) {
     const [uploading, setUploading] = useState(false);
     const [error, setError] = useState('');
     const panel = useRef(null);
+    const applyButton = useRef(null);
     useEffect(() => {
         panel.current.scrollIntoView({ block: 'nearest' });
+        return listenEditorSave(applyButton);
     }, []);
     function finish() {
         try {
@@ -106,11 +109,11 @@ function CanvasDraft({ boxes, apply, cancel }) {
         <div className="canvas-draft" ref={panel} onKeyDown={(event) => event.stopPropagation()}>
             <div className="canvas-draft-bar">
                 <strong>자유 배치 편집</strong>
-                <span>배치를 적용한 뒤 페이지를 저장하세요.</span>
+                <span>Ctrl+S로 배치를 적용한 뒤 페이지를 저장하세요.</span>
                 <button type="button" disabled={uploading} onClick={cancel}>
                     취소
                 </button>
-                <button type="button" disabled={uploading} onClick={finish}>
+                <button type="button" ref={applyButton} disabled={uploading} onClick={finish}>
                     배치 적용
                 </button>
             </div>

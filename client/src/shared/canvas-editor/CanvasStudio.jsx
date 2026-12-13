@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react';
 import EditorLibrary from '../EditorLibrary';
+import { editorCommand } from '../editor-keys.mjs';
+import useEditHistory from '../useEditHistory';
 import {
     isPresetImage,
     maxBoxes,
@@ -30,27 +32,19 @@ export default function CanvasStudio({
     const [panel, setPanel] = useState('');
     const [writing, setWriting] = useState(null);
     const [guides, setGuides] = useState(null);
-    const [past, setPast] = useState([]);
-    const [future, setFuture] = useState([]);
+    const { remember, undo, redo } = useEditHistory(boxes, onHistory);
+    const clipboard = useRef([]);
     const textStarted = useRef(false);
     const drag = useRef(null);
     const stage = useRef(null);
 
-    function remember(snapshot) {
-        setPast((history) => [...history.slice(-39), snapshot]);
-        setFuture([]);
+    function onHistory(next) {
+        setPanel('');
+        select(next.length ? [0] : []);
+        onChange(next);
     }
     function apply(next) {
         remember(boxes);
-        onChange(next);
-    }
-    function restore(undo) {
-        const history = undo ? past : future;
-        if (!history.length) return;
-        const next = history.at(-1);
-        setPast(undo ? past.slice(0, -1) : [...past, boxes]);
-        setFuture(undo ? [...future, boxes] : future.slice(0, -1));
-        select(next.length ? [0] : []);
         onChange(next);
     }
     function change(patch) {
@@ -100,8 +94,26 @@ export default function CanvasStudio({
     function remove() {
         const next = boxes.filter((box, i) => box.kind === 'button' || !selected.includes(i));
         if (next.length === boxes.length) return;
+        setPanel('');
         select([]);
         apply(next);
+    }
+    // 배너의 필수 버튼은 복제·삭제하지 않는다. 여러 상자는 서로의 위치와 순서를 유지한다.
+    function paste(items) {
+        if (!items.length || boxes.length + items.length > maxBoxes) return;
+        const indices = items.map((_, i) => i);
+        addFrame(moveBoxes(items, indices, 18, 18).boxes);
+    }
+    function runCommand(command) {
+        if (command === 'undo') return undo?.();
+        if (command === 'redo') return redo?.();
+        if (command === 'delete') return remove();
+        if (command === 'paste') return paste(clipboard.current);
+        const items = boxes.filter((box, i) => box.kind !== 'button' && selected.includes(i));
+        if (!items.length) return;
+        if (command === 'duplicate') return paste(items);
+        clipboard.current = items;
+        if (command === 'cut') remove();
     }
     function edit(i) {
         select([i]);
@@ -185,15 +197,18 @@ export default function CanvasStudio({
         setGuides(null);
     }
     function keyDown(event) {
-        if (writing != null || busy) return;
-        const key = event.key;
-        if ((event.ctrlKey || event.metaKey) && ['z', 'y'].includes(key.toLowerCase())) {
+        event.stopPropagation();
+        if (writing != null || busy || drag.current || panel === 'library') return;
+        const command = editorCommand(event);
+        if (command && command !== 'save') {
             event.preventDefault();
-            return restore(!event.shiftKey && key.toLowerCase() === 'z');
+            return runCommand(command);
         }
+        if (event.target !== stage.current || event.altKey || event.nativeEvent.isComposing) return;
+        const key = event.key;
         if (key === 'Escape') return select([]);
         if (!selected.length) return;
-        if (key === 'Delete' || key === 'Backspace') {
+        if (key === 'Backspace') {
             event.preventDefault();
             return remove();
         }
@@ -233,7 +248,7 @@ export default function CanvasStudio({
     const canvas = <CanvasView boxes={boxes} controls={controls} defaultTarget={defaultTarget} />;
     const label = renderFrame ? '배너' : '자유 배치';
     return (
-        <div className="canvas-studio" inert={busy} onKeyDown={(event) => event.stopPropagation()}>
+        <div className="canvas-studio" contentEditable={false} inert={busy} onKeyDown={keyDown}>
             <CanvasToolbar
                 label={label}
                 boxes={boxes}
@@ -245,8 +260,8 @@ export default function CanvasStudio({
                 remove={remove}
                 edit={() => edit(selected[0])}
                 change={change}
-                undo={past.length ? () => restore(true) : null}
-                redo={future.length ? () => restore(false) : null}
+                undo={undo}
+                redo={redo}
                 align={(axis, edge) => apply(alignBoxes(boxes, selected, axis, edge))}
             >
                 <BoxTools
@@ -303,7 +318,6 @@ export default function CanvasStudio({
                     onPointerUp={end}
                     onPointerCancel={end}
                     onLostPointerCapture={end}
-                    onKeyDown={keyDown}
                 >
                     {renderFrame ? renderFrame(canvas) : canvas}
                 </div>

@@ -4,6 +4,7 @@ import { RichText } from '@wordpress/block-editor';
 import { Toolbar, ToolbarButton, ToolbarGroup } from '@wordpress/components';
 import { useStateWithHistory } from '@wordpress/compose';
 import { api } from '../api';
+import { editorCommand, listenEditorSave } from '../editor-keys.mjs';
 import { uploadPageMedia } from './media';
 import { createContent, previewHtml } from './content.mjs';
 import { CanvasEditing, InsertCanvas, TemplateShelf } from './CanvasBlock';
@@ -62,6 +63,8 @@ function PageEditing({ page, content, onClose, onSaved }) {
     const [uploads, setUploads] = useState(0);
     const [message, setMessage] = useState('');
     const saving = useRef(false);
+    const saveButton = useRef(null);
+    useEffect(() => listenEditorSave(saveButton), []);
     let raw;
     let invalid = '';
     try {
@@ -124,17 +127,12 @@ function PageEditing({ page, content, onClose, onSaved }) {
         if (!changed || window.confirm('편집 내용을 취소하고 원래 화면으로 돌아갈까요?')) onClose();
     }
     function keyboard(event) {
-        if (activeCanvas) return;
-        if (
-            !(event.ctrlKey || event.metaKey) ||
-            event.altKey ||
-            !['z', 'y'].includes(event.key.toLowerCase())
-        )
-            return;
-        if (busy || uploads) return;
+        if (activeCanvas || busy || uploads) return;
+        const command = editorCommand(event);
+        if (command !== 'undo' && command !== 'redo') return;
         event.preventDefault();
         event.stopPropagation();
-        if (event.shiftKey || event.key.toLowerCase() === 'y') history.redo();
+        if (command === 'redo') history.redo();
         else history.undo();
     }
     function tools(inserter = null) {
@@ -180,6 +178,7 @@ function PageEditing({ page, content, onClose, onSaved }) {
                     <ToolbarGroup>
                         {page.status === 'draft' && (
                             <ToolbarButton
+                                ref={saveButton}
                                 disabled={busy || uploads > 0 || Boolean(invalid)}
                                 onClick={() => save('draft')}
                             >
@@ -187,6 +186,7 @@ function PageEditing({ page, content, onClose, onSaved }) {
                             </ToolbarButton>
                         )}
                         <ToolbarButton
+                            ref={page.status === 'publish' ? saveButton : null}
                             disabled={busy || uploads > 0 || Boolean(invalid)}
                             onClick={() => save('publish')}
                         >

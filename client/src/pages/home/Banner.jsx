@@ -72,8 +72,11 @@ export default function Banner({ banners, slide, setSlide, autoPlay, editing, pr
                     </>
                 )}
             </div>
-            {controls && (
-                <div className="banner-controls">
+            {count > 1 && (
+                <div
+                    className="banner-controls"
+                    style={controls ? undefined : { visibility: 'hidden' }}
+                >
                     {banners.map((_, i) => (
                         <button
                             key={i}
@@ -83,7 +86,7 @@ export default function Banner({ banners, slide, setSlide, autoPlay, editing, pr
                             onClick={() => setSlide(i)}
                         />
                     ))}
-                    {automatic && (
+                    {autoPlay && item.autoAdvance !== false && (
                         <button
                             className="banner-toggle"
                             aria-label={paused ? '자동 넘김 시작' : '자동 넘김 정지'}

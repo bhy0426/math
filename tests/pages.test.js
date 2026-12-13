@@ -18,6 +18,7 @@ const {
     defaultSections,
     maxBanners,
     maxCustomSections,
+    minRegionWidth,
     validateLayout,
     textLimits,
     bannerDestination,
@@ -478,6 +479,26 @@ describe('같은 학원 화면에서 안내문·사진 편집', function () {
             assert.equal((await fetch(base + image.url)).status, 200);
         });
 
+        it('보관함은 여백으로 확장한 배치·숨김·비율·높이와 복사본의 참조를 유지한다', async () => {
+            const copy = { id: 'custom-2', source: 'intro', width: 8, height: 100, fixed: true };
+            const layout = [...defaultLayout, custom, copy].map((area, i) => ({
+                ...area,
+                ...(area.id === 'intro' && { hidden: true }),
+                ...(area.id === 'banners' && { ratio: [16, 9] }),
+                position: { x: 20, y: i * 90, width: i === 0 ? 700 : 6000, wide: true },
+            }));
+            const value = { ...emptyLibrary, layouts: [preset, { name: '안내 복사', layout }] };
+            const saved = await save(value);
+            assert.equal(saved.status, 200);
+            assert.deepEqual(JSON.parse(saved.json.content), value);
+            delete layout.at(-1).position.wide;
+            assert.equal((await save(value, 1)).status, 400);
+            layout.at(-1).position.wide = true;
+            layout.at(-1).source = custom.id;
+            assert.equal((await save(value, 1)).status, 400);
+            assert.deepEqual((await admin('GET', url + '/edit')).json, saved.json);
+        });
+
         it('미등록 사진·잘못된 배치·기능 버튼·누락·중복은 기존 저장본을 바꾸지 않는다', async () => {
             const saved = await save({ layouts: [preset], frames: [frame] });
             assert.equal(saved.status, 200);
@@ -596,6 +617,126 @@ describe('같은 학원 화면에서 안내문·사진 편집', function () {
             assert.deepEqual((await guest('GET', url)).json.sections.layout, defaultLayout);
         });
 
+        it('기본 영역을 모두 숨겨도 내용은 남고 복사본은 원본 ID만 저장한다', async () => {
+            const hidden = defaultLayout.map((item) => ({ ...item, hidden: true }));
+            assert.equal((await save({ ...defaultSections, layout: hidden })).status, 200);
+            assert.deepEqual((await guest('GET', url)).json.sections.layout, hidden);
+
+            const copies = defaultLayout.map(({ id }, i) => ({
+                id: 'custom-' + (i + 1),
+                source: id,
+                width: 6,
+                height: 120,
+                frame: 'paper',
+            }));
+            const layout = [...hidden, ...copies];
+            assert.equal((await save({ ...defaultSections, layout }, 1)).status, 200);
+            const updated = structuredClone(defaultSections);
+            updated.boards.title = '이번 주 공지';
+            // 배치 필드 없이 기존 편집기에서 내용을 변경해도 복사본의 참조를 유지한다.
+            assert.equal((await save(updated, 2)).status, 200);
+            assert.deepEqual((await student('GET', url)).json.sections, { ...updated, layout });
+            const editor = await admin('GET', url + '/edit');
+            assert.deepEqual(JSON.parse(editor.json.content).layout, layout);
+
+            const visible = hidden.map((item) => ({ ...item, hidden: false }));
+            assert.equal((await save({ ...updated, layout: visible }, 3)).status, 200);
+            assert.deepEqual((await guest('GET', url)).json.sections, {
+                ...updated,
+                layout: defaultLayout,
+            });
+        });
+
+        it('기본 영역 숨김 값과 복사 대상을 검증하고 자유 상자와 참조를 혼합하지 않는다', async () => {
+            const copy = { id: 'custom-1', source: 'boards', width: 7, height: 90 };
+            const canvas = { id: 'custom-2', width: 5, height: 90, boxes: [headline] };
+            const sections = { ...defaultSections, layout: [...defaultLayout, copy, canvas] };
+            assert.equal((await save(sections)).status, 200);
+            const [first, ...others] = defaultLayout;
+            for (const layout of [
+                [],
+                [...defaultLayout, [copy]],
+                ...[null, 'true', 1, [], {}].map((hidden) => [{ ...first, hidden }, ...others]),
+                [{ ...first, source: 'boards' }, ...others],
+                [...defaultLayout, { ...canvas, hidden: true }],
+                [...defaultLayout, { ...copy, hidden: false }],
+                [...defaultLayout, { ...copy, boxes: [] }],
+                [...defaultLayout, { ...copy, boxes: [headline] }],
+                [...defaultLayout, { ...copy, source: canvas.id }, canvas],
+                [...defaultLayout, copy, { ...copy, id: canvas.id, source: copy.id }],
+                ...[undefined, null, '', 1, ['boards'], {}, 'other', copy.id].map((source) => [
+                    ...defaultLayout,
+                    { ...copy, source },
+                ]),
+            ])
+                assert.equal((await save({ ...sections, layout }, 1)).status, 400);
+            assert.deepEqual((await guest('GET', url)).json, { sections, revision: 1 });
+        });
+
+        it('비율 잠금과 고정 높이를 저장하고 해제하면 기존 최소 높이로 돌아간다', async () => {
+            const layout = structuredClone(defaultLayout);
+            layout[0].ratio = [16, 9];
+            Object.assign(layout[1], { height: 1, fixed: true });
+            layout.push(
+                { id: 'custom-1', width: 8, height: 0, boxes: [headline], ratio: [2500, 10000] },
+                { id: 'custom-2', width: 4, height: 40, source: 'intro', ratio: [10000, 625] },
+            );
+            const saved = await save({ ...defaultSections, layout });
+            assert.equal(saved.status, 200);
+            assert.deepEqual((await guest('GET', url)).json.sections.layout, layout);
+            const editor = await admin('GET', url + '/edit');
+            assert.deepEqual(JSON.parse(editor.json.content).layout, layout);
+
+            const [canvas, copy] = layout.slice(-2);
+            delete canvas.ratio;
+            delete copy.ratio;
+            Object.assign(canvas, { height: 1200, fixed: true });
+            Object.assign(copy, { height: 250, fixed: true });
+            assert.equal((await save({ ...defaultSections, layout }, 1)).status, 200);
+            assert.deepEqual((await student('GET', url)).json.sections.layout, layout);
+
+            const unlocked = layout.map(({ ratio, fixed, ...area }) => area);
+            const explicit = unlocked.map((area) => ({ ...area, fixed: false }));
+            assert.equal((await save({ ...defaultSections, layout: explicit }, 2)).status, 200);
+            assert.deepEqual((await guest('GET', url)).json.sections.layout, unlocked);
+        });
+
+        it('범위 밖 비율·잘못된 잠금 값·비율과 고정 높이 중복은 저장하지 않는다', async () => {
+            const [first, ...others] = defaultLayout;
+            const sections = { ...defaultSections, layout: defaultLayout };
+            assert.equal((await save(sections)).status, 200);
+            const invalidRatios = [
+                null,
+                false,
+                '16:9',
+                {},
+                [],
+                [1],
+                [1, 1, 1],
+                [true, 1],
+                [1, '2'],
+                [0, 1],
+                [-1, -1],
+                [1, 0],
+                [1.5, 1],
+                [1, 2.5],
+                [1, 5],
+                [17, 1],
+                [10001, 10000],
+                [10000, 10001],
+            ];
+            for (const change of [
+                ...invalidRatios.map((ratio) => ({ ratio })),
+                ...[null, 1, 'true', []].map((fixed) => ({ fixed, height: 1 })),
+                { fixed: true, height: 0 },
+                { fixed: true, height: 1, ratio: [1, 1] },
+            ]) {
+                const layout = [{ ...first, ...change }, ...others];
+                assert.equal((await save({ ...sections, layout }, 1)).status, 400);
+            }
+            assert.deepEqual((await guest('GET', url)).json, { sections, revision: 1 });
+        });
+
         it('같은 위치에 겹친 영역의 순서와 좌표를 유지하고 다시 일반 배치로 전환한다', async () => {
             const custom = {
                 id: 'custom-1',
@@ -618,6 +759,46 @@ describe('같은 학원 화면에서 안내문·사진 편집', function () {
             assert.deepEqual(JSON.parse(editor.json.content).layout, layout);
             assert.equal((await save({ ...defaultSections, layout: grid }, 2)).status, 200);
             assert.deepEqual((await guest('GET', url)).json.sections.layout, grid);
+        });
+
+        it('여백 배치는 7%까지 줄이고 일반 배치로 전환하면 기존 25% 제한을 적용한다', async () => {
+            const wide = { x: 9300, y: 85, width: 700, wide: true };
+            assert.equal(minRegionWidth(wide), 700);
+            assert.equal(minRegionWidth(), 2500);
+            const layout = defaultLayout.map((item) => ({ ...item, position: wide }));
+            assert.equal((await save({ ...defaultSections, layout })).status, 200);
+            assert.deepEqual((await guest('GET', url)).json.sections.layout, layout);
+            const first = (await admin('GET', url + '/edit')).json;
+            assert.deepEqual(JSON.parse(first.content).layout, layout);
+
+            const narrow = layout.map((item) => ({ ...item, position: { ...wide, wide: false } }));
+            assert.equal((await save({ ...defaultSections, layout: narrow }, 1)).status, 400);
+            const normal = defaultLayout.map((item) => ({
+                ...item,
+                position: { x: 7500, y: 85, width: 2500 },
+            }));
+            const explicit = structuredClone(normal);
+            explicit[0].position.wide = false;
+            assert.equal((await save({ ...defaultSections, layout: explicit }, 1)).status, 200);
+            assert.deepEqual((await student('GET', url)).json.sections.layout, normal);
+        });
+
+        it('좌우 여백 설정의 혼합·잘못된 값·너비와 좌표 초과는 저장본을 바꾸지 않는다', async () => {
+            const position = { x: 0, y: 23, width: 5000, wide: true };
+            const layout = defaultLayout.map((area) => ({ ...area, position }));
+            const sections = { ...defaultSections, layout };
+            assert.equal((await save(sections)).status, 200);
+            for (const change of [
+                ...[undefined, false, null, 1, 'true', [], {}].map((wide) => ({ wide })),
+                { width: 699 },
+                { x: 9301, width: 700 },
+                { x: -1 },
+            ]) {
+                const invalid = [...layout];
+                invalid[1] = { ...invalid[1], position: { ...position, ...change } };
+                assert.equal((await save({ ...sections, layout: invalid }, 1)).status, 400);
+            }
+            assert.deepEqual((await guest('GET', url)).json, { sections, revision: 1 });
         });
 
         it('잘못된 좌표·임의 겹침 순서·배치 방식 혼합을 거부하고 저장본을 보존한다', async () => {
@@ -687,13 +868,21 @@ describe('같은 학원 화면에서 안내문·사진 편집', function () {
             });
         });
 
-        it('자유 영역은 서로 다른 번호로 최대 8개까지 배치한다', () => {
+        it('자유 영역과 복사본은 서로 다른 번호로 합쳐서 최대 8개까지 배치한다', () => {
             const layout = [...defaultLayout];
             for (let i = 1; i <= maxCustomSections; i++) {
                 layout.push({ id: 'custom-' + i, width: 6, height: 0, boxes: [headline] });
             }
             assert.deepEqual(validateLayout(layout), layout);
             assert.throws(() => validateLayout([...layout, layout.at(-1)]));
+            layout[defaultLayout.length] = {
+                id: 'custom-1',
+                width: 6,
+                height: 0,
+                source: 'courses',
+            };
+            assert.deepEqual(validateLayout(layout), layout);
+            assert.throws(() => validateLayout([...layout, { ...layout.at(-1), id: 'custom-9' }]));
         });
 
         it('사진·순서·표시 개수를 저장하고 기존 홈 본문과 별개로 버전을 검사한다', async () => {

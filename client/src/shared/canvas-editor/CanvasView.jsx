@@ -37,7 +37,15 @@ export default function CanvasView({
     useLayoutEffect(() => {
         const element = frame.current;
         const fit = () => {
-            if (element.clientWidth) setScale(element.clientWidth / canvasWidth);
+            if (!element.clientWidth) return;
+            const widthScale = element.clientWidth / canvasWidth;
+            const constrained =
+                element.closest('.home-region[data-sizing]:not(.opened)') && !controls;
+            setScale(
+                constrained && element.clientHeight
+                    ? Math.min(widthScale, element.clientHeight / canvasHeight)
+                    : widthScale,
+            );
         };
         fit();
         const observer = new ResizeObserver(fit);

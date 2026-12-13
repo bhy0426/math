@@ -1,4 +1,4 @@
-import { lazy, Suspense, useRef, useState } from 'react';
+import { useEffect, lazy, Suspense, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { defaultLayout, defaultSections } from '../../../shared/home-sections.mjs';
 import { useAuth } from '../shared/auth';
@@ -13,9 +13,11 @@ import news from '../assets/site/news.svg';
 import Banner from './home/Banner';
 import { CourseList, BoardList } from './home/HomeLists';
 import { HomeTools } from './home/HomeTools';
-import { captureLayout, newPosition, regionStyle } from './home/free-position.mjs';
+import useRegionMenu from './home/RegionMenu';
+import useHomeLayout from './home/useHomeLayout';
+import { newPosition, place } from './home/free-position.mjs';
 import FreeLayoutTools from './home/FreeLayoutTools';
-import { RegionTools } from './home/RegionTools';
+import { HomeRegion } from './home/RegionTools';
 import { nextRegionId, regionName } from './home/regions.mjs';
 import './home.css';
 import './home/regions.css';
@@ -42,14 +44,14 @@ function Shortcuts({ links }) {
 export default function HomePage() {
     const { user } = useAuth();
     const { data, error, reload } = useResource('/pages/home-sections');
-    const { hash } = useLocation();
+    const { hash, key } = useLocation();
     const [saved, setSaved] = useState(null);
     const grid = useRef(null);
-    const [selected, select] = useState('banners');
+    const [selected, select] = useState(null);
     const [mode, setMode] = useState(false);
     const [saving, setSaving] = useState(false);
     const [preview, setPreview] = useState(false);
-    const [pending, setPending] = useState(null);
+    const [introVersion, bumpIntro] = useState(0);
     const [draft, setDraft] = useState(null);
     const [slide, setSlide] = useState(0);
     const [previewSlide, setPreviewSlide] = useState(null);
@@ -59,59 +61,77 @@ export default function HomePage() {
     const editing = canEditPage(user) && mode;
     const area = editing ? draft?.area : null;
     const base = current?.sections ?? defaultSections;
-    const layout = (editing && pending) || base.layout || defaultLayout;
-    const sections = area ? draft.sections : editing && pending ? { ...base, layout } : base;
-    const changed =
-        !!pending && JSON.stringify(pending) !== JSON.stringify(base.layout ?? defaultLayout);
+    const {
+        layout,
+        changed,
+        update: push,
+        clear,
+        switchLayout,
+        undo,
+        redo,
+        expand,
+    } = useHomeLayout(grid, editing && !!current, base.layout ?? defaultLayout);
+    const sections = area ? draft.sections : changed ? { ...base, layout } : base;
     const showingTools = editing && current && !area && !preview && !saving;
     const nextId = nextRegionId(layout);
     const free = !!layout[0].position;
-    const focused = layout.some(({ id }) => id === selected) ? selected : layout[0].id;
+    const focused =
+        layout.find((r) => r.id === selected && !r.hidden)?.id ?? layout.find((r) => !r.hidden)?.id;
+    const actions = useRegionMenu({
+        grid,
+        layout,
+        select,
+        selected,
+        edit: start,
+        update,
+        add,
+        undo,
+        redo,
+    });
+    // 안내 영역이 숨겨져도 배너 링크는 기존 원본 또는 처음 나온 사본으로 이동한다.
+    useEffect(() => {
+        if (editing || !hash || !current) return;
+        const id = hash.slice(1);
+        const target =
+            layout.find((r) => !r.hidden && r.id === id) ?? layout.find((r) => r.source === id);
+        if (target) document.getElementById(target.id)?.scrollIntoView();
+    }, [hash, key, current, editing, layout]);
 
     function update(next) {
         setNotice('');
-        setPending(next);
-    }
-
-    function switchLayout() {
-        if (!free) {
-            update(captureLayout(grid.current, layout));
-        } else if (
-            window.confirm(
-                '자유 좌표를 지우고 현재 순서로 자동 정렬할까요? 배치 저장 전에는 취소할 수 있습니다.',
-            )
-        ) {
-            update(layout.map(({ position, ...item }) => item));
-        }
+        push(next);
     }
 
     function revert() {
         if (changed && !window.confirm('저장하지 않은 배치 변경을 취소할까요?')) return false;
-        setPending(null);
+        clear();
         setNotice('');
         return true;
     }
     function toggle() {
         if (mode && !revert()) return;
+        actions.reset();
+        select(null);
         setPreview(false);
         setMode(!mode);
     }
     function start(id, content = sections) {
-        if (id === 'intro' && changed) {
+        const source = layout.find((item) => item.id === id)?.source ?? id;
+        if (source === 'intro' && changed) {
             window.alert(
                 '학원 안내는 별도로 저장됩니다. 먼저 상단에서 배치를 저장하거나 취소해 주세요.',
             );
             return;
         }
         setNotice('');
-        setDraft({ area: id, sections: content });
+        setDraft({ area: id, sections: content, source });
         requestAnimationFrame(() =>
             document
                 .querySelector('[data-region="' + id + '"]')
                 ?.scrollIntoView({ block: 'start' }),
         );
     }
-    function add(boxes) {
+    function add(boxes, position) {
         const item = {
             id: nextId,
             width: 12,
@@ -120,16 +140,21 @@ export default function HomePage() {
         };
         if (free) item.position = newPosition(layout, grid.current);
         select(nextId);
-        start(nextId, { ...sections, layout: [...layout, item] });
+        const added = free && position ? place(item, { ...position, width: 5000 }) : item;
+        start(nextId, { ...sections, layout: [...layout, added] });
     }
     function close(result) {
         if (result) {
             setSaved(result);
-            setPending(null);
+            clear();
             setPreview(false);
-            setNotice((area ? regionName(area) : '메인 배치') + ' 변경 사항을 저장했습니다.');
+            setNotice(
+                (area
+                    ? regionName(area, draft.source === area ? null : draft.source)
+                    : '메인 배치') + ' 변경 사항을 저장했습니다.',
+            );
         }
-        if (area === 'banners' && !result) setSlide(0);
+        if (draft?.source === 'banners' && !result) setSlide(0);
         setPreviewSlide(null);
         setDraft(null);
     }
@@ -149,12 +174,19 @@ export default function HomePage() {
         shortcuts: <Shortcuts links={sections.shortcuts} />,
         courses: user && <CourseList canManage={user.canManage} sections={sections} />,
         boards: user && <BoardList sections={sections} />,
-        intro: (
+        intro: (active) => (
             <Page
+                key={introVersion}
                 title="MathSite"
                 slug="home"
                 className="home-intro"
-                homeEditor={{ open: area === 'intro', close: () => close() }}
+                homeEditor={{
+                    open: active,
+                    close: () => {
+                        bumpIntro((n) => n + 1);
+                        close();
+                    },
+                }}
                 fallback={<p>관리자가 허용한 수학 강의를 온라인으로 학습할 수 있습니다.</p>}
             />
         ),
@@ -185,6 +217,11 @@ export default function HomePage() {
                     setSaving={setSaving}
                     free={free}
                     switchLayout={switchLayout}
+                    undo={undo}
+                    redo={redo}
+                    expand={expand}
+                    command={actions.command}
+                    copied={actions.copied}
                 >
                     {free && showingTools && (
                         <FreeLayoutTools
@@ -202,12 +239,15 @@ export default function HomePage() {
                     {notice}
                 </p>
             )}
+            {showingTools && actions.menu}
             <div
+                onContextMenu={showingTools ? actions.open : undefined}
                 ref={grid}
                 className={
                     'home-grid' +
                     (showingTools ? ' arranging' : '') +
-                    (free && !area ? ' free-grid' : '')
+                    (free && !area ? ' free-grid' : '') +
+                    (!area && layout[0].position?.wide ? ' wide-grid' : '')
                 }
                 onClickCapture={(event) => {
                     if (
@@ -218,76 +258,86 @@ export default function HomePage() {
                         event.preventDefault();
                 }}
             >
-                {(sections.layout ?? defaultLayout).map((item, index) => {
-                    const { id, boxes, frame } = item;
-                    const active = area === id;
-                    const opened = active && previewSlide === null;
-                    const custom = !!boxes;
-                    if (!custom && !parts[id]) {
-                        if (hash !== '#' + id) return null;
+                {(area ? (sections.layout ?? defaultLayout) : layout).map(
+                    (item, index, displayed) => {
+                        if (item.hidden) return null;
+                        const source = item.source ?? item.id;
+                        const { id, boxes, frame } = item;
+                        const active = area === id;
+                        const opened = active && previewSlide === null;
+                        const custom = !!boxes;
+                        if (!custom && !parts[source]) {
+                            if (
+                                hash !== '#' + id &&
+                                !(
+                                    hash === '#' + source &&
+                                    displayed.find((r) => r.id === source)?.hidden &&
+                                    displayed.find((r) => r.source === source) === item
+                                )
+                            )
+                                return null;
+                            return (
+                                <p key={id} id={id} className="home-login-note">
+                                    {source === 'courses' ? '수강 가능 강좌' : '공지사항'} 목록은
+                                    로그인 후 볼 수 있습니다. <Link to="/login">로그인</Link>
+                                </p>
+                            );
+                        }
                         return (
-                            <p key={id} id={id} className="home-login-note">
-                                {id === 'courses' ? '수강 가능 강좌' : '공지사항'} 목록은 로그인 후
-                                볼 수 있습니다. <Link to="/login">로그인</Link>
-                            </p>
-                        );
-                    }
-                    return (
-                        <div
-                            key={id}
-                            id={id}
-                            data-region={id}
-                            className={
-                                'home-region' +
-                                (showingTools ? ' edit-region' : '') +
-                                (opened ? ' opened' : '')
-                            }
-                            data-selected={showingTools && free && focused === id ? '' : undefined}
-                            onPointerDown={showingTools && free ? () => select(id) : undefined}
-                            style={regionStyle(item, index)}
-                        >
-                            {showingTools && (
-                                <RegionTools
-                                    layout={layout}
-                                    index={index}
-                                    update={update}
-                                    edit={() => start(id)}
-                                />
-                            )}
-                            <div
-                                className={id === 'intro' ? 'region-body' : 'region-body home'}
-                                data-frame={frame}
+                            <HomeRegion
+                                key={id}
+                                layout={displayed}
+                                index={index}
+                                edit={showingTools ? () => start(id) : null}
+                                opened={opened}
+                                selected={showingTools && free && focused === id}
+                                update={update}
+                                select={select}
                             >
-                                {!(opened && (custom || id === 'banners')) &&
-                                    (custom ? (
-                                        <CanvasView boxes={boxes} preview={editing} />
-                                    ) : (
-                                        parts[id]
-                                    ))}
-                                {active && id !== 'intro' && (
-                                    <Suspense
-                                        fallback={<p role="status">편집 도구를 불러오는 중…</p>}
-                                    >
-                                        <SectionEditor
-                                            area={area}
-                                            label={regionName(area)}
-                                            item={item}
-                                            original={current}
-                                            sections={sections}
-                                            layoutChanged={changed}
-                                            onChange={(next) => setDraft({ area, sections: next })}
-                                            slide={slide % sections.banners.length}
-                                            setSlide={setSlide}
-                                            previewSlide={previewSlide}
-                                            setPreviewSlide={setPreviewSlide}
-                                            onClose={close}
-                                        />
-                                    </Suspense>
-                                )}
-                            </div>
-                        </div>
-                    );
-                })}
+                                <div
+                                    className={
+                                        source === 'intro' ? 'region-body' : 'region-body home'
+                                    }
+                                    data-frame={frame}
+                                >
+                                    {!(opened && (custom || source === 'banners')) &&
+                                        (custom ? (
+                                            <CanvasView boxes={boxes} preview={editing} />
+                                        ) : source === 'intro' ? (
+                                            parts.intro(active)
+                                        ) : (
+                                            parts[source]
+                                        ))}
+                                    {active && source !== 'intro' && (
+                                        <Suspense
+                                            fallback={<p role="status">편집 도구를 불러오는 중…</p>}
+                                        >
+                                            <SectionEditor
+                                                area={source}
+                                                label={regionName(
+                                                    area,
+                                                    draft.source === area ? null : draft.source,
+                                                )}
+                                                item={item}
+                                                original={current}
+                                                sections={sections}
+                                                layoutChanged={changed}
+                                                onChange={(next) =>
+                                                    setDraft({ area, source, sections: next })
+                                                }
+                                                slide={slide % sections.banners.length}
+                                                setSlide={setSlide}
+                                                previewSlide={previewSlide}
+                                                setPreviewSlide={setPreviewSlide}
+                                                onClose={close}
+                                            />
+                                        </Suspense>
+                                    )}
+                                </div>
+                            </HomeRegion>
+                        );
+                    },
+                )}
             </div>
         </>
     );

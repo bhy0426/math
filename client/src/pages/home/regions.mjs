@@ -14,7 +14,8 @@ const names = {
     intro: '학원 안내',
 };
 
-export function regionName(id) {
+export function regionName(id, source) {
+    if (source) return names[source] + ' 사본 ' + id.slice('custom-'.length);
     return names[id] ?? '자유 영역 ' + id.slice('custom-'.length);
 }
 
@@ -52,4 +53,28 @@ export function homeRequest(sections, revision) {
         revision,
         status: 'publish',
     };
+}
+
+// 원본 데이터는 그대로 두고 메인에서만 숨긴다. 추가한 사본과 자유 영역은 배치에서 뺀다.
+export function removeRegion(layout, item) {
+    if (item.boxes || item.source) return layout.filter(({ id }) => id !== item.id);
+    return replaceRegion({ layout }, { ...item, hidden: true }).layout;
+}
+
+export function copyRegion(item, id) {
+    const copy = structuredClone({ ...item, id });
+    if (!item.boxes) copy.source = item.source ?? item.id;
+    return copy;
+}
+
+// 숨긴 원본은 겹침 순서를 계산할 때 건너뛴다.
+export function layerTargets(layout, index) {
+    const visible = layout.map((item, i) => (item.hidden ? -1 : i)).filter((i) => i >= 0);
+    const at = visible.indexOf(index);
+    return [
+        ['맨 뒤로', visible[0]],
+        ['한 단계 뒤로', visible[at - 1]],
+        ['한 단계 앞으로', visible[at + 1]],
+        ['맨 앞으로', visible.at(-1)],
+    ];
 }

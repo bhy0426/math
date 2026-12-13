@@ -1,9 +1,10 @@
 import EditorLibrary from '../../shared/EditorLibrary';
-import { useState } from 'react';
+import { editorCommand, listenEditorSave } from '../../shared/editor-keys.mjs';
+import { useEffect, useRef, useState } from 'react';
 import { maxCustomSections } from '../../../../shared/home-sections.mjs';
 import useEditingGuard from '../../shared/page-editor/useEditingGuard';
 import { api } from '../../shared/api';
-import { homeRequest } from './regions.mjs';
+import { regionName, homeRequest } from './regions.mjs';
 
 // 영역 설정과 순서 변경은 같은 메인 페이지 버전을 사용한다.
 export async function saveSections(sections, revision) {
@@ -26,11 +27,39 @@ export function HomeTools({
     setSaving,
     free,
     switchLayout,
+    undo,
+    redo,
+    expand,
+    command,
+    copied,
     children,
 }) {
     const [libraryOpen, setLibraryOpen] = useState(false);
     const [error, setError] = useState('');
     useEditingGuard(changed, saving);
+
+    useEffect(() => {
+        function shortcut(event) {
+            if (
+                event.defaultPrevented ||
+                libraryOpen ||
+                saving ||
+                document.querySelector('[data-moving]')
+            )
+                return;
+            const action = editorCommand(event);
+            if (!action || preview || action === 'save') return;
+            event.preventDefault();
+            if (action === 'undo') return undo?.();
+            if (action === 'redo') return redo?.();
+            command(action);
+        }
+        window.addEventListener('keydown', shortcut);
+        return () => window.removeEventListener('keydown', shortcut);
+    });
+
+    const saveButton = useRef(null);
+    useEffect(() => listenEditorSave(saveButton), []);
 
     function applyTemplate(entry) {
         if (entry.layout) {
@@ -61,11 +90,58 @@ export function HomeTools({
                 {preview
                     ? '링크 이동은 잠시 멈춥니다.'
                     : free
-                      ? '자유 배치 · 번호가 클수록 앞에 표시'
-                      : '왼쪽 손잡이로 이동 · 오른쪽 아래에서 크기 조절'}
+                      ? copied
+                          ? copied + ' 복사됨 · 우클릭으로 붙여넣기'
+                          : '영역을 끌어 이동 · 테두리로 크기 조절 · 우클릭 메뉴'
+                      : '영역을 끌어 순서 변경 · 배치에서 크기 조절'}
             </span>
             {!preview && (
                 <>
+                    <button type="button" disabled={!undo || saving} onClick={undo}>
+                        되돌리기
+                    </button>
+                    <button type="button" disabled={!redo || saving} onClick={redo}>
+                        다시 실행
+                    </button>
+                    {free && (
+                        <button
+                            type="button"
+                            className="range-toggle"
+                            disabled={saving}
+                            onClick={expand}
+                            aria-pressed={!!layout[0].position.wide}
+                        >
+                            {layout[0].position.wide ? '기본 폭으로' : '좌우 여백 사용'}
+                        </button>
+                    )}
+                    {layout.some((r) => r.hidden) && (
+                        <select
+                            className="region-restore"
+                            aria-label="숨긴 영역 복원"
+                            value=""
+                            onChange={(event) => {
+                                const id = event.target.value;
+                                loadLayout(
+                                    layout.map((item) => {
+                                        if (item.id !== id) return item;
+                                        const { hidden, ...visible } = item;
+                                        return visible;
+                                    }),
+                                );
+                            }}
+                        >
+                            <option value="" disabled>
+                                숨긴 영역 복원
+                            </option>
+                            {layout
+                                .filter((r) => r.hidden)
+                                .map((r) => (
+                                    <option key={r.id} value={r.id}>
+                                        {regionName(r.id)}
+                                    </option>
+                                ))}
+                        </select>
+                    )}
                     <button
                         type="button"
                         className={free ? 'grid-mode' : 'free-mode'}
@@ -97,6 +173,7 @@ export function HomeTools({
             </button>
             <button
                 type="button"
+                ref={saveButton}
                 className="publish-layout"
                 disabled={!changed || saving}
                 onClick={save}

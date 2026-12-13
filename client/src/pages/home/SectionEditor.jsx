@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { listLimits, textLimits, validateSections } from '../../../../shared/home-sections.mjs';
 import CanvasStudio from '../../shared/canvas-editor/CanvasStudio';
+import { listenEditorSave } from '../../shared/editor-keys.mjs';
 import { FrameOptions } from './RegionTools';
 import { replaceRegion } from './regions.mjs';
 import { saveSections } from './HomeTools';
@@ -29,6 +30,8 @@ export default function SectionEditor({
     const [error, setError] = useState('');
     const changed = JSON.stringify(original.sections) !== JSON.stringify(sections);
     const busy = saving || uploading;
+    const saveButton = useRef(null);
+    useEffect(() => listenEditorSave(saveButton), []);
     useEditingGuard(changed, busy);
     const value = sections[area];
     function update(next) {
@@ -44,7 +47,7 @@ export default function SectionEditor({
             setError('');
             setPreviewSlide(area === 'banners' ? slide : 0);
             requestAnimationFrame(() =>
-                document.getElementById(area)?.scrollIntoView({ block: 'nearest' }),
+                document.getElementById(item.id)?.scrollIntoView({ block: 'nearest' }),
             );
         } catch (reason) {
             setError(reason.message);
@@ -111,6 +114,7 @@ export default function SectionEditor({
                     <div className="editor-caption">
                         <strong className="admin-caption">관리자 · {label} 수정 중</strong>
                         <span>
+                            {item.source && '원본과 내용을 공유합니다. '}
                             {layoutChanged
                                 ? '저장하면 변경한 배치도 함께 공개됩니다.'
                                 : '저장하면 모두에게 적용됩니다.'}
@@ -163,7 +167,7 @@ export default function SectionEditor({
                         <button type="button" onClick={() => onClose(null)}>
                             취소
                         </button>
-                        <button type="submit" disabled={!changed}>
+                        <button ref={saveButton} type="submit" disabled={!changed}>
                             {saving ? '저장 중…' : '저장'}
                         </button>
                     </div>

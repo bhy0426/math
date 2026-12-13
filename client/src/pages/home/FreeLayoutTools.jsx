@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { maxRegionTop, minFreeWidth, regionScale } from '../../../../shared/home-sections.mjs';
+import { maxRegionTop, minRegionWidth, regionScale } from '../../../../shared/home-sections.mjs';
 import { RegionSettings } from './RegionTools';
 import { percent, place } from './free-position.mjs';
-import { moveRegion, regionName } from './regions.mjs';
+import { LayerButtons } from './RegionMenu';
+import { regionName } from './regions.mjs';
 
 // 숫자를 입력하는 중간에는 강제로 경계값으로 바꾸지 않는다.
 function Coordinate({ label, value, max, min = 0, unit = '%', apply }) {
@@ -35,13 +36,9 @@ export default function FreeLayoutTools({ layout, selected, select, update, edit
     const [details, setDetails] = useState(false);
     const index = layout.findIndex(({ id }) => id === selected);
     const item = layout[index];
+    if (!item) return null;
     const { x, y, width } = item.position;
-    const last = layout.length - 1;
     const change = (next) => update(layout.map((entry) => (entry === item ? next : entry)));
-    const move = (target) => {
-        select(item.id);
-        update(moveRegion(layout, index, target));
-    };
     return (
         <div className="layer-tools">
             <label>
@@ -56,26 +53,18 @@ export default function FreeLayoutTools({ layout, selected, select, update, edit
                     }}
                 >
                     {layout
-                        .map(({ id }, i) => (
-                            <option key={id} value={id}>
-                                {i + 1} · {regionName(id)}
-                            </option>
-                        ))
+                        .map(
+                            ({ id, source, hidden }, i) =>
+                                !hidden && (
+                                    <option key={id} value={id}>
+                                        {i + 1} · {regionName(id, source)}
+                                    </option>
+                                ),
+                        )
                         .reverse()}
                 </select>
             </label>
-            <button type="button" disabled={index === 0} onClick={() => move(0)}>
-                맨 뒤로
-            </button>
-            <button type="button" disabled={index === 0} onClick={() => move(index - 1)}>
-                한 단계 뒤로
-            </button>
-            <button type="button" disabled={index === last} onClick={() => move(index + 1)}>
-                한 단계 앞으로
-            </button>
-            <button type="button" disabled={index === last} onClick={() => move(last)}>
-                맨 앞으로
-            </button>
+            <LayerButtons layout={layout} index={index} update={update} />
             <button type="button" aria-expanded={details} onClick={() => setDetails(!details)}>
                 위치·크기
             </button>
@@ -84,7 +73,7 @@ export default function FreeLayoutTools({ layout, selected, select, update, edit
             </button>
             <output>
                 {width === regionScale
-                    ? '좌우 이동은 폭을 줄인 후 · Y ' + y + 'px'
+                    ? '전체 폭 · 가로로 끌면 폭 자동 조절'
                     : 'X ' + percent(x) + '% · Y ' + y + 'px · 폭 ' + percent(width) + '%'}
             </output>
             {details && (
@@ -111,7 +100,7 @@ export default function FreeLayoutTools({ layout, selected, select, update, edit
                     <Coordinate
                         label="너비"
                         value={percent(width)}
-                        min={percent(minFreeWidth)}
+                        min={percent(minRegionWidth(item.position))}
                         max={percent(regionScale - x)}
                         apply={(n) => change(place(item, { width: (n * regionScale) / 100 }))}
                     />

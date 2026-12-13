@@ -1,5 +1,10 @@
-import { regionScale, minFreeWidth, maxRegionTop } from '../../../../shared/home-sections.mjs';
-import { regionSize } from './regions.mjs';
+import { marks, snapAxis } from '../../shared/alignment.mjs';
+import {
+    regionScale,
+    minRegionWidth,
+    maxRegionTop,
+    maxSectionHeight,
+} from '../../../../shared/home-sections.mjs';
 
 const clamp = (n, min, max) => Math.round(Math.max(min, Math.min(max, n)));
 const measure = (pixels, pageWidth) => (pixels / pageWidth) * regionScale;
@@ -8,10 +13,11 @@ export const percent = (value) => (value * 100) / regionScale;
 // 가로는 본문 폭의 비율, 세로는 글과 목록의 높이에 맞춰 px 단위로 저장한다.
 export function place(item, patch) {
     const { x, y, width } = { ...item.position, ...patch };
-    const w = clamp(width, minFreeWidth, regionScale);
+    const w = clamp(width, minRegionWidth(item.position), regionScale);
     return {
         ...item,
         position: {
+            ...item.position,
             x: clamp(x, 0, regionScale - w),
             y: clamp(y, 0, maxRegionTop),
             width: w,
@@ -20,12 +26,58 @@ export function place(item, patch) {
 }
 
 export function dragFree(start, dx, dy) {
-    const { item, pageWidth, resize, height } = start;
+    const { item, pageWidth, resize } = start;
     const { x, y, width } = item.position;
     const shift = measure(dx, pageWidth);
+    // 전체 폭을 옆으로 끌면 반대쪽 끝을 본문 안에 붙여 둔다. 세로 드래그의 손떨림은 무시한다.
+    if (!resize && width === regionScale && Math.abs(dx) >= 5) {
+        return place(item, {
+            x: Math.max(0, shift),
+            y: y + dy,
+            width: regionScale - Math.abs(shift),
+        });
+    }
     if (!resize) return place(item, { x: x + shift, y: y + dy });
-    const next = place(item, { width: Math.min(regionScale - x, width + shift) });
-    if (Math.abs(dy) >= 4) next.height = regionSize(item.width, height + dy).height;
+    return resizeFree(start, dx, dy);
+}
+
+// 반대편 변을 기준으로 크기를 바꾼다. 잠금 시 모서리는 변화가 큰 축을 따른다.
+function resizeFree({ item, pageWidth, height, edge }, dx, dy) {
+    const { x, y, width } = item.position;
+    const minFreeWidth = minRegionWidth(item.position);
+    // 축 정보가 없는 자동 높이 조작은 직접 변을 잡지 않은 경우다.
+    if (!edge && !dy && !item.ratio)
+        return place(item, { width: Math.min(regionScale - x, width + measure(dx, pageWidth)) });
+    edge ??= 'se';
+    const left = edge.includes('w'),
+        top = edge.includes('n');
+    const horizontal = left || edge.includes('e'),
+        vertical = top || edge.includes('s');
+    const deltaX = horizontal ? (left ? -dx : dx) : 0;
+    const deltaY = vertical ? (top ? -dy : dy) : 0;
+    const maxWidth = left ? x + width : regionScale - x;
+    const maxHeight = Math.min(maxSectionHeight, top ? y + height : maxSectionHeight);
+    let w = width + measure(deltaX, pageWidth);
+    let h = height + deltaY;
+    if (item.ratio) {
+        const ratio = item.ratio[0] / item.ratio[1];
+        if (!horizontal || Math.abs(deltaY * ratio) > Math.abs(deltaX))
+            w = measure(h * ratio, pageWidth);
+        w = clamp(w, minFreeWidth, Math.min(maxWidth, measure(maxHeight * ratio, pageWidth)));
+        h = ((w / regionScale) * pageWidth) / ratio;
+    } else {
+        w = clamp(w, minFreeWidth, maxWidth);
+        if (vertical) h = clamp(h, 48, maxHeight);
+    }
+    const next = place(item, {
+        width: w,
+        x: left ? x + width - w : x,
+        y: top ? y + height - h : y,
+    });
+    if (!item.ratio && (vertical || (!item.fixed && w !== width))) {
+        next.height = clamp(h, 1, maxSectionHeight);
+        next.fixed = true;
+    }
     return next;
 }
 
@@ -35,6 +87,7 @@ export function captureLayout(grid, layout) {
     try {
         const page = grid.getBoundingClientRect();
         return layout.map((item) => {
+            if (item.hidden) return { ...item, position: { x: 0, y: 0, width: regionScale } };
             const box = grid
                 .querySelector('[data-region="' + item.id + '"]')
                 .getBoundingClientRect();
@@ -53,12 +106,18 @@ export function newPosition(layout, grid) {
     // 모바일은 한 열로 표시하므로 그 화면 높이를 PC 배치에 반영하지 않는다.
     const bottom = window.matchMedia('(max-width: 980px)').matches
         ? Math.max(...layout.map((item) => item.position.y + Math.max(400, item.height)))
-        : grid.getBoundingClientRect().height;
-    return { x: 0, y: clamp(bottom + 36, 0, maxRegionTop), width: regionScale };
+        : grid.getBoundingClientRect().height - parseFloat(getComputedStyle(grid).paddingBottom);
+    return {
+        x: 0,
+        y: clamp(bottom + 36, 0, maxRegionTop),
+        width: regionScale,
+        ...(layout[0].position.wide && { wide: true }),
+    };
 }
 
 export function regionStyle(item, index) {
     const style = { '--span': item.width, '--height': item.height + 'px' };
+    if (item.ratio) style['--ratio'] = item.ratio.join(' / ');
     if (!item.position) return style;
     const { x, y, width } = item.position;
     return {
@@ -68,4 +127,61 @@ export function regionStyle(item, index) {
         '--width': percent(width) + '%',
         '--layer': index + 1,
     };
+}
+
+// 우클릭한 지점을 본문 좌표로 바꾼다. 원본 크기를 유지할 수 있는 범위로만 이동한다.
+export function pastePosition(grid, clientX, clientY) {
+    const rect = grid.getBoundingClientRect();
+    return { x: measure(clientX - rect.left, rect.width), y: clientY - rect.top };
+}
+
+// 같은 화면에서 좌우 공간을 열 때 기존 위치와 폭이 튀지 않도록 새 기준에 맞춰 환산한다.
+export function changeRange(grid, layout) {
+    const wide = !layout[0].position.wide;
+    const before = grid.getBoundingClientRect();
+    grid.classList.toggle('wide-grid', wide);
+    const after = grid.getBoundingClientRect();
+    grid.classList.toggle('wide-grid', !wide);
+    return layout.map((item) => {
+        const { x, y, width } = item.position;
+        const next = { ...item, position: { x, y, width, ...(wide && { wide: true }) } };
+        return place(next, {
+            x: measure(before.left - after.left, after.width) + (x * before.width) / after.width,
+            width: (width * before.width) / after.width,
+        });
+    });
+}
+
+// 배치를 시작할 때만 DOM을 측정한다. 드래그 중에는 숫자로만 정렬하며 Alt로 잠시 해제한다.
+export function alignmentTargets(grid, node) {
+    const page = grid.getBoundingClientRect();
+    const x = marks(0, page.width),
+        y = [0];
+    for (const sibling of grid.querySelectorAll('[data-region]')) {
+        if (sibling === node) continue;
+        const box = sibling.getBoundingClientRect();
+        x.push(...marks(box.left - page.left, box.width));
+        y.push(...marks(box.top - page.top, box.height));
+    }
+    return { x, y };
+}
+
+export function alignRegion(start, dx, dy, skip) {
+    if (skip || start.resize) return { item: dragFree(start, dx, dy) };
+    const { x, y, width } = start.item.position;
+    const unit = start.pageWidth / regionScale;
+    const left = x * unit;
+    const sx =
+        width === regionScale
+            ? { shift: dx }
+            : snapAxis(
+                  marks(left, width * unit),
+                  start.targets.x,
+                  dx,
+                  3,
+                  -left,
+                  start.pageWidth - left - width * unit,
+              );
+    const sy = snapAxis(marks(y, start.height), start.targets.y, dy, 3, -y, maxRegionTop - y);
+    return { item: dragFree(start, sx.shift, sy.shift), x: sx.guide, y: sy.guide };
 }
