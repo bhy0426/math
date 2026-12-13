@@ -483,7 +483,7 @@ describe('같은 학원 화면에서 안내문·사진 편집', function () {
             const copy = { id: 'custom-2', source: 'intro', width: 8, height: 100, fixed: true };
             const layout = [...defaultLayout, custom, copy].map((area, i) => ({
                 ...area,
-                ...(area.id === 'intro' && { hidden: true }),
+                ...(area.id === 'intro' && { hidden: true, label: '원장 인사' }),
                 ...(area.id === 'banners' && { ratio: [16, 9] }),
                 position: { x: 20, y: i * 90, width: i === 0 ? 700 : 6000, wide: true },
             }));
@@ -615,6 +615,35 @@ describe('같은 학원 화면에서 안내문·사진 편집', function () {
             assert.equal((await save({ ...legacy, layout: defaultLayout }, 1)).status, 409);
             assert.equal((await save({ ...legacy, layout: defaultLayout }, 2)).status, 200);
             assert.deepEqual((await guest('GET', url)).json.sections.layout, defaultLayout);
+        });
+
+        it('영역 이름을 수정하거나 지워도 기존 영역과 사본의 연결을 유지한다', async () => {
+            const [first, ...rest] = defaultLayout;
+            const layout = [
+                { ...first, label: '  겨울 특강  ' },
+                ...rest,
+                { id: 'custom-2', source: 'intro', label: '일정', width: 6, height: 0 },
+                { id: 'custom-1', boxes: [headline], width: 12, height: 0, label: '자유 글' },
+            ];
+            assert.equal((await save({ ...defaultSections, layout })).status, 200);
+            const draft = await admin('GET', url + '/edit');
+            const saved = JSON.parse(draft.json.content).layout;
+            assert.deepEqual(saved, [{ ...first, label: '겨울 특강' }, ...layout.slice(1)]);
+            delete saved[0].label;
+            assert.equal((await save({ ...defaultSections, layout: saved }, 1)).status, 200);
+            assert.deepEqual((await guest('GET', url)).json.sections.layout, [
+                first,
+                ...layout.slice(1),
+            ]);
+        });
+
+        it('잘못된 영역 이름은 저장하지 않는다', async () => {
+            const [first, ...rest] = defaultLayout;
+            for (const label of [null, true, ' ', '두\n줄', '<b>이름</b>', '가'.repeat(31)]) {
+                const layout = [{ ...first, label }, ...rest];
+                assert.equal((await save({ ...defaultSections, layout })).status, 400);
+            }
+            assert.equal(await Page.count({ where: { slug } }), 0);
         });
 
         it('기본 영역을 모두 숨겨도 내용은 남고 복사본은 원본 ID만 저장한다', async () => {

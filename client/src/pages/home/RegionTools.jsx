@@ -50,7 +50,7 @@ const edges = ['n', 'e', 's', 'w', 'ne', 'nw', 'se', 'sw'];
 // 영역의 본문과 테두리는 같은 드래그 상태를 공유한다. 버튼과 내부 편집 도구는 제외한다.
 export function HomeRegion({ layout, index, update, edit, selected, select, opened, children }) {
     const item = layout[index];
-    const name = regionName(item.id, item.source);
+    const name = regionName(item);
 
     const [settings, setSettings] = useState(false);
     const [moving, setMoving] = useState(null);
@@ -215,7 +215,7 @@ export function HomeRegion({ layout, index, update, edit, selected, select, open
             {edit && (
                 <>
                     <div className="region-tools">
-                        <strong>{name}</strong>
+                        <strong title={name}>{name}</strong>
                         {!item.position && (
                             <>
                                 <button
@@ -273,7 +273,7 @@ export function HomeRegion({ layout, index, update, edit, selected, select, open
 
 export function RegionSettings({ layout, index, update, change, children }) {
     const item = layout[index];
-    const name = regionName(item.id, item.source);
+    const name = regionName(item);
     function duplicate() {
         const id = nextRegionId(layout);
         if (!id) return;

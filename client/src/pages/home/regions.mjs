@@ -14,7 +14,9 @@ const names = {
     intro: '학원 안내',
 };
 
-export function regionName(id, source) {
+// 이름은 편집 도구의 표시용이다. 실제 콘텐츠와 연결되는 id, source는 그대로 둔다.
+export function regionName({ id, source, label }) {
+    if (label) return label;
     if (source) return names[source] + ' 사본 ' + id.slice('custom-'.length);
     return names[id] ?? '자유 영역 ' + id.slice('custom-'.length);
 }

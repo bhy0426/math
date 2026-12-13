@@ -165,7 +165,7 @@ export default function useRegionMenu({
     );
     const menu = point && (
         <Menu key={point.x + ',' + point.y} point={point} close={close}>
-            <strong>{item ? regionName(item.id, item.source) : '빈 공간'}</strong>
+            <strong>{item ? regionName(item) : '빈 공간'}</strong>
             {item && (
                 <>
                     {button('객체 편집', () => edit(item.id))}
@@ -199,6 +199,6 @@ export default function useRegionMenu({
             close();
             copy(null);
         },
-        copied: clipboard && regionName(clipboard.id, clipboard.source),
+        copied: clipboard && regionName(clipboard),
     };
 }

@@ -32,6 +32,7 @@ const defaultIds = new Set(defaultLayout.map(({ id }) => id));
 const customIds = new Set(Array.from({ length: maxCustomSections }, (_, i) => 'custom-' + (i + 1)));
 const regionKeys = {
     id: '',
+    label: undefined,
     width: 12,
     height: 0,
     fixed: false,
@@ -51,6 +52,7 @@ export const textLimits = {
     shortcutLabel: 10,
     shortcutText: 24,
     listTitle: 16,
+    regionLabel: 30,
 };
 export const defaultSections = {
     banners: [
@@ -226,6 +228,7 @@ function validateRegion(item) {
     if (!Number.isInteger(width) || width < minSectionWidth || width > 12)
         throw new Error(`영역 너비는 ${minSectionWidth}~12칸으로 설정하세요.`);
     const region = { id, width, ...regionHeight(item) };
+    if (Object.hasOwn(item, 'label')) region.label = text(item.label, textLimits.regionLabel);
     if (Object.hasOwn(item, 'position')) region.position = validatePosition(item.position);
     if (Object.hasOwn(item, 'frame')) {
         if (!['line', 'paper', 'accent'].includes(frame))

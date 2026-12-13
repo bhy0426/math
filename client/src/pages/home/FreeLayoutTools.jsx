@@ -3,7 +3,7 @@ import { maxRegionTop, minRegionWidth, regionScale } from '../../../../shared/ho
 import { RegionSettings } from './RegionTools';
 import { percent, place } from './free-position.mjs';
 import { LayerButtons } from './RegionMenu';
-import { regionName } from './regions.mjs';
+import RegionPicker from './RegionPicker';
 
 // 숫자를 입력하는 중간에는 강제로 경계값으로 바꾸지 않는다.
 function Coordinate({ label, value, max, min = 0, unit = '%', apply }) {
@@ -41,31 +41,13 @@ export default function FreeLayoutTools({ layout, selected, select, update, edit
     const change = (next) => update(layout.map((entry) => (entry === item ? next : entry)));
     return (
         <div className="layer-tools">
-            <label>
-                영역
-                <select
-                    aria-label="영역 선택"
-                    value={item.id}
-                    onChange={(event) => {
-                        const id = event.target.value;
-                        select(id);
-                        const region = document.getElementById(id);
-                        region?.focus({ preventScroll: true });
-                        region?.scrollIntoView({ block: 'nearest' });
-                    }}
-                >
-                    {layout
-                        .map(
-                            ({ id, source, hidden }, i) =>
-                                !hidden && (
-                                    <option key={id} value={id}>
-                                        {i + 1} · {regionName(id, source)}
-                                    </option>
-                                ),
-                        )
-                        .reverse()}
-                </select>
-            </label>
+            <RegionPicker
+                key={item.id}
+                layout={layout}
+                item={item}
+                select={select}
+                change={change}
+            />
             <LayerButtons layout={layout} index={index} update={update} />
             <button type="button" aria-expanded={details} onClick={() => setDetails(!details)}>
                 위치·크기

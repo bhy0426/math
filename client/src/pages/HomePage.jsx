@@ -151,7 +151,7 @@ export default function HomePage() {
             setPreview(false);
             setNotice(
                 (area
-                    ? regionName(area, draft.source === area ? null : draft.source)
+                    ? regionName(result.sections.layout?.find((r) => r.id === area) ?? { id: area })
                     : '메인 배치') + ' 변경 사항을 저장했습니다.',
             );
         }
@@ -315,10 +315,7 @@ export default function HomePage() {
                                         >
                                             <SectionEditor
                                                 area={source}
-                                                label={regionName(
-                                                    area,
-                                                    draft.source === area ? null : draft.source,
-                                                )}
+                                                label={regionName(item)}
                                                 item={item}
                                                 original={current}
                                                 sections={sections}

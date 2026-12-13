@@ -32,8 +32,9 @@ export function listenEditorSave(button) {
         event.preventDefault();
         event.stopPropagation();
         if (event.repeat || document.querySelector('dialog[open], [aria-modal="true"]')) return;
-        // 크기·회전 입력칸은 포커스가 나갈 때 값을 반영한다.
-        if (event.target.matches?.('input[type="number"]')) event.target.blur();
+        // 크기·회전·이름 입력칸은 포커스가 나갈 때 값을 반영한다.
+        if (event.target.matches?.('input[type="number"], [data-commit-on-save]'))
+            event.target.blur();
         requestAnimationFrame(() => button.current?.click());
     }
     window.addEventListener('keydown', handle, true);

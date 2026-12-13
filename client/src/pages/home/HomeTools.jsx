@@ -136,7 +136,7 @@ export function HomeTools({
                                 .filter((r) => r.hidden)
                                 .map((r) => (
                                     <option key={r.id} value={r.id}>
-                                        {regionName(r.id)}
+                                        {regionName(r)}
                                     </option>
                                 ))}
                         </select>
