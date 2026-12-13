@@ -1,0 +1,128 @@
+.editor-library {
+    width: min(620px, calc(100% - 28px));
+    max-height: 84dvh;
+    padding: 0;
+    border: 1px solid #354152;
+    color: #172b45;
+    background: white;
+    font:
+        14px/1.5 Pretendard,
+        'Malgun Gothic',
+        sans-serif;
+    box-shadow: 0 14px 44px #0b1e3538;
+}
+.editor-library::backdrop {
+    background: #0b1e3566;
+}
+.editor-library > header,
+.editor-library li,
+.library-save,
+.library-tabs {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.editor-library > header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    justify-content: space-between;
+    background: var(--tool-ink);
+    color: var(--tool-mark);
+    padding: 12px 20px;
+    font-size: 17px;
+}
+.editor-library fieldset {
+    padding: 18px 20px;
+    margin: 0;
+    border: 0;
+    min-width: 0;
+}
+.editor-library button,
+.editor-library input[type='text'] {
+    border: 1px solid #b6c3d2;
+    color: #183457;
+    background: white;
+    font: inherit;
+    font-size: 14px;
+    border-radius: 2px;
+    padding: 7px 12px;
+    margin: 0;
+    min-width: 0;
+}
+.editor-library button {
+    cursor: pointer;
+    white-space: nowrap;
+}
+.editor-library button:disabled {
+    opacity: 0.52;
+    cursor: default;
+}
+.editor-library button:hover:enabled {
+    border-color: #1a5594;
+    box-shadow: inset 0 0 0 1px #1a5594;
+}
+.editor-library button[aria-pressed='true'],
+.library-save button {
+    color: white;
+    background: #163966;
+    border-color: #163966;
+}
+.editor-library p,
+.editor-library label {
+    margin: 8px 0 12px;
+    color: #475974;
+    word-break: keep-all;
+    font: inherit;
+}
+.editor-library ul {
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+.editor-library li {
+    border-top: 1px solid #d6e0ea;
+    padding: 14px 0;
+    flex-wrap: wrap;
+}
+.library-save {
+    margin: 10px 0;
+}
+.library-save input,
+.library-name {
+    flex: 1;
+    min-width: 88px;
+    overflow-wrap: anywhere;
+}
+.library-count,
+.library-name small {
+    display: block;
+    color: #576b84;
+    font-size: 13px;
+}
+.library-count {
+    margin: 14px 0 6px;
+}
+.library-sample {
+    width: 132px;
+    background: #f5f7fa;
+    pointer-events: none;
+}
+.editor-library [role='status'],
+.library-reason {
+    color: #934412;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+    flex-basis: 100%;
+}
+@media (max-width: 520px) {
+    .editor-library fieldset {
+        padding: 12px;
+    }
+    .library-sample {
+        width: 100%;
+    }
+    .editor-library button {
+        padding: 6px 8px;
+    }
+}

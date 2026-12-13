@@ -34,7 +34,7 @@ const textFields = [
     'color',
     'highlight',
 ];
-const imageKeys = new Set([...imageFields, 'rotation', 'link']);
+const imageKeys = new Set([...imageFields, 'rotation', 'link', 'fit']);
 const textKeys = new Set([...textFields, ...Object.keys(appearanceDefaults), 'link']);
 
 function isColor(value) {
@@ -106,8 +106,15 @@ export function isPresetImage(image) {
     return image === 'textbooks' || image === 'questions';
 }
 
-function validateImageBox({ image, alt }, allowPreset) {
+// 표시 방식을 저장하지 않은 예전 사진은 기존 프레임과 같은 방식으로 표시한다.
+export function imageFit({ image, fit }) {
+    return fit ?? (isPresetImage(image) ? 'cover' : 'contain');
+}
+
+function validateImageBox({ image, alt, fit }, allowPreset) {
     if (!allowPreset || !isPresetImage(image)) validatePhoto(image);
+    if (fit !== undefined && fit !== 'contain' && fit !== 'cover')
+        throw new Error('사진 표시 방식은 전체 보기 또는 채우기를 선택하세요.');
     if (
         typeof alt !== 'string' ||
         !alt.trim() ||

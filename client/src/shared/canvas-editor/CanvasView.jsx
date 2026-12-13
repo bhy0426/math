@@ -6,6 +6,7 @@ import {
     canvasHeight,
     maxTextLength,
     maxButtonLength,
+    imageFit,
     isPresetImage,
 } from '../../../../shared/banner-layout.mjs';
 
@@ -86,6 +87,8 @@ function CanvasBox({ box, index, controls, scale, link, pause, defaultTarget }) 
     const writing = controls?.writing === index;
     const button = box.kind === 'button';
     const photo = box.kind === 'image';
+    const preset = photo && isPresetImage(box.image);
+    const fit = photo && imageFit(box);
     const inherited = box.link === undefined;
     const showArrow = button && (inherited ? defaultTarget : box.link?.to);
     // #courses 등은 다른 페이지에서도 메인 화면의 같은 위치를 가리킨다.
@@ -168,8 +171,11 @@ function CanvasBox({ box, index, controls, scale, link, pause, defaultTarget }) 
         >
             {photo ? (
                 <img
-                    src={isPresetImage(box.image) ? photos[box.image] : box.image}
-                    className={isPresetImage(box.image) ? 'preset-photo' : undefined}
+                    src={preset ? photos[box.image] : box.image}
+                    style={{
+                        objectFit: fit,
+                        objectPosition: preset && fit === 'cover' ? 'right center' : 'center',
+                    }}
                     alt={box.alt}
                     draggable={false}
                 />

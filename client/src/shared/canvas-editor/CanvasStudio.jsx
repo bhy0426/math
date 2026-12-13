@@ -1,5 +1,11 @@
 import { useRef, useState } from 'react';
-import { maxBoxes, canvasHeight, canvasWidth } from '../../../../shared/banner-layout.mjs';
+import EditorLibrary from '../EditorLibrary';
+import {
+    isPresetImage,
+    maxBoxes,
+    canvasHeight,
+    canvasWidth,
+} from '../../../../shared/banner-layout.mjs';
 import CanvasView from './CanvasView';
 import CanvasToolbar from './CanvasToolbar';
 import BoxTools from './BoxTools';
@@ -75,6 +81,7 @@ export default function CanvasStudio({
     function insert(items) {
         if (!items.length || boxes.length + items.length > maxBoxes) return;
         apply([...boxes, ...items]);
+        setMultiple(false);
         select(items.map((_, index) => boxes.length + index));
     }
     function add(photo) {
@@ -85,10 +92,9 @@ export default function CanvasStudio({
             : textBox('텍스트 입력', 410 + offset, 130 + offset, 310, 64, 32);
         insert([box]);
     }
-    function addFrame(name, photo) {
-        insert(placeFrame(name, boxes, photo));
+    function addFrame(items) {
+        insert(items);
         setPanel('');
-        setMultiple(false);
         stage.current.focus({ preventScroll: true });
     }
     function remove() {
@@ -98,8 +104,9 @@ export default function CanvasStudio({
         apply(next);
     }
     function edit(i) {
-        if (boxes[i].kind === 'image') return;
         select([i]);
+        setMultiple(false);
+        if (boxes[i].kind === 'image') return setPanel('replace');
         textStarted.current = false;
         setWriting(i);
     }
@@ -190,7 +197,10 @@ export default function CanvasStudio({
             event.preventDefault();
             return remove();
         }
-        if (key === 'Enter') return edit(selected[0]);
+        if (key === 'Enter' && selected.length === 1) {
+            event.preventDefault();
+            return edit(selected[0]);
+        }
         const step = event.shiftKey ? 10 : 1;
         const delta = {
             ArrowUp: [0, -step],
@@ -253,12 +263,32 @@ export default function CanvasStudio({
                     setUploading={setUploading}
                 />
             </CanvasToolbar>
+            {panel === 'library' && (
+                <EditorLibrary
+                    boxes={boxes}
+                    selected={selected}
+                    apply={(entry) => addFrame(entry.boxes)}
+                    disabledReason={(entry) => {
+                        if (entry.boxes.length + boxes.length > maxBoxes)
+                            return '남은 상자 수가 부족합니다.';
+                        if (
+                            renderFrame &&
+                            entry.boxes.some(
+                                (box) => box.kind === 'image' && isPresetImage(box.image),
+                            )
+                        )
+                            return '배너에 넣으려면 기본 사진을 보관함 사진으로 교체해 저장하세요.';
+                        return '';
+                    }}
+                    close={() => setPanel('')}
+                />
+            )}
             <div className="canvas-workspace">
                 {panel === 'frames' && (
                     <FramePanel
                         available={maxBoxes - boxes.length}
                         banner={Boolean(renderFrame)}
-                        insert={addFrame}
+                        insert={(name, photo) => addFrame(placeFrame(name, boxes, photo))}
                         close={() => setPanel('')}
                         setUploading={setUploading}
                     />
@@ -281,8 +311,8 @@ export default function CanvasStudio({
             <div className="studio-help">
                 <b>{selected.length}개 선택</b>
                 <span>
-                    더블클릭으로 문구 수정 · 끌어서 이동 · Shift로 여러 개 선택 · Shift를 누르고
-                    회전하면 15° 단위
+                    더블클릭으로 문구 수정·사진 교체 · 끌어서 이동 · Shift로 여러 개 선택 · Shift를
+                    누르고 회전하면 15° 단위
                 </span>
                 <span>
                     {canvasWidth} × {canvasHeight}

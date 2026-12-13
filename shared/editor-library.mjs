@@ -1,0 +1,52 @@
+import { validateLayout } from './home-sections.mjs';
+import { validateCanvasBoxes } from './page-canvas.mjs';
+
+export const librarySlug = 'editor-library';
+export const libraryTitle = '편집 보관함';
+export const emptyLibrary = { layouts: [], frames: [] };
+export const libraryLimits = { layouts: 10, frames: 20 };
+
+function requireFields(item, first, second) {
+    if (
+        !item ||
+        typeof item !== 'object' ||
+        Array.isArray(item) ||
+        Object.keys(item).length !== 2 ||
+        !Object.hasOwn(item, first) ||
+        !Object.hasOwn(item, second)
+    )
+        throw new Error('보관함의 설정 항목을 확인하세요.');
+}
+
+function validateEntries(entries, limit, field, validate) {
+    if (!Array.isArray(entries) || entries.length > limit)
+        throw new Error('목록에 최대 ' + limit + '개까지 보관할 수 있습니다.');
+    const names = new Set();
+    return Array.from(entries, (item) => {
+        requireFields(item, 'name', field);
+        const name = typeof item.name === 'string' ? item.name.trim() : '';
+        if (!name || name.length > 30 || /[<>\p{Cc}\u2028\u2029]/u.test(name))
+            throw new Error('이름은 한 줄로 1~30자까지 입력하세요.');
+        if (names.has(name)) throw new Error('같은 목록에 이미 사용 중인 이름입니다.');
+        names.add(name);
+        return { name, [field]: validate(item[field]) };
+    });
+}
+
+export function validateLibrary(value) {
+    requireFields(value, 'layouts', 'frames');
+    const library = {
+        layouts: validateEntries(value.layouts, libraryLimits.layouts, 'layout', validateLayout),
+        frames: validateEntries(value.frames, libraryLimits.frames, 'boxes', validateCanvasBoxes),
+    };
+    // 본문을 문자열로 한 번 더 감싸므로 실제 PUT 요청의 UTF-8 크기로 검사한다.
+    const request = {
+        title: libraryTitle,
+        status: 'private',
+        revision: Number.MAX_SAFE_INTEGER,
+        content: JSON.stringify(library),
+    };
+    if (new TextEncoder().encode(JSON.stringify(request)).length > 1024 * 1024)
+        throw new Error('보관함 저장 요청이 1MB를 넘습니다. 사용하지 않는 항목을 삭제하세요.');
+    return library;
+}

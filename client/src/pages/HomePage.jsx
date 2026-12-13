@@ -111,12 +111,12 @@ export default function HomePage() {
                 ?.scrollIntoView({ block: 'start' }),
         );
     }
-    function add() {
+    function add(boxes) {
         const item = {
             id: nextId,
             width: 12,
             height: 0,
-            boxes: [textBox('새 안내 문구', 64, 60, 540, 80, 46)],
+            boxes: boxes ?? [textBox('새 안내 문구', 64, 60, 540, 80, 46)],
         };
         if (free) item.position = newPosition(layout, grid.current);
         select(nextId);
@@ -175,6 +175,8 @@ export default function HomePage() {
                     revision={current.revision}
                     changed={changed}
                     add={nextId ? add : null}
+                    layout={layout}
+                    loadLayout={update}
                     preview={preview}
                     setPreview={setPreview}
                     revert={revert}

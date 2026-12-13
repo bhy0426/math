@@ -255,6 +255,37 @@ describe('Gutenberg의 글·사진 저장과 기존 기능 보존', function () 
         assert.equal(b.rotation, 10);
         assert.deepEqual(content.createContent(saved).blocks[3].attributes.boxes, [b]);
     });
+    it('사진을 교체해도 링크·위치·회전·표시 방식을 미리보기와 저장본에 유지한다', async () => {
+        const { updateBox } = await import('../client/src/shared/canvas-editor/geometry.mjs');
+        const { imageFit, validateBoxList } = await import('../shared/banner-layout.mjs');
+        const original = {
+            kind: 'image',
+            image: 'textbooks',
+            alt: '기본 사진',
+            x: 80,
+            y: 80,
+            width: 220,
+            height: 130,
+            rotation: 10,
+            link: { to: '/courses', newTab: false },
+        };
+        const photo = { image: '/wp-content/uploads/class.jpg', alt: '수업 사진' };
+        assert.equal(imageFit(original), 'cover');
+        assert.equal(imageFit(photo), 'contain');
+        for (const fit of ['contain', 'cover']) {
+            const box = updateBox({ ...original, fit }, photo);
+            assert.deepEqual(box, { ...original, fit, ...photo });
+            const raw = native(make('mathsite/canvas', { boxes: [box] }));
+            const preview = parsed(content.previewHtml(raw)).querySelector(
+                '[data-mathsite-canvas]',
+            );
+            assert.deepEqual(JSON.parse(decodeURIComponent(preview.dataset.mathsiteCanvas)), [box]);
+            assert.deepEqual(content.createContent(raw).blocks[0].attributes.boxes, [box]);
+        }
+        for (const fit of ['stretch', '', null, false])
+            assert.throws(() => validateBoxList([{ ...original, fit }]), /사진 표시 방식/);
+    });
+
     it('잘못된 자유 배치 영역은 저장하지 않고 기존 버튼과 본문을 유지한다', () => {
         const source = paragraph + native(buttons());
         const page = content.createContent(source);

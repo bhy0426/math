@@ -29,6 +29,13 @@ const {
     validateBoxes,
 } = require('../shared/banner-layout.mjs');
 const { canvasMarkup, validateCanvasBoxes } = require('../shared/page-canvas.mjs');
+const {
+    emptyLibrary,
+    libraryLimits,
+    librarySlug,
+    libraryTitle,
+    validateLibrary,
+} = require('../shared/editor-library.mjs');
 
 const png = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8zwAAAgEBAM+X2XkAAAAASUVORK5CYII=',
@@ -389,6 +396,143 @@ describe('같은 학원 화면에서 안내문·사진 편집', function () {
         });
     });
 
+    describe('원장 전용 편집 보관함', function () {
+        const url = '/pages/' + librarySlug;
+        const original = {
+            title: libraryTitle,
+            status: 'private',
+            content: JSON.stringify(emptyLibrary),
+            revision: 0,
+        };
+        const save = (value, revision = 0) =>
+            admin('PUT', url, { ...original, content: JSON.stringify(value), revision });
+        const custom = { id: 'custom-1', width: 6, height: 150, frame: 'line', boxes: [headline] };
+        const frame = { name: '안내', boxes: [headline] };
+        const preset = { name: '기본', layout: defaultLayout };
+
+        beforeEach(async () => {
+            await Page.destroy({ where: { slug: librarySlug } });
+        });
+
+        it('원장만 목록을 읽고 수정하며 보관함은 공개 API로 열리지 않는다', async () => {
+            const first = await admin('GET', url + '/edit');
+            assert.deepEqual(first.json, { ...original, slug: librarySlug });
+            for (const [request, code] of [
+                [guest, 401],
+                [student, 403],
+            ]) {
+                assert.equal((await request('GET', url + '/edit')).status, code);
+                assert.equal((await request('PUT', url, original)).status, code);
+            }
+            for (const change of [
+                { status: 'publish' },
+                { status: 'draft' },
+                { title: '메인 영역' },
+                { content: '{' },
+            ])
+                assert.equal((await admin('PUT', url, { ...original, ...change })).status, 400);
+            assert.equal(await Page.findByPk(librarySlug), null);
+            assert.equal((await save({ ...emptyLibrary, frames: [frame] })).status, 200);
+            const row = await Page.findByPk(librarySlug);
+            assert.equal(row.status, 'private');
+            assert.equal(row.html, '');
+            assert.equal((await guest('GET', url)).status, 404);
+            // 저장 상태가 잘못되어도 보관함의 공개 조회는 차단한다.
+            await row.update({ status: 'publish', html: '비공개' });
+            for (const request of [guest, student, admin])
+                assert.equal((await request('GET', url)).status, 404);
+        });
+
+        it('자유 배치·글·사진 묶음을 저장하고 삭제해도 현재 홈은 그대로다', async () => {
+            const homeUrl = '/pages/home-sections';
+            const before = (await guest('GET', homeUrl)).json;
+            const { json: image } = await admin('POST', '/pages/media', upload(png));
+            const boxes = [
+                headline,
+                { ...photo, image: image.url },
+                { ...photo, image: 'questions' },
+            ];
+            const layout = [...defaultLayout, { ...custom, boxes }].reverse().map((item, i) => ({
+                ...item,
+                position: { x: 80, y: 20 * i, width: 7500 },
+            }));
+            const saved = await save({
+                layouts: [{ name: '  겨울 특강 ', layout }],
+                frames: [{ name: '  안내  ', boxes }],
+            });
+            assert.equal(saved.status, 200);
+            const again = await admin('GET', url + '/edit');
+            assert.deepEqual(again.json, saved.json);
+            assert.deepEqual(JSON.parse(again.json.content), {
+                layouts: [{ name: '겨울 특강', layout }],
+                frames: [{ name: '안내', boxes }],
+            });
+            assert.deepEqual((await guest('GET', homeUrl)).json, before);
+            assert.equal((await save(emptyLibrary, 1)).status, 200);
+            assert.deepEqual((await admin('GET', url + '/edit')).json, {
+                ...original,
+                slug: librarySlug,
+                revision: 2,
+            });
+            assert.deepEqual((await guest('GET', homeUrl)).json, before);
+            assert.equal((await fetch(base + image.url)).status, 200);
+        });
+
+        it('미등록 사진·잘못된 배치·기능 버튼·누락·중복은 기존 저장본을 바꾸지 않는다', async () => {
+            const saved = await save({ layouts: [preset], frames: [frame] });
+            assert.equal(saved.status, 200);
+            const missingPhoto = [...defaultLayout, { ...custom, boxes: [photo] }];
+            for (const value of [
+                null,
+                { frames: [] },
+                { ...emptyLibrary, unknown: [] },
+                { ...emptyLibrary, layouts: [{ ...preset, layout: defaultLayout.slice(1) }] },
+                { ...emptyLibrary, layouts: [{ ...preset, layout: missingPhoto }] },
+                { ...emptyLibrary, layouts: [preset, { ...preset, name: '기본 ' }] },
+                { ...emptyLibrary, frames: [frame, { ...frame, name: ' 안내' }] },
+                ...[
+                    { name: '' },
+                    { name: '가'.repeat(31) },
+                    { name: '두\n줄' },
+                    { html: '<b>안내</b>' },
+                    { boxes: [] },
+                    { boxes: [photo] },
+                    { boxes: [{ ...headline, kind: 'button', text: '기능' }] },
+                ].map((change) => ({ ...emptyLibrary, frames: [{ ...frame, ...change }] })),
+            ])
+                assert.equal((await save(value, 1)).status, 400);
+            assert.deepEqual((await admin('GET', url + '/edit')).json, saved.json);
+        });
+
+        it('같은 버전으로 다른 목록을 저장하면 한 건만 반영된다', async () => {
+            assert.equal((await save(emptyLibrary)).status, 200);
+            const results = await Promise.all([
+                save({ ...emptyLibrary, layouts: [preset] }, 1),
+                save({ ...emptyLibrary, frames: [frame] }, 1),
+            ]);
+            assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
+            const winner = results.find((r) => r.status === 200);
+            assert.deepEqual((await admin('GET', url + '/edit')).json, winner.json);
+        });
+
+        it('배치 10개·프레임 20개까지 허용하고 JSON 요청 크기도 제한한다', () => {
+            const entries = (count, item) =>
+                Array.from({ length: count }, (_, i) => ({ ...item, name: '저장 ' + i }));
+            const full = { layouts: entries(10, preset), frames: entries(20, frame) };
+            assert.deepEqual(validateLibrary(full), full);
+            assert.throws(() => validateLibrary({ ...full, layouts: entries(11, preset) }));
+            assert.throws(() => validateLibrary({ ...full, frames: entries(21, frame) }));
+
+            const boxes = Array(16).fill({ ...headline, text: '"'.repeat(180) });
+            const layout = [...defaultLayout];
+            for (let i = 1; i <= maxCustomSections; i++)
+                layout.push({ ...custom, id: 'custom-' + i, boxes });
+            const large = { ...emptyLibrary, layouts: entries(libraryLimits.layouts, { layout }) };
+            assert.ok(Buffer.byteLength(JSON.stringify(large)) < 1024 * 1024);
+            assert.throws(() => validateLibrary(large), /1MB/);
+        });
+    });
+
     describe('홈 영역 편집', function () {
         const slug = 'home-sections';
         const url = '/pages/' + slug;
@@ -634,20 +778,20 @@ describe('같은 학원 화면에서 안내문·사진 편집', function () {
             assert.deepEqual((await student('GET', url)).json.sections, defaultSections);
         });
 
-        it('사진과 글·버튼 순서, 상속·이동 안 함·개별 링크를 그대로 저장하고 다시 연다', async () => {
+        it('사진 표시 방식·글·버튼 순서·개별 링크를 그대로 저장하고 다시 연다', async () => {
             const { json: image } = await admin('POST', '/pages/media', upload(png));
             const sections = structuredClone(defaultSections);
             const [first, second] = sections.banners;
             first.image = image.url;
             first.boxes = [
-                { ...photo, image: image.url, link: { to: '#intro', newTab: false } },
+                { ...photo, image: image.url, fit: 'cover', link: { to: '#intro', newTab: false } },
                 { ...headline, link: null },
                 cta,
             ];
             second.to = null;
             second.boxes = [
                 { ...headline, link: { to: '/courses/3', newTab: false } },
-                { ...photo, image: image.url },
+                { ...photo, image: image.url, fit: 'contain' },
                 { ...cta, text: second.button, link: { to: 'https://example.org', newTab: true } },
             ];
             assert.equal((await save(sections)).status, 200);
@@ -691,7 +835,7 @@ describe('같은 학원 화면에서 안내문·사진 편집', function () {
             }
         });
 
-        it('사진은 보관함 경로·한 줄 설명·위치·회전·링크만 허용한다', () => {
+        it('사진은 보관함 경로·한 줄 설명·위치·회전·링크·표시 방식만 허용한다', () => {
             const legacy = {
                 ...photo,
                 image: '/wp-content/uploads/2026/11/class.jpg',
@@ -715,7 +859,7 @@ describe('같은 학원 화면에서 안내문·사진 편집', function () {
                 { borderStyle: 'solid' },
                 { fillOpacity: 30 },
                 { highlight: 'transparent' },
-                { fit: 'cover' },
+                { fit: 'stretch' },
                 { text: '사진' },
             ])
                 assert.throws(() => validateBoxes([cta, { ...photo, ...changes }], cta.text));

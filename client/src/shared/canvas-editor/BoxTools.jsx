@@ -1,4 +1,4 @@
-import { maxAltLength, maxBoxes } from '../../../../shared/banner-layout.mjs';
+import { imageFit, maxAltLength, maxBoxes } from '../../../../shared/banner-layout.mjs';
 import { BoxPhotoPicker } from './ImagePicker';
 import LinkFields from './LinkFields';
 
@@ -48,7 +48,7 @@ export default function BoxTools({
         setPanel(panel === next ? '' : next);
     }
     function choose(photo) {
-        if (panel === 'replace') change(photo);
+        if (panel === 'replace') change({ ...photo, fit: imageFit(box) });
         else add(photo);
         setPanel('');
     }
@@ -73,6 +73,9 @@ export default function BoxTools({
                     </svg>
                     프레임
                     <span aria-hidden="true">{panel === 'frames' ? '▴' : '▾'}</span>
+                </button>
+                <button type="button" onClick={() => setPanel('library')}>
+                    프레임 보관함
                 </button>
                 <button
                     type="button"
@@ -105,6 +108,21 @@ export default function BoxTools({
                             onChange={(event) => change({ alt: event.target.value })}
                         />
                     </label>
+                    <button
+                        type="button"
+                        aria-pressed={imageFit(box) === 'contain'}
+                        onClick={() => change({ fit: 'contain' })}
+                    >
+                        전체 보기
+                    </button>
+                    <button
+                        type="button"
+                        title="비율을 유지하며 상자를 채웁니다. 가장자리가 잘릴 수 있습니다."
+                        aria-pressed={imageFit(box) === 'cover'}
+                        onClick={() => change({ fit: 'cover' })}
+                    >
+                        채우기
+                    </button>
                     <button
                         type="button"
                         aria-pressed={panel === 'replace'}
