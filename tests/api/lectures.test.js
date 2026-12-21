@@ -42,7 +42,7 @@ describe('Lectures API (/api/courses/:courseId/lectures)', () => {
         }
     });
 
-    it('[core] POST /lectures/:lectureId/playback — 같은 학생에게 허용된 1강만 재생 주소를 반환한다', async () => {
+    it('POST /lectures/:lectureId/playback — 같은 학생에게 허용된 1강만 재생 주소를 반환한다', async () => {
         const allowed = await student('POST', `${url}/${firstLecture}/playback`);
         assert.equal(allowed.status, 200);
         assert.equal(allowed.json.lecture.id, firstLecture);

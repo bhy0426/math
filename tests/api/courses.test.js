@@ -60,7 +60,7 @@ describe('Courses API (/api/courses)', () => {
         assert.equal((await viewer('GET', '/courses?page=1')).json.pagination.total, 0);
     });
 
-    it('[core] GET /courses/:courseId — 허용된 강의가 있는 학생만 강좌 상세를 조회한다', async () => {
+    it('GET /courses/:courseId — 허용된 강의가 있는 학생만 강좌 상세를 조회한다', async () => {
         const course = await Course.findByPk(sampleCourseId);
         const result = await student('GET', `/courses/${sampleCourseId}`);
         assert.equal(result.status, 200);

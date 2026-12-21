@@ -315,7 +315,7 @@ describe('공지 알림 발송과 개인 알림함', () => {
         assert.equal(await unread(viewer), 1);
     });
 
-    it('[core] Notifications | 관리자만 그룹 쪽지를 보내고 중복 수신을 막는다', async () => {
+    it('Notifications | 관리자만 그룹 쪽지를 보내고 중복 수신을 막는다', async () => {
         const first = await Group.create({ name: '첫 반' });
         const second = await Group.create({ name: '둘째 반' });
         const third = await Group.create({ name: '셋째 반' });

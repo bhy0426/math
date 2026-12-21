@@ -192,7 +192,7 @@ describe('학원 사이트 API 통합 테스트', function () {
         assert.equal((await admin('GET', `/courses/${number}`)).status, 404);
     });
 
-    it('[core] Courses | 허용된 강의가 있는 학생만 강좌 상세를 조회한다', async () => {
+    it('Courses | 허용된 강의가 있는 학생만 강좌 상세를 조회한다', async () => {
         const url = `/courses/${courseId}`;
         const course = await Course.findByPk(courseId);
         const result = await student('GET', url);
@@ -204,7 +204,7 @@ describe('학원 사이트 API 통합 테스트', function () {
         assert.equal((await viewer('GET', url)).status, 403);
     });
 
-    it('[core] Lectures | 같은 학생에게 허용된 1강만 재생 주소를 반환한다', async () => {
+    it('Lectures | 같은 학생에게 허용된 1강만 재생 주소를 반환한다', async () => {
         const url = `/courses/${courseId}/lectures`;
         const allowed = await student('POST', `${url}/${firstLecture}/playback`);
         assert.equal(allowed.status, 200);

@@ -92,7 +92,7 @@ describe('Notifications API (/api/notifications)', () => {
         assert.equal(toAll.json.sentCount, 2);
     });
 
-    it('[core] POST /notifications/messages — 관리자만 그룹 쪽지를 보내고 중복 수신을 막는다', async () => {
+    it('POST /notifications/messages — 관리자만 그룹 쪽지를 보내고 중복 수신을 막는다', async () => {
         const adminRole = await Role.findOne({ where: { code: 'admin' } });
         const first = await Group.create({ name: '첫 반' });
         const second = await Group.create({ name: '둘째 반' });

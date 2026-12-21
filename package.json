@@ -19,8 +19,6 @@
         "format:check": "prettier --check .",
         "test:init-db": "mocha tests/init-db.test.js",
         "test:api": "mocha --timeout 15000 tests/api.test.js",
-        "pretest:core": "node tests/create-test-db.js",
-        "test:core": "node -e \"const node = require('fs').existsSync('../runtime/bin/node') ? '../runtime/bin/node' : process.execPath; for (const suite of ['notifications', 'api']) require('child_process').execFileSync(node, ['node_modules/mocha/bin/mocha.js', '--timeout', '15000', '--grep', 'core', 'tests/' + suite + '.test.js'], {stdio: 'inherit'})\"",
         "test:kakao": "mocha --timeout 15000 tests/kakao.test.js",
         "test:migration": "mocha --timeout 30000 tests/social-migration.test.js",
         "test:features": "mocha --timeout 60000 tests/features.test.js",

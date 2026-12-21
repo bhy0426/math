@@ -95,7 +95,6 @@ npm.cmd start
 
 - `npm run test-api`로 라우터별 API 테스트를 실행한다. DB가 없으면 생성 권한이 필요하다. 이미 있으면 그대로 사용한다.
 - `npm run test-api:boards`처럼 [package.json](package.json)의 라우터 이름을 붙이면 해당 파일만 실행한다. `-- --grep "검색어"`로 사례를 고를 수 있다.
-- `npm run test:core`로 그룹 쪽지, 강좌 조회, 강의 재생 권한 3건을 시연한다.
 - `npm test --ignore-scripts`로 기존 통합·회귀 테스트도 별도로 실행한다. 이 옵션은 공유 작업 폴더에서 운영 화면을 다시 빌드하지 않게 한다.
 
 소셜 인증은 공급자 모의 응답으로 확인한다. 소셜 키 설정 저장은 [별도 테스트](tests/social-keys.test.js)에서 임시 설정 파일로 검증한다.
