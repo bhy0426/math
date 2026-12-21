@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { api } from '../../shared/api';
 import { DeleteButton, Field, Form } from '../../shared/components';
 import { useAction } from '../../shared/hooks';
-import { uploadInChunks } from './chunkUpload';
+import { uploadInChunks } from '../streaming/chunkUpload';
 
 const videoStatusText = {
+    YOUTUBE: '유튜브 재생',
     NO_VIDEO: '영상 없음',
     ORIGINAL: '원본 재생',
     PROCESSING: '변환 중',
@@ -12,7 +13,8 @@ const videoStatusText = {
     FAILED: '변환 실패',
 };
 
-export default function LectureEditor({ courseId, lecture, onChange }) {
+// streamingEnabled: 서버에서 자체 스트리밍을 켠 경우에만 true. 영상 파일 입력칸을 함께 보여 준다.
+export default function LectureEditor({ courseId, lecture, streamingEnabled, onChange }) {
     const action = useAction();
     const [progress, setProgress] = useState(null); // 영상 조각 업로드 진행률(%)
     const base = `/courses/${courseId}/lectures`;
@@ -32,9 +34,13 @@ export default function LectureEditor({ courseId, lecture, onChange }) {
                 }
             }
             form.set('isPublished', String(form.has('isPublished')));
-            const result = await api(lecture ? 'PATCH' : 'POST', path, form);
-            if (lecture) element.elements.video.value = '';
-            else element.reset();
+            const result = await api(
+                lecture ? 'PATCH' : 'POST',
+                path,
+                Object.fromEntries(form.entries()),
+            );
+            if (!lecture) element.reset();
+            else if (streamingEnabled) element.elements.video.value = '';
             onChange();
             return result;
         });
@@ -94,19 +100,29 @@ export default function LectureEditor({ courseId, lecture, onChange }) {
                     required
                 />
                 <Field
-                    label={lecture ? '영상 교체 (5GB 이하)' : '영상 파일 (5GB 이하)'}
-                    name="video"
-                    type="file"
-                    accept="video/mp4,video/webm"
-                    required={!lecture}
+                    label="유튜브 링크 (유튜브에서 공개 상태를 ‘일부 공개’로 설정)"
+                    name="youtubeUrl"
+                    type="text"
+                    inputMode="url"
+                    placeholder="https://youtu.be/영상ID"
+                    defaultValue={lecture?.youtubeId ? `https://youtu.be/${lecture.youtubeId}` : ''}
+                    required={!lecture && !streamingEnabled}
                 />
+                {streamingEnabled && (
+                    <Field
+                        label="영상 파일 (5GB 이하, 유튜브 링크가 있으면 유튜브로 재생)"
+                        name="video"
+                        type="file"
+                        accept="video/mp4,video/webm"
+                    />
+                )}
                 <Field
                     label="강의 공개"
                     name="isPublished"
                     type="checkbox"
                     defaultChecked={lecture ? Boolean(lecture.is_published) : true}
                 />
-                <button>{lecture ? '수정 저장' : '영상 업로드'}</button>
+                <button>{lecture ? '수정 저장' : '강의 등록'}</button>
                 {lecture && <DeleteButton onDelete={remove}>강의 삭제</DeleteButton>}
             </Form>
             {progress !== null && (

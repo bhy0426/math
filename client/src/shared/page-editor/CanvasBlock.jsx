@@ -163,7 +163,7 @@ function Edit({ clientId, attributes, setAttributes }) {
                         disabled={busy || Boolean(active)}
                         onClick={() => select(clientId)}
                     >
-                        객체 편집
+                        영역 편집
                     </button>
                 </div>
             ) : null}

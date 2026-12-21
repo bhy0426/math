@@ -2,23 +2,32 @@ import { Link } from 'react-router-dom';
 import { defaultSections } from '../../../../shared/home-sections.mjs';
 import { useResource } from '../../shared/hooks';
 
-// 로그인한 계정에 허용된 결과만 기존 목록 API에서 받는다.
-export function CourseList({ canManage, sections }) {
-    const courses = useResource('/courses?limit=' + sections.courses.limit);
+// 비회원에게는 메인 응답에 포함된 공개 소개만 표시한다. 강좌 API 권한은 그대로 유지한다.
+export function CourseList({ canManage, sections, guest, preview }) {
+    const { limit, title } = sections.courses;
+    const courses = useResource(guest ? null : '/courses?limit=' + limit);
+    const items = guest ? (preview ?? []).slice(0, limit) : courses.data?.courses;
     return (
         <>
             {' '}
             <ListHeading
                 title={
-                    canManage && sections.courses.title === defaultSections.courses.title
-                        ? '강좌 목록'
-                        : sections.courses.title
+                    (guest || canManage) && title === defaultSections.courses.title
+                        ? guest
+                            ? '강좌 소개'
+                            : '강좌 목록'
+                        : title
                 }
-                to="/courses"
+                to={guest ? '/login' : '/courses'}
+                guest={guest}
             />
             <div className="home-courses">
-                {courses.data?.courses.map((course) => (
-                    <Link key={course.id} to={`/courses/${course.id}`}>
+                {items?.map((course, index) => (
+                    <Link
+                        key={course.id ?? index}
+                        to={guest ? '/login' : `/courses/${course.id}`}
+                        aria-label={guest ? course.title + ' · 로그인 후 수강' : undefined}
+                    >
                         <span className="book-cover" aria-hidden="true">
                             <small>MathSite</small>
                             <b>{course.title}</b>
@@ -34,7 +43,7 @@ export function CourseList({ canManage, sections }) {
                 ))}
                 <ListMessage
                     error={courses.error}
-                    items={courses.data?.courses}
+                    items={items}
                     empty="볼 수 있는 강좌가 없습니다."
                 />
             </div>
@@ -42,8 +51,15 @@ export function CourseList({ canManage, sections }) {
     );
 }
 
-export function BoardList({ sections }) {
-    const boards = useResource('/boards?limit=' + sections.boards.limit);
+export function BoardList({ sections, guest }) {
+    const boards = useResource(guest ? null : '/boards?limit=' + sections.boards.limit);
+    if (guest)
+        return (
+            <>
+                <ListHeading title={sections.boards.title} to="/login" guest />
+                <p className="home-login-note">공지사항은 로그인 후 확인할 수 있습니다.</p>
+            </>
+        );
     return (
         <>
             {' '}
@@ -69,12 +85,14 @@ export function BoardList({ sections }) {
     );
 }
 
-function ListHeading({ title, to }) {
+function ListHeading({ title, to, guest }) {
+    const label = guest ? '로그인' : '전체보기';
     return (
         <div className="home-list-heading">
             <h2>{title}</h2>
-            <Link to={to} aria-label={title + ' 전체보기'}>
-                전체보기<span aria-hidden="true">+</span>
+            <Link to={to} aria-label={title + ' ' + label}>
+                {label}
+                <span aria-hidden="true">{guest ? '→' : '+'}</span>
             </Link>
         </div>
     );

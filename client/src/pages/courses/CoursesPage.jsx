@@ -10,8 +10,10 @@ import {
     Pagination,
 } from '../../shared/components';
 import { usePagedResource, useResource } from '../../shared/hooks';
+import orderNumber from '../../shared/orderNumber';
 import CourseEditor from './CourseEditor';
 import LectureEditor from './LectureEditor';
+import LectureThumbnail from './LectureThumbnail';
 
 export default function CoursesPage() {
     const { courseId } = useParams();
@@ -87,9 +89,11 @@ function CourseList({ editing, editToggle }) {
                         </tr>
                     </thead>
                     <tbody>
-                        {courses.data?.courses.map((course) => (
+                        {courses.data?.courses.map((course, index) => (
                             <tr key={course.id}>
-                                <td className="table-number">{course.id}</td>
+                                <td className="table-number">
+                                    {orderNumber(courses.data.pagination, index)}
+                                </td>
                                 <td className="table-title">
                                     <Link className="table-link" to={`/courses/${course.id}`}>
                                         {course.title}
@@ -160,12 +164,14 @@ function CourseDetail({ courseId, editing, editToggle }) {
                             {lectures.data?.lectures.map((lecture) => (
                                 <li key={lecture.id}>
                                     <Link to={`${base}/lectures/${lecture.id}`}>
+                                        <LectureThumbnail youtubeId={lecture.youtubeId} />
                                         {lecture.title}
                                     </Link>
                                     {editing && (
                                         <LectureEditor
                                             courseId={courseId}
                                             lecture={lecture}
+                                            streamingEnabled={lectures.data.streamingEnabled}
                                             onChange={lectures.reload}
                                         />
                                     )}
@@ -176,8 +182,12 @@ function CourseDetail({ courseId, editing, editToggle }) {
                         {lectures.data?.lectures.length === 0 && (
                             <p>{search ? '검색 결과가 없습니다.' : '표시할 강의가 없습니다.'}</p>
                         )}
-                        {editing && (
-                            <LectureEditor courseId={courseId} onChange={lectures.reload} />
+                        {editing && lectures.data && (
+                            <LectureEditor
+                                courseId={courseId}
+                                streamingEnabled={lectures.data.streamingEnabled}
+                                onChange={lectures.reload}
+                            />
                         )}
                     </EditRegion>
                 </div>

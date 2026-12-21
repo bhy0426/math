@@ -149,7 +149,6 @@ module.exports = {
     requireProvider,
     requireProviderProof,
     proofMatches,
-    canUsePassword,
     canLogin,
     readLoginSettings,
     loginLinks,

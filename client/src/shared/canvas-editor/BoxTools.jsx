@@ -1,4 +1,4 @@
-import { imageFit, maxAltLength, maxBoxes } from '../../../../shared/banner-layout.mjs';
+import { panelColor, imageFit, maxAltLength, maxBoxes } from '../../../../shared/banner-layout.mjs';
 import { BoxPhotoPicker } from './ImagePicker';
 import LinkFields from './LinkFields';
 
@@ -43,6 +43,7 @@ export default function BoxTools({
     setPanel,
 }) {
     const image = box?.kind === 'image';
+    const fill = image && panelColor(box.image);
     const full = count >= maxBoxes;
     function toggle(next) {
         setPanel(panel === next ? '' : next);
@@ -97,40 +98,60 @@ export default function BoxTools({
                 </button>
             </div>
             <BoxOrder index={index} count={count} reorder={reorder} />
-            {image && (
+            {fill ? (
                 <div className="photo-description">
                     <label>
-                        사진 설명
+                        도형 색상
                         <input
-                            aria-label="사진 설명"
-                            maxLength={maxAltLength}
-                            value={box.alt}
-                            onChange={(event) => change({ alt: event.target.value })}
+                            type="color"
+                            value={fill}
+                            onChange={(e) => change({ image: 'solid:' + e.target.value })}
                         />
                     </label>
-                    <button
-                        type="button"
-                        aria-pressed={imageFit(box) === 'contain'}
-                        onClick={() => change({ fit: 'contain' })}
-                    >
-                        전체 보기
-                    </button>
-                    <button
-                        type="button"
-                        title="비율을 유지하며 상자를 채웁니다. 가장자리가 잘릴 수 있습니다."
-                        aria-pressed={imageFit(box) === 'cover'}
-                        onClick={() => change({ fit: 'cover' })}
-                    >
-                        채우기
-                    </button>
                     <button
                         type="button"
                         aria-pressed={panel === 'replace'}
                         onClick={() => toggle('replace')}
                     >
-                        상자 사진 교체
+                        사진으로 교체
                     </button>
                 </div>
+            ) : (
+                image && (
+                    <div className="photo-description">
+                        <label>
+                            사진 설명
+                            <input
+                                aria-label="사진 설명"
+                                maxLength={maxAltLength}
+                                value={box.alt}
+                                onChange={(event) => change({ alt: event.target.value })}
+                            />
+                        </label>
+                        <button
+                            type="button"
+                            aria-pressed={imageFit(box) === 'contain'}
+                            onClick={() => change({ fit: 'contain' })}
+                        >
+                            전체 보기
+                        </button>
+                        <button
+                            type="button"
+                            title="비율을 유지하며 상자를 채웁니다. 가장자리가 잘릴 수 있습니다."
+                            aria-pressed={imageFit(box) === 'cover'}
+                            onClick={() => change({ fit: 'cover' })}
+                        >
+                            채우기
+                        </button>
+                        <button
+                            type="button"
+                            aria-pressed={panel === 'replace'}
+                            onClick={() => toggle('replace')}
+                        >
+                            상자 사진 교체
+                        </button>
+                    </div>
+                )
             )}
             {panel === 'link' && box && (
                 <div className="box-link-panel">

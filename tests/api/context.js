@@ -19,7 +19,7 @@ async function stop() {
         server.closeAllConnections();
         await new Promise((resolve) => server.close(resolve));
     }
-    await require('../../src/modules/courses/video').waitForConversions();
+    await require('../../src/modules/streaming/video').waitForConversions();
     await require('../../src/models').sequelize.close();
 }
 

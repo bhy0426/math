@@ -1,4 +1,4 @@
-import { validateLayout } from './home-sections.mjs';
+import { validateLayout, validateMargins } from './home-sections.mjs';
 import { validateCanvasBoxes } from './page-canvas.mjs';
 
 export const librarySlug = 'editor-library';
@@ -23,13 +23,21 @@ function validateEntries(entries, limit, field, validate) {
         throw new Error('목록에 최대 ' + limit + '개까지 보관할 수 있습니다.');
     const names = new Set();
     return Array.from(entries, (item) => {
-        requireFields(item, 'name', field);
+        const spacing = field === 'layout' && item && Object.hasOwn(item, 'margins');
+        if (spacing) {
+            const { margins, ...entry } = item;
+            requireFields(entry, 'name', field);
+        } else requireFields(item, 'name', field);
         const name = typeof item.name === 'string' ? item.name.trim() : '';
         if (!name || name.length > 30 || /[<>\p{Cc}\u2028\u2029]/u.test(name))
             throw new Error('이름은 한 줄로 1~30자까지 입력하세요.');
         if (names.has(name)) throw new Error('같은 목록에 이미 사용 중인 이름입니다.');
         names.add(name);
-        return { name, [field]: validate(item[field]) };
+        return {
+            name,
+            [field]: validate(item[field]),
+            ...(spacing && { margins: validateMargins(item.margins) }),
+        };
     });
 }
 

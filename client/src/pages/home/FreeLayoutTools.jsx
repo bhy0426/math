@@ -4,6 +4,7 @@ import { RegionSettings } from './RegionTools';
 import { percent, place } from './free-position.mjs';
 import { LayerButtons } from './RegionMenu';
 import RegionPicker from './RegionPicker';
+import RegionOptions from './RegionOptions';
 
 // 숫자를 입력하는 중간에는 강제로 경계값으로 바꾸지 않는다.
 function Coordinate({ label, value, max, min = 0, unit = '%', apply }) {
@@ -32,29 +33,84 @@ function Coordinate({ label, value, max, min = 0, unit = '%', apply }) {
 }
 
 // 도구를 본문과 분리해 완전히 가려진 영역도 선택할 수 있다.
-export default function FreeLayoutTools({ layout, selected, select, update, edit }) {
+export default function FreeLayoutTools({
+    layout,
+    selected,
+    select,
+    update,
+    edit,
+    group,
+    command,
+    sections,
+}) {
     const [details, setDetails] = useState(false);
     const index = layout.findIndex(({ id }) => id === selected);
     const item = layout[index];
-    if (!item) return null;
-    const { x, y, width } = item.position;
+    if (!item)
+        return (
+            <div className="layer-tools">
+                <RegionPicker layout={layout} select={select} />
+                <output>영역 클릭으로 선택 · Ctrl + 클릭으로 여러 영역 선택</output>
+            </div>
+        );
+    if (group.length > 1)
+        return (
+            <div className="layer-tools">
+                <strong>{group.length}개 영역 선택</strong>
+                <button type="button" onClick={() => command('copy')}>
+                    복사
+                </button>
+                <button type="button" onClick={() => command('duplicate')}>
+                    복제
+                </button>
+                <button type="button" onClick={() => command('delete')}>
+                    삭제
+                </button>
+                <button type="button" onClick={() => select(null)}>
+                    선택 해제
+                </button>
+                <output>드래그 또는 방향키로 함께 이동</output>
+            </div>
+        );
     const change = (next) => update(layout.map((entry) => (entry === item ? next : entry)));
+    const options = (
+        <RegionOptions
+            key={'options-' + item.id}
+            item={item}
+            headerScroll={sections.headerScroll}
+            apply={(next, header) =>
+                update(
+                    layout.map((entry) => (entry === item ? next : entry)),
+                    undefined,
+                    header,
+                )
+            }
+        />
+    );
+    const picker = (
+        <RegionPicker key={item.id} layout={layout} item={item} select={select} change={change} />
+    );
+    if (!item.position)
+        return (
+            <div className="layer-tools">
+                {picker}
+                {options}
+            </div>
+        );
+    const { x, y, width } = item.position;
     return (
         <div className="layer-tools">
-            <RegionPicker
-                key={item.id}
-                layout={layout}
-                item={item}
-                select={select}
-                change={change}
-            />
-            <LayerButtons layout={layout} index={index} update={update} />
-            <button type="button" aria-expanded={details} onClick={() => setDetails(!details)}>
-                위치·크기
-            </button>
+            {picker}
             <button type="button" onClick={() => edit(item.id)}>
                 선택 영역 편집
             </button>
+            <button type="button" aria-expanded={details} onClick={() => setDetails(!details)}>
+                위치·크기
+            </button>
+            <div className="home-tool-group" role="group" aria-label="영역 겹침 순서">
+                <LayerButtons layout={layout} index={index} update={update} />
+            </div>
+            {options}
             <output>
                 {width === regionScale
                     ? '전체 폭 · 가로로 끌면 폭 자동 조절'
@@ -62,7 +118,8 @@ export default function FreeLayoutTools({ layout, selected, select, update, edit
             </output>
             {details && (
                 <RegionSettings
-                    key={item.id}
+                    sections={sections}
+                    key={'size-' + item.id}
                     layout={layout}
                     index={index}
                     update={update}

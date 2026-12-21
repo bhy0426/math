@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 421">
+<defs>
+<linearGradient id="sea" x2="0" y2="1"><stop stop-color="#264d59"/><stop offset="1" stop-color="#18303d"/></linearGradient>
+<pattern id="waves" width="24" height="12" patternUnits="userSpaceOnUse"><path d="M0 0 Q12 17 24 0 M0 -6 Q12 11 24 -6 M0 6 Q12 23 24 6" stroke="#fed79a" stroke-width=".8" opacity=".34" fill="none"/></pattern>
+<path id="front" d="M0 284Q92 250 206 331T452 378Q593 339 734 385Q880 411 997 341T1180 290V421H0Z"/>
+</defs>
+<circle cx="947" cy="154" r="92" fill="#e88663"/>
+<path d="M0 243q72-50 138 8t152 52T483 362Q596 300 726 318T963 271Q1135 151 1180 205V421H0Z" fill="#ced3c4"/>
+<path d="M0 266Q100 201 290 342T606 380L878 309Q950 228 1069 265T1180 263V421H0Z" fill="#839e98"/>
+<use href="#front" fill="url(#sea)"/><use href="#front" fill="url(#waves)"/>
+<path d="M809 155h187q43 0 42-19t-39-17q-9-27-34-6L921 113M83 160h64q18-18 31 0h41m859 51h102M35 176h107" stroke="#f9f5de" stroke-width="4" fill="none" stroke-linecap="round"/>
+<path d="M748 66q13 1 16 8 6-11 20-10m-60 31q10-3 16 4 4-6 16-8M1099 82q9 6 16 4 7-10 13-7" stroke="#213838" stroke-width="3" fill="none"/>
+</svg>

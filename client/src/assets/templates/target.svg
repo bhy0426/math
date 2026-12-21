@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 400">
+<defs>
+<linearGradient id="side" x2=".4" y2="1"><stop stop-color="#ff7e5f"/><stop offset=".6" stop-color="#a40d31"/><stop offset="1" stop-color="#711231"/></linearGradient>
+<radialGradient id="face" cx=".3" cy=".2" r=".9"><stop stop-color="#ff995b"/><stop offset=".5" stop-color="#fc4735"/><stop offset="1" stop-color="#d32340"/></radialGradient>
+<linearGradient id="rim" x2=".45" y2="1"><stop stop-color="#fffef5"/><stop offset=".7" stop-color="#ffefd5"/><stop offset="1" stop-color="#dac8b5"/></linearGradient>
+<linearGradient id="shaft" x2="0" y2="1"><stop stop-color="#ffdb39"/><stop offset=".44" stop-color="#fffbba"/><stop offset=".68" stop-color="#ffc021"/><stop offset="1" stop-color="#d56f11"/></linearGradient>
+</defs>
+<ellipse cx="216" cy="353" rx="151" ry="17" fill="#17224b" opacity=".17"/>
+<g transform="rotate(-10 205 210)">
+<ellipse cx="184" cy="202" rx="145" ry="158" fill="url(#side)"/>
+<path fill="url(#side)" d="M181 44H220V360H181Z"/>
+<path d="M83 96Q117 52 185 49H225" stroke="#ffcc7e" stroke-width="4" fill="none"/>
+<ellipse cx="220" cy="202" rx="145" ry="158" fill="url(#face)" stroke="#fc6747" stroke-width="3"/>
+<g stroke="url(#rim)" stroke-width="29" fill="none"><ellipse cx="220" cy="202" rx="111" ry="121"/><ellipse cx="220" cy="202" rx="56" ry="61"/></g>
+<g stroke="#a52d28" stroke-width="2" fill="none" opacity=".42"><ellipse cx="220" cy="202" rx="126" ry="136"/><ellipse cx="220" cy="202" rx="71" ry="76"/></g>
+<ellipse cx="220" cy="202" rx="16" ry="17" fill="#ffcf38"/>
+<path stroke="#78202e" stroke-width="12" d="M220 202 341 228" stroke-linecap="round" opacity=".3"/></g>
+<g transform="translate(218 199) rotate(-31)">
+<path d="M0 0 40 32 34 12 66 0 29-17 38-29Z" fill="#16254c"/>
+<path d="M0 0 39-32 31-12 58 0Z" fill="#3196e1"/>
+<path d="M165 0 210-40 267-40 225 0 267 40H210Z" fill="#1650a9"/>
+<path d="M165 0 210-40 267-40 225 0Z" fill="#26c8ef"/>
+<path d="M192 0 234-40M210 0 252-40M192 0 234 40M210 0 252 40" stroke="#0e356c" stroke-width="2"/>
+<rect x="33" y="-6" width="218" height="12" rx="5" fill="url(#shaft)"/></g>
+<path fill="#ffcc32" d="M77 23 86 47 109 56 86 64 77 87 69 64 45 56 69 47ZM399 212 405 229 422 235 405 241 399 258 393 241 376 235 393 229Z"/>
+<circle cx="368" cy="311" r="8" fill="#20bacd"/>
+</svg>

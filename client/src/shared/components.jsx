@@ -19,7 +19,7 @@ export function PageEditSwitch({ active, disabled, onClick }) {
         <AdminEditButton
             aria-pressed={active}
             disabled={disabled}
-            title={disabled ? '열려 있는 객체 편집을 먼저 마쳐 주세요.' : undefined}
+            title={disabled ? '열려 있는 영역 편집을 먼저 마쳐 주세요.' : undefined}
             onClick={onClick}
         >
             {active ? '페이지 편집 종료' : '페이지 편집'}
@@ -103,7 +103,7 @@ export function Page({
     const heading = page?.title || title;
     const canEdit = Boolean(slug && canEditPage(user));
     useEffect(() => {
-        document.title = heading + ' | MathSite';
+        if (!homeEditor || slug === 'home') document.title = heading + ' | MathSite';
     }, [heading]);
     useEffect(() => {
         setOpen(false);
@@ -131,7 +131,7 @@ export function Page({
                             setOpen(true);
                         }}
                     >
-                        객체 편집
+                        영역 편집
                     </AdminEditButton>
                 }
             >

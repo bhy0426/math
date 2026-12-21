@@ -56,6 +56,19 @@ describe('Q&A API (/api/info/qna)', () => {
         assert.equal(page.json.questions.length, 1);
     });
 
+    it('GET /info/qna?page= — 본인이 볼 수 있는 질문만 total로 센다', async () => {
+        const total = async (request) =>
+            (await request('GET', '/info/qna?page=1&limit=1')).json.pagination.total;
+        const before = [await total(admin), await total(student), await total(viewer)];
+        const { url } = await createQuestion();
+        assert.deepEqual(
+            [await total(admin), await total(student), await total(viewer)],
+            [before[0] + 1, before[1] + 1, before[2]],
+        );
+        await student('DELETE', url);
+        assert.equal(await total(admin), before[0]);
+    });
+
     it('GET /info/qna/:questionId — 작성자·관리자만 비공개 질문을 연다', async () => {
         const { url } = await createQuestion();
         const response = await student('GET', url);

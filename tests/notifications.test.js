@@ -315,13 +315,14 @@ describe('공지 알림 발송과 개인 알림함', () => {
         assert.equal(await unread(viewer), 1);
     });
 
-    it('그룹이 겹쳐도 한 번만 보내고 누락 그룹이나 수강생이 없는 대상은 거절한다', async () => {
+    it('[core] Notifications | 관리자만 그룹 쪽지를 보내고 중복 수신을 막는다', async () => {
         const first = await Group.create({ name: '첫 반' });
         const second = await Group.create({ name: '둘째 반' });
         const third = await Group.create({ name: '셋째 반' });
         const suspended = await addUser('suspended');
         const extra = await addUser('active');
-        const manager = await addUser('active', (await User.findByPk(board.author_id)).role_id);
+        const sender = await User.findOne({ where: { username: 'admin' } });
+        const manager = await addUser('active', sender.role_id);
         await GroupMember.bulkCreate([
             { group_id: first.id, user_id: recipient.id },
             { group_id: first.id, user_id: suspended.id },
@@ -338,10 +339,17 @@ describe('공지 알림 발송과 개인 알림함', () => {
         assert.equal((await admin('POST', messages, inactive)).status, 400);
         assert.equal(await Message.count(), 0);
         assert.equal(await Notification.count(), 0);
-        assert.equal(await sendNote({ ...groups, groupIds: [first.id, second.id] }), 2);
-        assert.equal(await unread(student), 1);
-        assert.equal(await unread(viewer), 0);
-        assert.equal(await Notification.count({ where: { user_id: extra.id } }), 1);
+
+        const target = { ...groups, groupIds: [first.id, second.id] };
+        assert.equal((await student('POST', messages, target)).status, 403);
+        assert.equal(await sendNote(target), 2);
+
+        const saved = await Message.findOne({ where: { sender_id: sender.id } });
+        assert.equal(saved.title, note.title);
+        assert.equal(saved.content, note.content);
+        const inboxes = await Notification.findAll({ where: { message_id: saved.id } });
+        assert.deepEqual(inboxes.map((row) => row.user_id).sort(), [recipient.id, extra.id].sort());
+        assert.ok(inboxes.every((row) => row.read_at === null));
         assert.equal(await Notification.count(), 2);
     });
 

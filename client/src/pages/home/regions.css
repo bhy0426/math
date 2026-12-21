@@ -156,8 +156,36 @@
     font-size: 14px;
 }
 .home-tools span {
-    margin: 0 auto 0 10px;
     color: #d6dbe5;
+}
+.home-tools > span {
+    flex: 1 1 0;
+    min-width: 0;
+    margin-inline: 6px;
+    text-wrap: balance;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+.home-tool-group {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+@media (min-width: 981px) {
+    .home-tool-group + .home-tool-group,
+    .layer-tools .home-tool-group {
+        border-left: 1px solid #525b69;
+        padding-left: 10px;
+        margin-left: 4px;
+    }
+}
+@media (min-width: 981px) and (max-width: 1180px) {
+    .home-tools:has(.free-mode, .grid-mode) > span {
+        flex-basis: calc(100% - 100px);
+    }
+    .home-tools > .home-tool-group:has(.publish-layout) {
+        margin-left: auto;
+    }
 }
 .home-tools [role='alert'] {
     flex-basis: 100%;
@@ -496,7 +524,16 @@
     }
 }
 @media (max-width: 980px) {
-    .home-tools :is(.free-mode, .grid-mode, .layer-tools) {
+    .home-tools > .home-tool-group {
+        flex: 1 0 auto;
+        max-width: 100%;
+        flex-wrap: wrap;
+    }
+    .home-tool-group button {
+        flex-grow: 1;
+    }
+    .home-tools .home-tool-group:has(.free-mode, .grid-mode),
+    .layer-tools .home-tool-group[aria-label='영역 겹침 순서'] {
         display: none;
     }
     .free-grid .region-resize {
@@ -618,6 +655,8 @@
     color: #a02c0b;
 }
 .region-restore {
+    width: 108px;
+    min-height: 32px;
     padding: 6px;
     font: inherit;
     background: white;
@@ -776,7 +815,9 @@
     }
 }
 @media (max-width: 980px) {
-    .home-tools .range-toggle {
+    .home-tools .range-toggle,
+    .home-tools .margin-toggle,
+    .home-tools .margin-fields {
         display: none;
     }
 }
@@ -792,5 +833,60 @@
     }
     .region-body.home .home-list-heading h2 {
         font-size: 16px;
+    }
+}
+
+/* 사용자가 여백을 지정한 PC 배치에서만 중앙 본문 폭을 덮어쓴다. */
+@media (min-width: 981px) {
+    .home-grid.custom-margins {
+        --left-space: min(var(--margin-left), calc(var(--page-width, 100vw) * 0.35));
+        --right-space: min(var(--margin-right), calc(var(--page-width, 100vw) * 0.35));
+        width: calc(var(--page-width, 100vw) - var(--left-space) - var(--right-space));
+        margin-inline: calc(50% - var(--page-width, 100vw) / 2 + var(--left-space))
+            calc(50% - var(--page-width, 100vw) / 2 + var(--right-space));
+    }
+    .home-grid.custom-margins .region-resize[data-edge$='e'] {
+        right: max(-6px, calc(0px - var(--right-space)));
+    }
+    .home-grid.custom-margins .region-resize[data-edge$='w'] {
+        left: max(-6px, calc(0px - var(--left-space)));
+    }
+    .home-grid.arranging [data-selected] {
+        outline: 2px solid var(--accent);
+        outline-offset: 1px;
+    }
+    .home-tools .margin-toggle[aria-expanded='true'] {
+        border-color: var(--tool-mark);
+        color: var(--tool-mark);
+    }
+    .home-tools .margin-fields {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        align-items: center;
+    }
+    .home-tools .margin-fields label {
+        display: flex;
+        gap: 5px;
+        align-items: center;
+        margin: 0;
+        font: inherit;
+        color: inherit;
+    }
+    .home-tools .margin-fields input[type='number'] {
+        width: 66px;
+        min-width: 0;
+        padding: 4px;
+        margin: 0;
+        color: var(--tool-ink);
+        background: white;
+        font: inherit;
+    }
+    .home-tools .home-tool-group:has(.margin-fields) {
+        flex-wrap: wrap;
+        flex-basis: 100%;
+        padding: 0;
+        border: 0;
+        margin: 0;
     }
 }

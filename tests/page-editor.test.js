@@ -160,7 +160,7 @@ describe('Gutenberg의 글·사진 저장과 기존 기능 보존', function () 
         assert.deepEqual(item.position, { x: 2500, y: 100, width: 4000 });
     });
 
-    it('기본 영역 사본은 최초 원본을 참조하고 자유 영역은 독립적으로 복제한다', async () => {
+    it('기본 영역은 숨기고 사본은 삭제하며 자유 영역의 상자는 따로 편집한다', async () => {
         const { copyRegion, removeRegion, layerTargets } =
             await import('../client/src/pages/home/regions.mjs');
         const { defaultLayout } = await import('../shared/home-sections.mjs');
@@ -776,5 +776,351 @@ describe('Gutenberg의 글·사진 저장과 기존 기능 보존', function () 
             change(document.blocks[0], { content: '<strong>수정</strong>' }),
         ]);
         assert.doesNotMatch(saved, /clientId|contenteditable|data-ms-|data-wp-|block-editor/);
+    });
+});
+
+describe('공통 캔버스의 상자 자르기', function () {
+    const photo = {
+        kind: 'image',
+        image: 'textbooks',
+        alt: '교재',
+        x: 40,
+        y: 30,
+        width: 1100,
+        height: 361,
+    };
+    it('네 모서리를 바깥으로 끌면 반대편은 고정되고 같은 거리만큼 줄이면 복원된다', async () => {
+        const { resizeBox, resizeHandle } =
+            await import('../client/src/shared/canvas-editor/geometry.mjs');
+        const { canvasWidth, canvasHeight, validateBoxList } =
+            await import('../shared/banner-layout.mjs');
+        for (const corner of ['nw', 'ne', 'sw', 'se']) {
+            const dx = corner.includes('w') ? -160 : 160;
+            const dy = corner.includes('n') ? -100 : 100;
+            const [box] = resizeBox([photo], 0, dx, dy, corner);
+            assert.deepEqual(box, {
+                ...photo,
+                x: Math.min(dx, 0) + 40,
+                y: Math.min(dy, 0) + 30,
+                width: 1260,
+                height: 461,
+            });
+            assert.deepEqual(validateBoxList([box]), [box]);
+            const handle = resizeHandle(box, corner, 0.5);
+            const x = box.x + box.width / 2 + handle.dx;
+            const y = box.y + box.height / 2 + handle.dy;
+            assert.ok(x >= 14 && x <= canvasWidth - 14 && y >= 14 && y <= canvasHeight - 14);
+            assert.deepEqual(resizeBox([box], 0, -dx, -dy, corner), [photo]);
+        }
+    });
+    it('두 배까지 늘릴 수 있고 완전히 사라진 상자와 정수가 아닌 좌표는 거절한다', async () => {
+        const { resizeBox, rotateBox } =
+            await import('../client/src/shared/canvas-editor/geometry.mjs');
+        const { maxWidth, maxHeight, validateBoxList } =
+            await import('../shared/banner-layout.mjs');
+        const [large] = resizeBox([photo], 0, 9000, 9000);
+        assert.deepEqual(large, { ...photo, width: maxWidth, height: maxHeight });
+        const turned = rotateBox(large, 45);
+        assert.equal(turned.width, maxWidth);
+        assert.deepEqual(validateBoxList([turned]), [turned]);
+        for (const invalid of [
+            { x: -photo.width },
+            { y: 421 },
+            { x: 0.2 },
+            { width: maxWidth + 1 },
+            { height: maxHeight + 1 },
+            { x: -170, y: -80, width: 200, height: 16, rotation: -45 },
+        ])
+            assert.throws(() => validateBoxList([{ ...photo, ...invalid }]));
+    });
+    it('경계에서 회전한 사진과 글을 함께 이동해도 두 상자 사이의 간격을 유지한다', async () => {
+        const { moveBoxes } = await import('../client/src/shared/canvas-editor/geometry.mjs');
+        const { validateBoxList } = await import('../shared/banner-layout.mjs');
+        const { textBox } = await import('../client/src/shared/canvas-editor/presets.mjs');
+        const boxes = [{ ...photo, rotation: 35 }, textBox('인사말', 100, 150, 320, 64, 24)];
+        const next = moveBoxes(boxes, [0, 1], -2000, 2400).boxes;
+        assert.deepEqual(validateBoxList(next), next);
+        assert.equal(next[1].x - next[0].x, 60);
+        assert.equal(next[1].y - next[0].y, 120);
+    });
+});
+
+describe('페이지 영역 크기 조절 정렬선', function () {
+    const item = {
+        id: 'boards',
+        width: 6,
+        height: 200,
+        fixed: true,
+        position: { x: 2000, y: 150, width: 4000 },
+    };
+    const start = { item, pageWidth: 1000, height: 200, resize: true };
+
+    it('네 변과 네 모서리는 움직이는 축만 맞추고 Alt를 누르면 해제한다', async () => {
+        const { alignRegion } = await import('../client/src/pages/home/free-position.mjs');
+        for (const edge of ['n', 's', 'w', 'e', 'nw', 'se', 'sw', 'ne']) {
+            const left = edge.includes('w'),
+                top = edge.includes('n');
+            const wide = /[ew]/.test(edge),
+                tall = /[ns]/.test(edge);
+            const targets = { x: [left ? 180 : 620], y: [top ? 130 : 370] };
+            const resize = { ...start, edge, targets };
+            // 19px 이동하면 1px 떨어진 형제 영역의 선까지 맞춘다.
+            const dx = left ? -19 : 19,
+                dy = top ? -19 : 19;
+            const result = alignRegion(resize, dx, dy);
+            assert.equal(result.x, wide ? targets.x[0] : undefined, edge);
+            assert.equal(result.y, tall ? targets.y[0] : undefined, edge);
+            assert.deepEqual(
+                result.item.position,
+                { x: left ? 1800 : 2000, y: top ? 130 : 150, width: wide ? 4200 : 4000 },
+                edge,
+            );
+            assert.equal(result.item.height, tall ? 220 : 200, edge);
+            const free = alignRegion(resize, dx, dy, true);
+            assert.deepEqual([free.x, free.y], [undefined, undefined], edge);
+            assert.equal(free.item.position.width, wide ? 4190 : 4000, edge);
+            assert.equal(free.item.height, tall ? 219 : 200, edge);
+        }
+    });
+
+    it('중심을 맞추고 고정 비율이나 최소 크기 때문에 닿지 않는 선은 숨긴다', async () => {
+        const { alignRegion } = await import('../client/src/pages/home/free-position.mjs');
+        const resize = { ...start, edge: 'se' };
+        const center = alignRegion({ ...resize, targets: { x: [410], y: [260] } }, 19, 19);
+        assert.deepEqual(
+            [center.x, center.y, center.item.position.width, center.item.height],
+            [410, 260, 4200, 220],
+        );
+        const locked = { ...item, fixed: false, height: 0, ratio: [2, 1] };
+        const ratio = alignRegion(
+            { ...resize, item: locked, targets: { x: [620], y: [390] } },
+            19,
+            39,
+        );
+        assert.deepEqual([ratio.x, ratio.y, ratio.item.position.width], [undefined, 390, 4800]);
+        const min = alignRegion({ ...resize, targets: { x: [440], y: [183] } }, -159, -168);
+        assert.deepEqual(
+            [min.x, min.y, min.item.position.width, min.item.height],
+            [undefined, undefined, 2500, 48],
+        );
+    });
+});
+
+describe('메인 영역 복제와 다중 선택 이동', function () {
+    it('기존 배치를 불러와도 기본 영역의 그룹 제한과 자유 영역의 독립 설정을 유지한다', async () => {
+        const { restoreLayout, copyRegion } = await import('../client/src/pages/home/regions.mjs');
+        const { regionOptions } = await import('../shared/region-options.mjs');
+        const banner = { id: 'banners', audience: 'groups', groupIds: [2] };
+        const custom = { id: 'custom-1', boxes: [], audience: 'members', tag: 'aside' };
+        const old = [{ id: 'banners' }, custom, { id: 'custom-2', source: 'banners' }];
+        const restored = restoreLayout(old, [banner]);
+        assert.deepEqual(restored[0], banner);
+        assert.deepEqual(regionOptions(restored[1]), { audience: 'members', tag: 'aside' });
+        assert.deepEqual(regionOptions(restored[2]), regionOptions(banner));
+        const copy = copyRegion(restored[0], 'custom-3');
+        copy.groupIds.push(3);
+        assert.deepEqual(banner.groupIds, [2]);
+        assert.equal(old[0].audience, undefined);
+    });
+
+    it('원본과 사본, 사본의 사본은 배너 글·사진·링크와 자동 넘김을 따로 저장한다', async () => {
+        const { copyRegion, homeRequest } = await import('../client/src/pages/home/regions.mjs');
+        const { defaultLayout, defaultSections } = await import('../shared/home-sections.mjs');
+        const { textBox } = await import('../client/src/shared/canvas-editor/presets.mjs');
+        const sections = structuredClone(defaultSections);
+        const banner = sections.banners[0];
+        banner.boxes = [
+            textBox('겨울 수업', 40, 40, 360, 60, 32),
+            { ...textBox(banner.button, 40, 150, 240, 50, 20), kind: 'button' },
+            {
+                kind: 'image',
+                image: '/wp-content/uploads/notice.jpg',
+                alt: '수업',
+                x: 600,
+                y: 40,
+                width: 400,
+                height: 300,
+                link: { to: '/courses', newTab: false },
+            },
+        ];
+        const first = copyRegion(defaultLayout[0], 'custom-1', sections);
+        banner.boxes[0].text = '봄 수업';
+        first.data.autoPlay = false;
+        first.data.banners[0].boxes[2].link.to = '/boards';
+        const second = copyRegion(first, 'custom-2', sections);
+        first.data.banners[0].boxes[2].image = '/wp-content/uploads/spring.jpg';
+        second.data.banners[0].boxes[0].text = '여름 수업';
+        const request = homeRequest({ ...sections, layout: [...defaultLayout, first, second] }, 1);
+        const saved = JSON.parse(request.content);
+        const copies = saved.layout.slice(-2).map((r) => r.data);
+        const all = [saved, ...copies];
+        const boxes = all.map((s) => s.banners[0].boxes);
+        assert.deepEqual(
+            boxes.map((b) => b[0].text),
+            ['봄 수업', '겨울 수업', '여름 수업'],
+        );
+        assert.deepEqual(
+            boxes.map((b) => b[2].link.to),
+            ['/courses', '/boards', '/boards'],
+        );
+        assert.equal(boxes[2][2].image, '/wp-content/uploads/notice.jpg');
+        assert.deepEqual(
+            all.map((s) => s.autoPlay),
+            [true, false, false],
+        );
+    });
+
+    it('기존 공유형 바로가기·강좌·공지 사본도 원본 설정이 바뀌기 전에 분리한다', async () => {
+        const { separateCopies, copyRegion } = await import('../client/src/pages/home/regions.mjs');
+        const { defaultSections } = await import('../shared/home-sections.mjs');
+        const sections = structuredClone(defaultSections);
+        const old = ['shortcuts', 'courses', 'boards'].map((source, i) => ({
+            id: 'custom-' + (i + 1),
+            source,
+            width: 6,
+            height: 0,
+        }));
+        const [links, courses, boards] = separateCopies(old, sections);
+        sections.shortcuts[0].label = '원본 수정';
+        assert.equal(links.data.shortcuts[0].label, defaultSections.shortcuts[0].label);
+        const newLinks = copyRegion(links, 'custom-4', sections);
+        newLinks.data.shortcuts[0].text = '새 사본 설명';
+        assert.equal(links.data.shortcuts[0].text, defaultSections.shortcuts[0].text);
+        for (const copy of [courses, boards]) {
+            const key = copy.source;
+            const second = copyRegion(copy, 'custom-5', sections);
+            sections[key].title = '원본 제목';
+            copy.data[key].limit = 1;
+            assert.deepEqual(second.data[key], defaultSections[key]);
+            assert.equal(copy.data[key].title, defaultSections[key].title);
+            assert.equal(sections[key].limit, defaultSections[key].limit);
+        }
+        assert.ok(old.every((item) => !item.data));
+    });
+
+    it('여러 영역을 함께 움직일 때 어느 쪽이 먼저 경계에 닿아도 간격과 크기를 유지한다', async () => {
+        const { groupShift, shifted } = await import('../client/src/pages/home/regions.mjs');
+        const { maxRegionTop, regionScale } = await import('../shared/home-sections.mjs');
+        const group = [
+            { id: 'courses', position: { x: 1000, y: 180, width: 3000 } },
+            { id: 'boards', position: { x: 5000, y: 40, width: 4000 } },
+        ];
+        const original = structuredClone(group);
+        for (const [dx, dy, x, y] of [
+            [50, -10, 50, -10],
+            [-regionScale, -maxRegionTop, -1000, -40],
+            [regionScale, maxRegionTop, 1000, maxRegionTop - 180],
+        ]) {
+            const offset = groupShift(group, dx, dy);
+            assert.deepEqual(offset, { x, y });
+            const [a, b] = group.map((item) => shifted(item, offset).position);
+            assert.deepEqual([b.x - a.x, b.y - a.y, a.width, b.width], [4000, -140, 3000, 4000]);
+        }
+        assert.deepEqual(group, original);
+    });
+});
+
+describe('영역 추가 템플릿', function () {
+    it('참고한 시안마다 출처와 배치 설명이 있고 공개할 상자에는 출처를 넣지 않는다', async () => {
+        const { templates } = await import('../client/src/shared/region-templates/catalog.mjs');
+        const original = (await import('../client/src/shared/region-templates/original.mjs'))
+            .default;
+        const urls = new Set();
+        for (const { name, reference, boxes } of templates.filter((t) => !original.includes(t))) {
+            assert.ok(reference?.title.trim() && reference.note.trim(), name);
+            const url = new URL(reference.url);
+            assert.equal(url.protocol, 'https:', name);
+            assert.ok(!url.username && !url.password, name);
+            assert.ok(!urls.has(url.href), name);
+            urls.add(url.href);
+            assert.ok(!JSON.stringify(boxes).includes(reference.url), name);
+        }
+        assert.ok(urls.size > 0);
+    });
+
+    it('그림과 문구를 바꾸거나 상자를 조금 옮긴 배치를 중복 등록하지 않는다', async () => {
+        const { templates } = await import('../client/src/shared/region-templates/catalog.mjs');
+        // 색·문구·이미지 파일·회전·쌓임 순서를 제외하고 상자의 자리와 크기만 비교한다.
+        function signature(boxes, unit) {
+            return boxes
+                .map(({ x, y, width, height }) =>
+                    [x, y, width, height].map((v) => Math.round(v / unit)).join(','),
+                )
+                .sort()
+                .join('|');
+        }
+        for (const unit of [1, 80]) {
+            const layouts = new Map();
+            const textLayouts = new Map();
+            for (const { name, boxes } of templates) {
+                const layout = signature(boxes, unit);
+                const text = signature(
+                    boxes.filter((b) => b.kind === 'text'),
+                    unit,
+                );
+                assert.ok(!layouts.has(layout), name + ' / ' + layouts.get(layout));
+                assert.ok(!textLayouts.has(text), name + ' / ' + textLayouts.get(text));
+                layouts.set(layout, name);
+                textLayouts.set(text, name);
+            }
+        }
+    });
+
+    it('모든 분류의 예시를 실제 영역·보관함·캔버스 형식으로 저장할 수 있다', async () => {
+        const { templates, categories } =
+            await import('../client/src/shared/region-templates/catalog.mjs');
+        const { defaultLayout, defaultSections, validateSections } =
+            await import('../shared/home-sections.mjs');
+        const { validateLibrary } = await import('../shared/editor-library.mjs');
+        const { canvasPayload } = await import('../shared/page-canvas.mjs');
+        assert.equal(new Set(templates.map((e) => e.name)).size, templates.length);
+        for (const key of Object.keys(categories))
+            assert.ok(templates.filter((t) => t.category === key).length >= 50, categories[key]);
+        for (const { name, boxes, category } of templates) {
+            assert.ok(Object.hasOwn(categories, category));
+            assert.deepEqual(JSON.parse(decodeURIComponent(canvasPayload(boxes))), boxes);
+            const layout = [
+                ...defaultLayout,
+                { id: 'custom-1', width: 12, height: 0, label: name, boxes },
+            ];
+            assert.deepEqual(
+                validateSections({ ...defaultSections, layout }).layout.at(-1).boxes,
+                boxes,
+            );
+            assert.deepEqual(
+                validateLibrary({ frames: [{ name, boxes }], layouts: [] }).frames[0].boxes,
+                boxes,
+            );
+        }
+    });
+    it('그림 파일이 존재하고, 단색 면에는 6자리 색상 코드만 허용한다', async () => {
+        const { templates } = await import('../client/src/shared/region-templates/catalog.mjs');
+        const { panelColor, isPresetImage } = await import('../shared/banner-layout.mjs');
+        const { validateCanvasBoxes } = await import('../shared/page-canvas.mjs');
+        const fs = require('node:fs');
+        const path = require('node:path');
+        const images = templates.flatMap((t) => t.boxes.filter((b) => b.kind === 'image'));
+        for (const { image } of images) {
+            assert.ok(isPresetImage(image));
+            if (!panelColor(image) && !['textbooks', 'questions'].includes(image))
+                assert.ok(
+                    fs.existsSync(
+                        path.resolve(__dirname, '../client/src/assets/templates', image + '.svg'),
+                    ),
+                    image,
+                );
+        }
+        assert.equal(panelColor('solid:#cCe125'), '#cCe125');
+        for (const image of [
+            'solid:red',
+            'solid:#fff',
+            'solid:#11223344',
+            'solid:#12zz00',
+            'solid:#111111;',
+            '../books',
+            'books.svg',
+        ]) {
+            assert.throws(() => validateCanvasBoxes([{ ...images[0], image }]));
+        }
     });
 });

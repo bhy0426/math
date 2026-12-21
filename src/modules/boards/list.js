@@ -46,6 +46,11 @@ async function list(query) {
                 limit: limit + 1,
                 transaction,
             });
+            // 이 쪽의 첫 공지부터 마지막 공지까지의 개수가 곧 첫 공지의 순서 번호다.
+            const startNumber = await Board.count({
+                where: { [Op.and]: filters },
+                transaction,
+            });
             const boards = rows.slice(0, limit);
             const hasNext = rows.length > limit;
             return {
@@ -55,6 +60,7 @@ async function list(query) {
                     limit,
                     count: boards.length,
                     hasNext,
+                    startNumber,
                     nextCursor: hasNext ? nextCursor(boards.at(-1), pinOrder) : null,
                     ...(restarted && { restarted: true }),
                 },

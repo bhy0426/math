@@ -4,6 +4,7 @@ import { useAuth } from '../shared/auth';
 import { api } from '../shared/api';
 import { useAction, usePagedResource, useResource } from '../shared/hooks';
 import { DeleteButton, Field, Form, Page, Pagination } from '../shared/components';
+import orderNumber from '../shared/orderNumber';
 
 export default function InfoPage() {
     const { user } = useAuth();
@@ -76,9 +77,11 @@ function Questions({ user }) {
                         </tr>
                     </thead>
                     <tbody>
-                        {list.data?.questions.map((question) => (
+                        {list.data?.questions.map((question, index) => (
                             <tr key={question.id}>
-                                <td className="table-number">{question.id}</td>
+                                <td className="table-number">
+                                    {orderNumber(list.data.pagination, index)}
+                                </td>
                                 <td className="table-title">
                                     <button
                                         type="button"

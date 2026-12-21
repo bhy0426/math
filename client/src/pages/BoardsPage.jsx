@@ -73,9 +73,11 @@ export default function BoardsPage() {
                             </tr>
                         </thead>
                         <tbody>
-                            {list.data?.boards.map((board) => (
+                            {list.data?.boards.map((board, index) => (
                                 <tr key={board.id}>
-                                    <td className="table-number">{board.id}</td>
+                                    <td className="table-number">
+                                        {list.data.pagination.startNumber - index}
+                                    </td>
                                     <td className="table-title">
                                         <button
                                             type="button"

@@ -30,12 +30,18 @@ export default function SectionEditor({
     const [error, setError] = useState('');
     const changed = JSON.stringify(original.sections) !== JSON.stringify(sections);
     const busy = saving || uploading;
+    const empty = item.boxes?.length === 0;
     const saveButton = useRef(null);
     useEffect(() => listenEditorSave(saveButton), []);
     useEditingGuard(changed, busy);
-    const value = sections[area];
+    const fields = item.data ?? sections;
+    const value = fields[area];
+    function setFields(next) {
+        if (item.data) changeRegion({ ...item, data: next });
+        else onChange(next);
+    }
     function update(next) {
-        onChange({ ...sections, [area]: next });
+        setFields({ ...fields, [area]: next });
     }
     function changeRegion(next) {
         onChange(replaceRegion(sections, next));
@@ -56,7 +62,7 @@ export default function SectionEditor({
 
     async function save(event) {
         event.preventDefault();
-        if (busy || !changed) return;
+        if (busy || !changed || empty) return;
         setSaving(true);
         setError('');
         try {
@@ -69,15 +75,15 @@ export default function SectionEditor({
     }
 
     if (previewSlide !== null) {
-        const banner = sections.banners[previewSlide];
-        const timed = sections.autoPlay && sections.banners.length > 1 && banner.autoAdvance;
+        const banner = fields.banners?.[previewSlide];
+        const timed = fields.autoPlay && fields.banners.length > 1 && banner.autoAdvance;
         return (
             <div className="section-editor editor-caption">
                 <strong className="admin-caption">관리자 · {label} 미리보기</strong>
                 <span>
                     {area === 'banners' && (
                         <>
-                            {previewSlide + 1} / {sections.banners.length} ·{' '}
+                            {previewSlide + 1} / {fields.banners.length} ·{' '}
                             {timed ? '표시 시간 ' + banner.seconds + '초' : '자동 전환 없음'} ·{' '}
                         </>
                     )}
@@ -114,20 +120,23 @@ export default function SectionEditor({
                     <div className="editor-caption">
                         <strong className="admin-caption">관리자 · {label} 수정 중</strong>
                         <span>
-                            {item.source && '원본과 내용을 공유합니다. '}
-                            {layoutChanged
-                                ? '저장하면 변경한 배치도 함께 공개됩니다.'
-                                : '저장하면 모두에게 적용됩니다.'}
+                            {item.source && '사본만 수정합니다. '}
+                            {layoutChanged && '변경한 배치도 함께 저장됩니다. '}
+                            {item.audience === 'groups'
+                                ? '선택한 그룹에 표시됩니다.'
+                                : item.audience === 'members'
+                                  ? '로그인 회원에게 표시됩니다.'
+                                  : '모든 방문자에게 표시됩니다.'}
                         </span>
-                        <button type="button" onClick={startPreview}>
+                        <button type="button" disabled={empty} onClick={startPreview}>
                             미리보기
                         </button>
                     </div>
                     <FrameOptions item={item} change={changeRegion} />
                     {item.boxes ? null : area === 'banners' ? (
                         <BannerFields
-                            sections={sections}
-                            onChange={onChange}
+                            sections={fields}
+                            onChange={setFields}
                             setUploading={setUploading}
                             slide={slide}
                             setSlide={setSlide}
@@ -162,12 +171,17 @@ export default function SectionEditor({
                             </label>
                         </div>
                     )}
+                    {empty && (
+                        <p role="status">
+                            글이나 사진을 하나 이상 추가하면 미리 보고 저장할 수 있습니다.
+                        </p>
+                    )}
                     {error && <p role="alert">{error}</p>}
                     <div className="editor-actions">
                         <button type="button" onClick={() => onClose(null)}>
                             취소
                         </button>
-                        <button ref={saveButton} type="submit" disabled={!changed}>
+                        <button ref={saveButton} type="submit" disabled={!changed || empty}>
                             {saving ? '저장 중…' : '저장'}
                         </button>
                     </div>

@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { api } from '../../shared/api';
 import { useAuth } from '../../shared/auth';
 import { Field, Form, Pagination } from '../../shared/components';
+import GroupPicker from '../../shared/GroupPicker';
 import { useAction, usePagedResource, useResource } from '../../shared/hooks';
 import StudentChecklist from './StudentChecklist';
 import '../notifications.css';
@@ -130,28 +131,17 @@ function Students({ selected, onChange }) {
 function Groups({ selected, onChange }) {
     const { data, error } = useResource('/manager/groups');
     return (
-        <fieldset className="message-recipients selection-list">
-            <legend>받는 그룹</legend>
-            {!data && <p role="status">{error || '그룹을 불러오는 중…'}</p>}
-            {data?.groups.length === 0 && <p>등록된 그룹이 없습니다.</p>}
-            <div className="selection-grid">
-                {data?.groups.map(({ id, name }) => (
-                    <label key={id}>
-                        <input
-                            type="checkbox"
-                            checked={selected.includes(id)}
-                            onChange={(event) =>
-                                onChange(
-                                    event.target.checked
-                                        ? [...selected, id]
-                                        : selected.filter((value) => value !== id),
-                                )
-                            }
-                        />
-                        {name}
-                    </label>
-                ))}
-            </div>
-        </fieldset>
+        <div className="message-recipients">
+            {data ? (
+                <GroupPicker
+                    label="받는 그룹"
+                    groups={data.groups}
+                    value={selected}
+                    onChange={onChange}
+                />
+            ) : (
+                <p role="status">{error || '그룹을 불러오는 중…'}</p>
+            )}
+        </div>
     );
 }

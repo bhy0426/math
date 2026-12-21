@@ -1,6 +1,7 @@
 const { Op } = require('sequelize');
 const { Course, Lecture, LectureAccess } = require('../../models');
 const { fail, parsePositiveInteger } = require('../../shared/helpers');
+const { streamingEnabled } = require('../streaming/config');
 
 const defaultAccessDays = 30;
 
@@ -77,10 +78,22 @@ async function getLecture(courseId, lectureId, user) {
 // DB에 내부용 열을 추가해도 공개 강의 응답에 자동으로 포함되지 않게 한다.
 function publicLecture(lecture) {
     const { id, course_id, title, description, position, is_published, created_at } = lecture;
+    const youtubeId = lecture.youtube_id;
     let videoStatus = lecture.video_status;
-    if (!lecture.video_file) videoStatus = 'NO_VIDEO';
+    if (youtubeId) videoStatus = 'YOUTUBE';
+    else if (!lecture.video_file || !streamingEnabled()) videoStatus = 'NO_VIDEO';
     else if (!videoStatus || videoStatus === 'NO_VIDEO') videoStatus = 'ORIGINAL';
-    return { id, course_id, title, description, position, is_published, created_at, videoStatus };
+    return {
+        id,
+        course_id,
+        title,
+        description,
+        position,
+        is_published,
+        created_at,
+        youtubeId,
+        videoStatus,
+    };
 }
 
 module.exports = { accessWhere, accessPeriod, getCourse, getLecture, publicLecture };

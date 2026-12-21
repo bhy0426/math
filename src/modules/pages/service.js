@@ -1,8 +1,13 @@
-const { Page, PageImage } = require('../../models');
+const { randomUUID } = require('node:crypto');
+const { Page, PageImage, sequelize } = require('../../models');
 const { fail, parseRequiredText } = require('../../shared/helpers');
 const { renderPageHtml, validatePageContent } = require('./content');
+const { visibleSections, validateRegionGroups, coursePreviewLimit } = require('./home-audience');
+const { publicCoursePreview } = require('../courses/service');
 const {
+    defaultLayout,
     defaultSections,
+    isIntroCopy,
     validateLayout,
     validateSections,
 } = require('../../../shared/home-sections.mjs');
@@ -43,19 +48,41 @@ const pageTitles = {
     register: '회원가입',
 };
 
-function requirePageSlug(slug) {
+async function readHome(viewer) {
+    const page = await Page.findByPk(sectionsSlug, {
+        attributes: ['content', 'status', 'revision'],
+    });
+    if (!page) return { sections: defaultSections, revision: 0 };
+    if (page.status !== 'publish') fail(404, '공개된 페이지가 없습니다.');
+    const saved = validateSections(JSON.parse(page.content));
+    return { sections: await visibleSections(saved, viewer), revision: page.revision };
+}
+
+// 학원 안내는 홈에서 따로 불러오므로 본문 주소로 요청해도 같은 표시 조건을 적용한다.
+async function requirePageSlug(slug, viewer = { editor: true }) {
+    if (isIntroCopy(slug) || (slug === 'home' && !viewer.editor)) {
+        const { sections } = await readHome(viewer);
+        const layout = sections.layout ?? defaultLayout;
+        const available = layout.some(
+            (r) => !r.hidden && (r.source ?? r.id) === 'intro' && (r.data?.page ?? 'home') === slug,
+        );
+        if (!available) fail(404, '공개된 페이지가 없습니다.');
+        return;
+    }
     if (!Object.hasOwn(settings, slug) && !Object.hasOwn(pageTitles, slug))
         fail(404, '등록되지 않은 페이지입니다.');
 }
 
-async function publicPage(slug) {
-    requirePageSlug(slug);
+async function publicPage(slug, viewer = {}) {
+    await requirePageSlug(slug, viewer);
     if (settings[slug]?.status === 'private') fail(404, '공개된 페이지가 없습니다.');
     if (slug === sectionsSlug) {
-        const page = await Page.findByPk(slug, { attributes: ['content', 'status', 'revision'] });
-        if (!page) return { sections: defaultSections, revision: 0 };
-        if (page.status !== 'publish') fail(404, '공개된 페이지가 없습니다.');
-        return { sections: validateSections(JSON.parse(page.content)), revision: page.revision };
+        const home = await readHome(viewer);
+        if (!viewer.userId && viewer.preview) {
+            const limit = coursePreviewLimit(home.sections);
+            if (limit > 0) home.coursePreview = await publicCoursePreview(limit);
+        }
+        return home;
     }
     const page = await Page.findOne({
         where: { slug, status: 'publish' },
@@ -66,7 +93,7 @@ async function publicPage(slug) {
 }
 
 async function openEditor(slug) {
-    requirePageSlug(slug);
+    await requirePageSlug(slug);
     const page = await Page.findByPk(slug, {
         attributes: ['slug', 'title', 'content', 'status', 'revision'],
         raw: true,
@@ -119,19 +146,58 @@ async function sectionContent(content, previous) {
         const next = validateSections(value);
         // 예전 편집기에서 배너 등만 저장해도 기존 영역 배치는 유지한다.
         if (!next.layout && previous) {
-            const { layout } = JSON.parse(previous);
+            const { layout, margins, headerScroll } = JSON.parse(previous);
             if (layout) next.layout = validateLayout(layout);
+            if (margins && !next.margins) next.margins = margins;
+            if (headerScroll && !next.headerScroll) next.headerScroll = headerScroll;
         }
         return next;
     });
-    await validateImages([...sections.banners, ...(sections.layout ?? [])]);
+    const layout = sections.layout ?? [];
+    await validateRegionGroups(layout, previous);
+    const pages = layout.map((item) => item.data?.page).filter(Boolean);
+    if (pages.length && (await Page.count({ where: { slug: pages } })) !== pages.length)
+        fail(400, '학원 안내 사본을 찾을 수 없습니다.');
+    await validateImages([...sections.banners, ...regionImages(layout)]);
     return JSON.stringify(sections);
+}
+
+function regionImages(regions) {
+    return regions.flatMap((region) => region.data?.banners ?? [region]);
+}
+
+// 안내 본문은 원문과 정제한 HTML, 게시 상태까지 따로 보관한다.
+// 배치 저장이 실패하면 새 본문도 함께 취소한다.
+async function saveIntroCopies(page, current, sections) {
+    const copies = sections.layout.filter((r) => r.data?.from);
+    await sequelize.transaction(async (transaction) => {
+        for (const region of copies) {
+            const { from } = region.data;
+            const original = await Page.findByPk(from, { transaction, raw: true });
+            if (!original && from !== 'home') fail(400, '학원 안내 원본을 찾을 수 없습니다.');
+            const slug = 'home-' + randomUUID().replaceAll('-', '');
+            await Page.create(
+                {
+                    slug,
+                    title: original?.title ?? pageTitles.home,
+                    content: original?.content ?? '',
+                    html: original?.html ?? '',
+                    status: original?.status ?? 'draft',
+                    revision: 1,
+                },
+                { transaction },
+            );
+            region.data = { page: slug };
+        }
+        page.content = JSON.stringify(sections);
+        await writePage({ ...page, html: '' }, current, transaction);
+    });
 }
 
 async function libraryContent(content) {
     const library = parseSettings(libraryTitle, content, validateLibrary);
     const regions = library.layouts.flatMap(({ layout }) => layout);
-    await validateImages([...regions, ...library.frames]);
+    await validateImages([...regionImages(regions), ...library.frames]);
     return JSON.stringify(library);
 }
 
@@ -143,7 +209,7 @@ function stalePage() {
 }
 
 async function savePage(slug, body) {
-    requirePageSlug(slug);
+    await requirePageSlug(slug);
     const { content, revision, status } = body;
     const title = parseRequiredText(body.title, '페이지 제목', 255);
     if (
@@ -170,20 +236,22 @@ async function savePage(slug, body) {
         await validateImages(canvases);
     }
 
-    await writePage({ ...page, html }, current);
+    const sections = slug === sectionsSlug ? JSON.parse(page.content) : null;
+    if (sections?.layout?.some((r) => r.data?.from)) await saveIntroCopies(page, current, sections);
+    else await writePage({ ...page, html }, current);
     return page;
 }
 
 // 확인한 버전이 아직 같을 때만 저장한다. 처음 두 관리자가 동시에 생성해도 한 명만 성공한다.
-async function writePage(values, current) {
+async function writePage(values, current, transaction) {
     if (current) {
         const where = { slug: values.slug, revision: current.revision };
-        const [changed] = await Page.update(values, { where });
+        const [changed] = await Page.update(values, { where, transaction });
         if (!changed) stalePage();
         return;
     }
     try {
-        await Page.create(values);
+        await Page.create(values, { transaction });
     } catch (error) {
         if (error.name === 'SequelizeUniqueConstraintError') stalePage();
         throw error;

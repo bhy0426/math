@@ -4,6 +4,9 @@ import {
     canvasHeight,
     minWidth,
     minHeight,
+    maxWidth,
+    maxHeight,
+    positionLimits,
     boxBounds,
 } from '../../../../shared/banner-layout.mjs';
 
@@ -13,84 +16,43 @@ const axes = {
 };
 const clamp = (n, min, max) => Math.max(min, Math.min(max, Math.round(n)));
 
-// x, y는 회전 전 상자의 위치다. 실제로 보이는 네 모서리가 모두 들어갈 좌표만 허용한다.
-export function positionLimits(box) {
-    const frame = boxBounds(box);
-    const left = Math.ceil((frame.width - box.width) / 2 - 1e-8);
-    const top = Math.ceil((frame.height - box.height) / 2 - 1e-8);
-    return {
-        left,
-        top,
-        right: canvasWidth - box.width - left,
-        bottom: canvasHeight - box.height - top,
-    };
-}
-
+// 두 축을 차례로 제한해 회전 모서리의 일부라도 영역에 남도록 한다.
 function contain(box) {
-    const { left, top, right, bottom } = positionLimits(box);
-    return { ...box, x: clamp(box.x, left, right), y: clamp(box.y, top, bottom) };
-}
-
-// 회전한 상자가 작업 영역보다 큰 경우에만 비율을 줄인다. 드래그 도중에는 원래 크기에서 다시 계산한다.
-function fitSize(box) {
-    let { width, height } = box;
-    let limits = positionLimits(box);
-    while (limits.left > limits.right || limits.top > limits.bottom) {
-        const frame = boxBounds({ ...box, width, height });
-        const factor = Math.min((canvasWidth - 1) / frame.width, (canvasHeight - 1) / frame.height);
-        width = Math.max(minWidth, Math.floor(width * factor));
-        height = Math.max(minHeight, Math.floor(height * factor));
-        limits = positionLimits({ ...box, width, height });
-    }
-    return { width, height };
+    const { left, right } = positionLimits(box);
+    const x = clamp(box.x, left, right);
+    const { top, bottom } = positionLimits({ ...box, x });
+    return { ...box, x, y: clamp(box.y, top, bottom) };
 }
 
 export function rotateBox(box, rotation) {
-    const changed = { ...box, rotation };
-    const { width, height } = fitSize(changed);
-    return contain({
-        ...changed,
-        width,
-        height,
-        x: box.x + (box.width - width) / 2,
-        y: box.y + (box.height - height) / 2,
-    });
+    return contain({ ...box, rotation });
 }
 
-// 회전된 상자에서 끈 거리를 상자 자체의 가로·세로 방향으로 변환한다.
-function resize(box, dx, dy) {
+// 마우스 이동량을 상자의 두 축으로 변환하고 반대편 꼭짓점을 고정한다.
+function resize(box, dx, dy, corner) {
     const angle = ((box.rotation || 0) * Math.PI) / 180;
     const c = Math.cos(angle),
         s = Math.sin(angle);
-    const width = clamp(box.width + c * dx + s * dy, minWidth, canvasWidth);
-    const height = clamp(box.height - s * dx + c * dy, minHeight, canvasHeight);
-    if (!box.rotation)
-        return {
-            ...box,
-            width: Math.min(width, canvasWidth - box.x),
-            height: Math.min(height, canvasHeight - box.y),
-        };
-    const size = fitSize({ ...box, width, height });
-    const dw = (size.width - box.width) / 2,
-        dh = (size.height - box.height) / 2;
+    const side = corner.includes('w') ? -1 : 1;
+    const end = corner.includes('n') ? -1 : 1;
+    const width = clamp(box.width + side * (c * dx + s * dy), minWidth, maxWidth);
+    const height = clamp(box.height + end * (c * dy - s * dx), minHeight, maxHeight);
+    const dw = (width - box.width) / 2,
+        dh = (height - box.height) / 2;
     return contain({
         ...box,
-        ...size,
-        x: box.x + (c - 1) * dw - s * dh,
-        y: box.y + s * dw + (c - 1) * dh,
+        width,
+        height,
+        x: box.x + c * side * dw - s * end * dh - dw,
+        y: box.y + s * side * dw + c * end * dh - dh,
     });
 }
 
-export function resizeBox(boxes, index, dx, dy) {
-    return boxes.map((box, i) => (i === index ? resize(box, dx, dy) : box));
+export function resizeBox(boxes, index, dx, dy, corner = 'se') {
+    return boxes.map((box, i) => (i === index ? resize(box, dx, dy, corner) : box));
 }
 
 export function updateBox(box, patch) {
-    if ('rotation' in patch) return rotateBox(box, patch.rotation);
-    if ('width' in patch || 'height' in patch) {
-        const size = fitSize({ ...box, ...patch });
-        return contain({ ...box, ...size });
-    }
     return contain({ ...box, ...patch });
 }
 
@@ -118,7 +80,7 @@ export function alignBoxes(boxes, selected, axis, edge) {
     });
 }
 
-function movement(frames, selected, axis, step, tolerance) {
+function movement(boxes, frames, selected, axis, step, tolerance) {
     const { limit } = axes[axis];
     const moving = bounds(
         selected.map((i) => frames[i]),
@@ -128,21 +90,46 @@ function movement(frames, selected, axis, step, tolerance) {
     frames.forEach((frame, i) => {
         if (!selected.includes(i)) targets.push(...bounds([frame], axis));
     });
-    const min = Math.ceil(-moving[0] - 1e-8),
-        max = Math.floor(limit - moving[2] + 1e-8);
+    // 여러 상자는 같은 거리만 이동해 선택 묶음의 간격을 보존한다.
+    const [start, end] = axis === 'x' ? ['left', 'right'] : ['top', 'bottom'];
+    let min = -Infinity,
+        max = Infinity;
+    for (const i of selected) {
+        const box = boxes[i],
+            limits = positionLimits(box);
+        min = Math.max(min, limits[start] - box[axis]);
+        max = Math.min(max, limits[end] - box[axis]);
+    }
     return snapAxis(moving, targets, step, tolerance, min, max);
 }
 
 export function moveBoxes(boxes, selected, dx, dy, tolerance = 0) {
     const frames = boxes.map(boxBounds);
-    const x = movement(frames, selected, 'x', dx, tolerance);
-    const y = movement(frames, selected, 'y', dy, tolerance);
+    const x = movement(boxes, frames, selected, 'x', dx, tolerance);
+    const next = boxes.map((box, i) =>
+        selected.includes(i) ? { ...box, x: box.x + x.shift } : box,
+    );
+    const y = movement(next, frames, selected, 'y', dy, tolerance);
     return {
-        boxes: boxes.map((box, i) =>
-            selected.includes(i) ? { ...box, x: box.x + x.shift, y: box.y + y.shift } : box,
-        ),
+        boxes: next.map((box, i) => (selected.includes(i) ? { ...box, y: box.y + y.shift } : box)),
         guides: { x: x.guide, y: y.guide },
     };
+}
+
+// 잘린 모서리의 손잡이는 작업 영역 가장자리에 남겨 다시 줄일 수 있게 한다.
+export function resizeHandle(box, corner, scale) {
+    const angle = ((box.rotation || 0) * Math.PI) / 180;
+    const c = Math.cos(angle),
+        s = Math.sin(angle);
+    const radius = 7 / scale;
+    const cx = box.x + box.width / 2,
+        cy = box.y + box.height / 2;
+    // 축소 화면에서도 네 손잡이가 상자 가운데를 덮지 않게 한다.
+    const u = (corner.includes('w') ? -1 : 1) * Math.max(box.width / 2, 12 / scale);
+    const v = (corner.includes('n') ? -1 : 1) * Math.max(box.height / 2, 12 / scale);
+    const x = clamp(cx + c * u - s * v, radius, canvasWidth - radius) - cx;
+    const y = clamp(cy + s * u + c * v, radius, canvasHeight - radius) - cy;
+    return { dx: c * x + s * y, dy: c * y - s * x };
 }
 
 // 위쪽 손잡이가 잘릴 때는 반대편으로 옮긴다. 상자가 화면을 채우면 안쪽에 둔다.

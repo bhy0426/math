@@ -18,10 +18,11 @@ async function getQuestion(questionId, user, options) {
 }
 async function list(user, query = {}) {
     const where = user.canManage ? {} : { [Op.or]: [{ is_private: false }, { user_id: user.id }] };
-    return listPage(Question, 'questions', query, { where, order: [['id', 'DESC']] }, [
-        'id',
-        'title',
-    ]);
+    const options = { where, order: [['id', 'DESC']] };
+    const result = await listPage(Question, 'questions', query, options, ['id', 'title']);
+    // 화면에서 순서 번호를 매길 수 있도록 볼 수 있는 질문의 전체 개수를 함께 보낸다.
+    if (result.pagination) result.pagination.total = await Question.count({ where });
+    return result;
 }
 async function create(body, user) {
     const question = await Question.create({

@@ -8,14 +8,21 @@ import {
     maxButtonLength,
     imageFit,
     isPresetImage,
+    panelColor,
 } from '../../../../shared/banner-layout.mjs';
 
-import { rotationHandle } from './geometry.mjs';
+import { resizeHandle, rotationHandle } from './geometry.mjs';
 import textbooks from '../../assets/site/textbooks.webp';
 import questions from '../../assets/site/questions.webp';
 import './canvas-view.css';
 
 const photos = { textbooks, questions };
+const art = import.meta.glob('../../assets/templates/*.svg', {
+    eager: true,
+    query: '?url&no-inline',
+    import: 'default',
+});
+for (const [path, url] of Object.entries(art)) photos[path.split('/').pop().slice(0, -4)] = url;
 
 const fonts = {
     sans: 'inherit',
@@ -97,6 +104,7 @@ function CanvasBox({ box, index, controls, scale, link, pause, defaultTarget }) 
     const photo = box.kind === 'image';
     const preset = photo && isPresetImage(box.image);
     const fit = photo && imageFit(box);
+    const fill = photo && panelColor(box.image);
     const inherited = box.link === undefined;
     const showArrow = button && (inherited ? defaultTarget : box.link?.to);
     // #courses 등은 다른 페이지에서도 메인 화면의 같은 위치를 가리킨다.
@@ -177,7 +185,9 @@ function CanvasBox({ box, index, controls, scale, link, pause, defaultTarget }) 
             onPointerDown={controls && ((e) => controls.begin(e, index, scale))}
             onDoubleClick={controls && (() => controls.edit(index))}
         >
-            {photo ? (
+            {fill ? (
+                <span aria-hidden="true" style={{ height: '100%', backgroundColor: fill }} />
+            ) : photo ? (
                 <img
                     src={preset ? photos[box.image] : box.image}
                     style={{
@@ -220,15 +230,29 @@ function CanvasBox({ box, index, controls, scale, link, pause, defaultTarget }) 
             {picked && !writing && controls.selected.length === 1 && (
                 <>
                     <RotationHandle box={box} scale={scale} />
-                    <span
-                        className="box-resize"
-                        title="크기 조절"
-                        style={{ transform: 'scale(' + 1 / scale + ')' }}
-                    />
+                    <ResizeHandles box={box} scale={scale} />
                 </>
             )}
         </Tag>
     );
+}
+
+function ResizeHandles({ box, scale }) {
+    return ['se', 'sw', 'ne', 'nw'].map((corner) => {
+        const { dx, dy } = resizeHandle(box, corner, scale);
+        return (
+            <span
+                key={corner}
+                className="box-resize"
+                data-corner={corner}
+                title="크기 조절 · 영역을 넘는 부분은 잘립니다"
+                onDoubleClick={(event) => event.stopPropagation()}
+                style={{
+                    transform: `translate(-50%, -50%) translate(${dx}px, ${dy}px) scale(${1 / scale})`,
+                }}
+            />
+        );
+    });
 }
 
 function RotationHandle({ box, scale }) {

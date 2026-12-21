@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 40">
+<defs><pattern id="bar" width="76" height="40" patternUnits="userSpaceOnUse"><path d="M0 0H76V40H0Z" fill="#ffce24"/><path d="M-19 40L10 0H48L19 40ZM57 40L86 0h38l-29 40Z" fill="#161a22"/></pattern></defs>
+<path fill="url(#bar)" d="M0 0H1180V40H0Z"/>
+</svg>

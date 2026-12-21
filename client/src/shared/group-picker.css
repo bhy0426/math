@@ -1,0 +1,110 @@
+.group-picker {
+    display: grid;
+    width: 100%;
+    min-width: 0;
+    margin: 10px 0;
+    padding: 0;
+    border: 0;
+    gap: 8px;
+    color: #203752;
+    font:
+        500 14px/1.4 Pretendard,
+        sans-serif;
+}
+.group-picker legend {
+    font-weight: 700;
+    padding: 0;
+    margin-bottom: 4px;
+}
+.group-picker small {
+    color: #536880;
+    overflow-wrap: anywhere;
+    font-size: 12px;
+    font-weight: 500;
+}
+.group-picker .group-picker-top {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    min-height: 26px;
+}
+.group-picker .group-picker-top button {
+    margin: 0;
+    padding: 4px;
+    min-height: 26px;
+    border: 0;
+    background: transparent;
+    color: #1255a5;
+    font-size: 13px;
+}
+.group-picker .group-picker-top button:hover {
+    text-decoration: underline;
+}
+.group-picker button.group-picker-missing {
+    margin: 0;
+    color: #943b1e;
+    border-color: #deb394;
+    font-size: 13px;
+}
+.group-picker input[type='search'] {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 7px 10px;
+    border: 1px solid #bdcbd9;
+    border-radius: 3px;
+}
+.group-picker-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(172px, 100%), 1fr));
+    gap: 6px;
+    max-height: 208px;
+    overflow-y: auto;
+}
+.group-picker-list label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 9px;
+    border: 1px solid #cdd8e4;
+    border-radius: 4px;
+    background: white;
+    color: #263e5a;
+    cursor: pointer;
+}
+.group-picker-list label:hover,
+.group-picker-list label:has(:checked) {
+    border-color: #4383ca;
+    background: #f0f6ff;
+    color: #114988;
+}
+.group-picker-list label:has(:checked) {
+    font-weight: 650;
+}
+.group-picker-list label:has(:focus-visible) {
+    outline: 2px solid #1860b8;
+    outline-offset: -2px;
+}
+.group-picker-list label:has(:disabled) {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+.group-picker-list label span {
+    color: inherit;
+    overflow-wrap: anywhere;
+}
+.group-picker-list small {
+    flex: none;
+    margin-left: auto;
+}
+.group-picker-list label input {
+    width: 16px;
+    height: 16px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    flex: none;
+    accent-color: #1255a5;
+}

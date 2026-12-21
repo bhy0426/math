@@ -10,7 +10,7 @@ export default function RegionPicker({ layout, item, select, change }) {
     const visible = layout.filter((region) => !region.hidden);
     const current = visible.indexOf(item);
     const open = mode === 'list';
-    const name = regionName(item);
+    const name = item ? regionName(item) : '선택 안 함';
 
     function choose(id) {
         setMode('closed');
@@ -36,12 +36,12 @@ export default function RegionPicker({ layout, item, select, change }) {
             setMode('closed');
             trigger.current.focus();
         }
-        if (event.key === 'F2' && event.target === trigger.current) setMode('rename');
+        if (item && event.key === 'F2' && event.target === trigger.current) setMode('rename');
         if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
         event.preventDefault();
         const at = visible.findIndex((r) => r.id === event.target.value);
         const step = event.key === 'ArrowDown' ? 1 : -1;
-        const index = open ? (at + step + visible.length) % visible.length : current;
+        const index = open ? (at + step + visible.length) % visible.length : Math.max(0, current);
         setMode('list');
         requestAnimationFrame(() => options.current?.children[index]?.focus());
     }
@@ -87,15 +87,16 @@ export default function RegionPicker({ layout, item, select, change }) {
                 <button
                     type="button"
                     ref={trigger}
-                    value={item.id}
+                    value={item?.id ?? ''}
                     aria-label="영역 선택"
                     aria-haspopup="listbox"
                     aria-expanded={open}
-                    title={name + ' · 더블클릭 또는 F2로 이름 변경'}
+                    title={item ? name + ' · 더블클릭 또는 F2로 이름 변경' : '영역 선택'}
                     onClick={() => setMode(open ? 'closed' : 'list')}
-                    onDoubleClick={() => setMode('rename')}
+                    onDoubleClick={() => item && setMode('rename')}
                 >
-                    {current + 1} · {name}
+                    {item && current + 1 + ' · '}
+                    {name}
                 </button>
             )}
             {open && (
@@ -106,7 +107,7 @@ export default function RegionPicker({ layout, item, select, change }) {
                             role="option"
                             key={region.id}
                             value={region.id}
-                            aria-selected={item.id === region.id}
+                            aria-selected={item?.id === region.id}
                             onClick={() => choose(region.id)}
                         >
                             {index + 1} · {regionName(region)}

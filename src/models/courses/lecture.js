@@ -13,6 +13,8 @@ module.exports = class Lecture extends Model {
                 description: required(DataTypes.TEXT),
                 position: { ...required(DataTypes.INTEGER.UNSIGNED), defaultValue: 1 },
                 is_published: { ...required(DataTypes.BOOLEAN), defaultValue: true },
+                youtube_id: DataTypes.STRING(11), // 유튜브 영상 ID. 있으면 유튜브로 재생한다.
+                // 아래 네 열은 자체 스트리밍(src/modules/streaming)에서만 쓴다.
                 video_file: DataTypes.STRING(80),
                 mime_type: DataTypes.STRING(80),
                 video_status: { ...required(DataTypes.STRING(20)), defaultValue: 'NO_VIDEO' },

@@ -5,10 +5,7 @@ function client(baseUrl) {
         const multipart = body instanceof FormData;
         // Buffer는 영상 조각처럼 바이트 그대로 보낸다.
         const raw = body instanceof Uint8Array;
-        const path =
-            url === '/' || url === '/health' || /^\/auth\/(kakao|google)/.test(url)
-                ? url
-                : '/api' + url;
+        const path = url === '/' || /^\/auth\/(kakao|google)/.test(url) ? url : '/api' + url;
         const response = await fetch(baseUrl() + path, {
             method,
             redirect: 'manual',

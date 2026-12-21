@@ -11,15 +11,11 @@ const MemberField = require('./user/member-field');
 const SocialAccount = require('./auth/social-account');
 const WebSession = require('./auth/web-session');
 const LoginAttempt = require('./auth/login-attempt');
-const PasswordReset = require('./auth/password-reset');
-const SignupCode = require('./auth/signup-code');
 
 // 학원 관리
 const ManagementPolicy = require('./manager/management-policy');
 const Group = require('./manager/group');
 const GroupMember = require('./manager/group-member');
-const Broadcast = require('./manager/broadcast');
-const BroadcastDelivery = require('./manager/broadcast-delivery');
 
 // 강좌·강의
 const Course = require('./courses/course');
@@ -50,8 +46,6 @@ const models = {
     MemberField,
     Group,
     GroupMember,
-    Broadcast,
-    BroadcastDelivery,
     Course,
     Lecture,
     LectureAccess,
@@ -60,8 +54,6 @@ const models = {
     Message,
     Notification,
     Question,
-    PasswordReset,
-    SignupCode,
     Page,
     PageImage,
 };

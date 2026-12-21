@@ -621,11 +621,20 @@ details[open] > summary {
     gap: 24px;
     align-items: start;
 }
-.lecture-watch-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 200px;
-    gap: 24px;
-    align-items: start;
+/* 낮은 화면에서도 영상 전체가 한눈에 들어오도록 높이를 화면의 80%로 제한한다. */
+.page--lecture .video-stage {
+    max-width: calc(80vh * 16 / 9);
+}
+.page--lecture .lecture-information {
+    margin-top: 20px;
+}
+.lecture-information p {
+    white-space: pre-line;
+}
+.lecture-information .lecture-duration {
+    margin-block: 4px 12px;
+    color: #595959;
+    font-size: 14px;
 }
 .lecture-section,
 .video-stage {
@@ -658,8 +667,22 @@ details[open] > summary {
     border-bottom: 1px solid var(--line);
 }
 .lecture-list > li > a {
-    display: block;
+    display: flex;
+    gap: 14px;
+    align-items: center;
     text-decoration: underline;
+    overflow-wrap: anywhere;
+}
+.lecture-thumbnail {
+    display: grid;
+    flex: 0 0 auto;
+    place-items: center;
+    width: 160px;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    color: #595959;
+    background: #eee;
 }
 .lecture-list details {
     margin-top: 14px;
@@ -673,6 +696,13 @@ video {
     max-width: none;
     aspect-ratio: 16 / 9;
     object-fit: contain;
+    background: #111;
+}
+.video-stage iframe {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border: 0;
     background: #111;
 }
 .page-body img {
@@ -710,8 +740,7 @@ dialog {
     .sidebar-title {
         font-size: 15px;
     }
-    .course-detail-layout,
-    .lecture-watch-layout {
+    .course-detail-layout {
         grid-template-columns: 1fr;
     }
 }
@@ -822,5 +851,10 @@ dialog {
     }
     .data-table:has(.table-description) .table-title {
         width: 30%;
+    }
+}
+@media (max-width: 480px) {
+    .lecture-thumbnail {
+        width: 112px;
     }
 }

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 490 382">
+<defs>
+<pattern id="lines" width="50" height="54" patternUnits="userSpaceOnUse"><path d="M0 46h50" stroke="#b5c8ec" stroke-width="1.5"/></pattern>
+<pattern id="metal" width="43" height="70" patternUnits="userSpaceOnUse">
+<circle cx="22" cy="43" r="10" fill="#21335a"/><path d="M22 43V18c0-13-16-13-16 0v5" stroke="#26385a" stroke-width="6" stroke-linecap="round" fill="none"/></pattern>
+</defs>
+<rect x="18" y="36" width="462" height="340" rx="11" fill="#223764"/>
+<rect x="9" y="26" width="462" height="340" rx="11" fill="#fffef6" stroke="#23385c" stroke-width="3"/>
+<path d="M12 65h456v288H12Z" fill="url(#lines)"/>
+<path d="M62 28v335" stroke="#f79d95" stroke-width="2"/>
+<path d="M36 0H448v66H36Z" fill="url(#metal)"/>
+</svg>

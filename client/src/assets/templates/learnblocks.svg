@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 376" fill="none">
+<defs>
+<g id="cube" stroke="#152443" stroke-width="2.6" stroke-linejoin="round">
+<path d="m0 0 55-30 55 30-55 30Z" fill="#a4dbff"/>
+<path d="m0 0 55 30v63L0 63Z" fill="#4471e4"/>
+<path d="M55 30 110 0v63L55 93Z" fill="#192d7b"/>
+</g></defs>
+<ellipse cx="215" cy="309" rx="174" ry="35" fill="#87b4f9" opacity=".3"/>
+<use href="#cube" x="88" y="139"/><use href="#cube" x="143" y="169"/><use href="#cube" x="198" y="199"/>
+<use href="#cube" x="33" y="169"/><use href="#cube" x="88" y="199"/><use href="#cube" x="143" y="229"/>
+<use href="#cube" x="88" y="76"/><use href="#cube" x="143" y="106"/><use href="#cube" x="198" y="136"/>
+<use href="#cube" x="33" y="106"/><use href="#cube" x="88" y="136"/>
+<g stroke="#152443" stroke-width="2.6" stroke-linejoin="round">
+<path d="m302 231 55-30 55 30-55 30Z" fill="#ffdd67"/>
+<path d="m302 231 55 30v63l-55-30Z" fill="#fb9037"/>
+<path d="m357 261 55-30v63l-55 30Z" fill="#da4126"/></g>
+<path d="M216 166h41q83 0 99 23m-3-19 3 19-18-1" stroke="#ed572d" stroke-dasharray="5 6" stroke-width="4" stroke-linecap="round"/></svg>

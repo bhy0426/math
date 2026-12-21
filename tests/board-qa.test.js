@@ -217,6 +217,23 @@ describe('공지·Q&A 저장과 페이지 호환', function () {
         return result.json;
     }
 
+    it('삭제한 공지를 건너뛰지 않는 순서 번호를 쪽마다 이어서 보낸다', async () => {
+        const last = await createBoard('순서 번호 일반 A');
+        const removed = await createBoard('순서 번호 일반 B');
+        await createBoard('순서 번호 일반 C');
+        const pinned = await createBoard('순서 번호 고정', true);
+        await admin('DELETE', '/boards/' + removed.id);
+
+        const first = await loadPage('순서 번호', 'start');
+        assert.equal(first.boards[0].id, pinned.id);
+        assert.equal(first.pagination.startNumber, 3);
+        const second = await loadPage('순서 번호', first.pagination.nextCursor, 2);
+        assert.equal(second.pagination.startNumber, 2);
+        const third = await loadPage('순서 번호', second.pagination.nextCursor, 3);
+        assert.equal(third.boards[0].id, last.id);
+        assert.equal(third.pagination.startNumber, 1);
+    });
+
     it('앞 페이지의 고정 공지를 다른 곳에서 해제하면 첫 페이지로 돌아간다', async () => {
         const pinned = await createBoard('고정 해제 시나리오 고정', true);
         const regular = await createBoard('고정 해제 시나리오 일반');

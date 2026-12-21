@@ -46,6 +46,20 @@ describe('Courses API (/api/courses)', () => {
         }
     });
 
+    it('GET /courses?page= — 삭제·검색·권한을 반영한 전체 개수를 total로 보낸다', async () => {
+        const removed = await Course.create(courseData);
+        await Course.bulkCreate([courseData, courseData]);
+        await admin('DELETE', `/courses/${removed.id}`);
+
+        const second = (await admin('GET', '/courses?page=2&limit=2')).json;
+        assert.equal(second.courses.length, 1);
+        assert.equal(second.pagination.total, 3);
+        const found = (await admin('GET', '/courses?page=1&q=' + encodeURIComponent('심화'))).json;
+        assert.equal(found.pagination.total, 2);
+        assert.equal((await student('GET', '/courses?page=1')).json.pagination.total, 1);
+        assert.equal((await viewer('GET', '/courses?page=1')).json.pagination.total, 0);
+    });
+
     it('[core] GET /courses/:courseId — 허용된 강의가 있는 학생만 강좌 상세를 조회한다', async () => {
         const course = await Course.findByPk(sampleCourseId);
         const result = await student('GET', `/courses/${sampleCourseId}`);

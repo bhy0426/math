@@ -31,6 +31,7 @@ async function migrate() {
             { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'NO_VIDEO' },
         ],
         ['lectures', 'hls_key', { type: DataTypes.CHAR(36) }],
+        ['lectures', 'youtube_id', { type: DataTypes.STRING(11) }],
         [
             'boards',
             'popup_enabled',
@@ -41,15 +42,6 @@ async function migrate() {
         if (!tables.includes(table)) continue;
         const description = await mapping.describeTable(table);
         if (!description[name]) await mapping.addColumn(table, name, definition);
-    }
-    if (tables.includes('signup_codes')) {
-        const { sent_at: sentAt } = await mapping.describeTable('signup_codes');
-        // 첫 발송은 코드를 예약한 뒤 같은 트랜잭션에서 발송 시각을 기록한다.
-        if (sentAt && !sentAt.allowNull)
-            await mapping.changeColumn('signup_codes', 'sent_at', {
-                type: DataTypes.DATE(3),
-                allowNull: true,
-            });
     }
     let duplicateNicknames = 0;
     if (tables.includes('users')) {

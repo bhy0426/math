@@ -83,7 +83,7 @@ export default function BannerFields({ sections, onChange, slide, setSlide, setU
             setMessage(
                 adding
                     ? '사진마다 새 배너를 추가했습니다. 문구와 링크를 확인하세요.'
-                    : '사진을 교체했습니다. 저장하면 공개됩니다.',
+                    : '사진을 교체했습니다. 저장하면 반영됩니다.',
             );
         } catch (error) {
             setMessage(

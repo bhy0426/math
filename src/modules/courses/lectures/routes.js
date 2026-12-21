@@ -1,26 +1,26 @@
 const router = require('express').Router({ mergeParams: true });
 const { requireManagementAccess } = require('../../../middleware/authorize');
-const { uploadVideo } = require('../upload');
-const chunkUpload = require('../chunk-upload');
+const { streamingEnabled } = require('../../streaming/config');
 const service = require('./service');
+
+// 자체 스트리밍을 켠 경우에만 업로드·변환·파일 전송 API를 연결한다.
+// 강의 등록·수정에서 영상 파일을 함께 받는 것도 이때만 가능하다.
+let receiveVideo = (req, res, next) => next();
+if (streamingEnabled()) {
+    receiveVideo = require('../../streaming/upload').uploadVideo;
+    router.use(require('../../streaming/routes'));
+}
 
 router.get('/', async (req, res) =>
     res.json(await service.list(req.params.courseId, req.query, req.user)),
 );
-// 큰 영상은 조각으로 나눠 올린 뒤, 강의 등록·수정 요청에 uploadId를 보낸다.
-router.post('/uploads', requireManagementAccess, async (req, res) =>
-    res.status(201).json(await service.startUpload(req.params.courseId, req.body, req.user)),
-);
-router.put('/uploads/:uploadId/chunks/:index', requireManagementAccess, async (req, res) =>
-    res.json(await chunkUpload.saveChunk(req.params, req, req.user)),
-);
-router.delete('/uploads/:uploadId', requireManagementAccess, async (req, res) =>
-    res.json(await chunkUpload.cancel(req.params, req.user)),
-);
-router.post('/', requireManagementAccess, uploadVideo, async (req, res) =>
+router.post('/', requireManagementAccess, receiveVideo, async (req, res) =>
     res.status(201).json(await service.create(req.params.courseId, req.body, req.file, req.user)),
 );
-router.patch('/:lectureId', requireManagementAccess, uploadVideo, async (req, res) =>
+router.get('/:lectureId', async (req, res) =>
+    res.json(await service.detail(req.params.courseId, req.params.lectureId, req.user)),
+);
+router.patch('/:lectureId', requireManagementAccess, receiveVideo, async (req, res) =>
     res.json(
         await service.edit(req.params.courseId, req.params.lectureId, req.body, req.file, req.user),
     ),
@@ -31,37 +31,5 @@ router.delete('/:lectureId', requireManagementAccess, async (req, res) =>
 router.post('/:lectureId/playback', async (req, res) =>
     res.json(await service.playback(req.params.courseId, req.params.lectureId, req.user)),
 );
-router.post('/:lectureId/convert', requireManagementAccess, async (req, res) =>
-    res
-        .status(202)
-        .json(await service.convert(req.params.courseId, req.params.lectureId, req.user)),
-);
-router.get('/:lectureId/hls/:key/:asset', async (req, res) => {
-    const result = await service.hlsFile(
-        req.params.courseId,
-        req.params.lectureId,
-        req.params.key,
-        req.params.asset,
-        req.user,
-    );
-    res.set('Cache-Control', 'private, no-store').type(result.contentType);
-    res.sendFile(result.filename, { dotfiles: 'allow' });
-});
-router.get('/:lectureId', async (req, res) => {
-    const result = await service.original(
-        req.params.courseId,
-        req.params.lectureId,
-        req.query.info,
-        req.headers.range,
-        req.user,
-    );
-    if (result.json) return res.json(result.json);
-    res.status(result.status).set(result.headers);
-    if (!result.filename) return res.end();
-    const stream = service.openStream(result);
-    stream.on('error', () => res.destroy());
-    res.on('close', () => stream.destroy());
-    stream.pipe(res);
-});
 
 module.exports = router;

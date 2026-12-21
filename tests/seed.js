@@ -11,7 +11,7 @@ const {
     Question,
 } = require('../src/models');
 const { hashPassword } = require('../src/modules/auth/password');
-const { uploadDir } = require('../src/shared/media-files');
+const { uploadDir } = require('../src/modules/streaming/media-files');
 const { ensureDefaults } = require('../scripts/init-db');
 
 async function seedData() {

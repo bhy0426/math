@@ -1,4 +1,5 @@
 import { maxButtonLength, validateBoxes } from './banner-layout.mjs';
+import { optionKeys, regionOptions, validScroll } from './region-options.mjs';
 import { validateCanvasBoxes } from './page-canvas.mjs';
 import {
     bannerDestination,
@@ -31,6 +32,7 @@ export const defaultLayout = [
 const defaultIds = new Set(defaultLayout.map(({ id }) => id));
 const customIds = new Set(Array.from({ length: maxCustomSections }, (_, i) => 'custom-' + (i + 1)));
 const regionKeys = {
+    ...optionKeys,
     id: '',
     label: undefined,
     width: 12,
@@ -41,7 +43,15 @@ const regionKeys = {
     position: undefined,
 };
 const defaultKeys = { ...regionKeys, hidden: false };
-const customKeys = { ...regionKeys, boxes: undefined, source: undefined };
+const customKeys = { ...regionKeys, boxes: undefined, source: undefined, data: undefined };
+export const maxSideMargin = 400;
+export function validateMargins(value) {
+    checkKeys(value, { left: 0, right: 0 });
+    const { left, right } = value;
+    if (![left, right].every((n) => Number.isInteger(n) && n >= 0 && n <= maxSideMargin))
+        throw new Error('좌우 여백은 0~' + maxSideMargin + 'px로 입력하세요.');
+    return { left, right };
+}
 export const listLimits = { courses: 4, boards: 6 };
 export const textLimits = {
     kicker: 26,
@@ -179,7 +189,26 @@ function validatePosition(position) {
     return wide ? { x, y, width, wide: true } : { x, y, width };
 }
 
-// 기본 영역은 숨겨도 원본을 유지한다. 복사본은 기본 영역의 내용만 공유한다.
+// source는 종류만 정한다. 사본의 내용도 원본과 똑같은 검증을 거친다.
+export function isIntroCopy(slug) {
+    return typeof slug === 'string' && /^home-[a-f0-9]{32}$/.test(slug);
+}
+function copyData(source, data) {
+    if (source === 'intro') {
+        checkKeys(data, { page: '', from: '' });
+        const { page, from } = data;
+        if (Object.keys(data).length === 1) {
+            if (isIntroCopy(page)) return { page };
+            if (from === 'home' || isIntroCopy(from)) return { from };
+        }
+        throw new Error('학원 안내 사본의 출처를 확인하세요.');
+    }
+    checkKeys(data, source === 'banners' ? { banners: [], autoPlay: true } : { [source]: null });
+    if (source === 'banners') return validateBanners(data);
+    if (source === 'shortcuts') return { shortcuts: validateShortcuts(data.shortcuts) };
+    return { [source]: list(data[source], listLimits[source]) };
+}
+
 function regionContent(item) {
     if (defaultIds.has(item?.id)) {
         checkKeys(item, defaultKeys);
@@ -192,8 +221,10 @@ function regionContent(item) {
     if (Object.hasOwn(item, 'source')) {
         if (!defaultIds.has(item.source) || Object.hasOwn(item, 'boxes'))
             throw new Error('복사본에는 원본인 기본 영역만 지정하세요.');
-        return { source: item.source };
+        if (!Object.hasOwn(item, 'data')) return { source: item.source };
+        return { source: item.source, data: copyData(item.source, item.data) };
     }
+    if (Object.hasOwn(item, 'data')) throw new Error('자유 영역에는 상자만 추가할 수 있습니다.');
     return { boxes: validateCanvasBoxes(item.boxes) };
 }
 
@@ -235,7 +266,7 @@ function validateRegion(item) {
             throw new Error('사용할 수 없는 영역 프레임입니다.');
         region.frame = frame;
     }
-    return { ...region, ...content };
+    return { ...region, ...content, ...regionOptions(item) };
 }
 
 export function validateLayout(layout) {
@@ -247,6 +278,9 @@ export function validateLayout(layout) {
     const ids = new Set(regions.map((area) => area.id));
     if (ids.size !== regions.length || defaultLayout.some((area) => !ids.has(area.id)))
         throw new Error('중복되거나 누락된 메인 영역을 확인하세요.');
+    const pages = regions.map((r) => r.data?.page).filter(Boolean);
+    if (new Set(pages).size !== pages.length)
+        throw new Error('학원 안내 사본은 각자 다른 페이지를 사용해야 합니다.');
     const positioned = regions.filter((area) => area.position).length;
     if (positioned > 0 && positioned !== regions.length)
         throw new Error('모든 영역에 같은 배치 방식을 사용하세요.');
@@ -257,29 +291,46 @@ export function validateLayout(layout) {
     return regions;
 }
 
-export function validateSections(sections) {
-    checkKeys(sections, { ...defaultSections, layout: undefined });
-    const { banners, autoPlay, shortcuts, courses, boards } = sections;
+function validateBanners({ banners, autoPlay }) {
     if (!Array.isArray(banners) || !banners.length || banners.length > maxBanners)
         throw new Error('배너 개수를 확인하세요.');
     if (typeof autoPlay !== 'boolean') throw new Error('자동 넘김 설정을 확인하세요.');
-    if (!Array.isArray(shortcuts) || shortcuts.length !== defaultShortcuts.length)
-        throw new Error('바로가기 개수를 확인하세요.');
-    const links = shortcuts.map(shortcut);
-    if (new Set(links.map((link) => link.to)).size !== links.length)
-        throw new Error('바로가기는 같은 메뉴를 중복해서 연결할 수 없습니다.');
     return {
         banners: banners.map((item, index) => {
             try {
                 return banner(item);
             } catch (error) {
-                throw new Error(`${index + 1}번 배너 · ${error.message}`);
+                throw new Error(index + 1 + '번 배너 · ' + error.message);
             }
         }),
         autoPlay,
-        shortcuts: links,
-        courses: list(courses, listLimits.courses),
-        boards: list(boards, listLimits.boards),
+    };
+}
+function validateShortcuts(shortcuts) {
+    if (!Array.isArray(shortcuts) || shortcuts.length !== defaultShortcuts.length)
+        throw new Error('바로가기 개수를 확인하세요.');
+    const links = shortcuts.map(shortcut);
+    if (new Set(links.map((link) => link.to)).size !== links.length)
+        throw new Error('바로가기는 같은 메뉴를 중복해서 연결할 수 없습니다.');
+    return links;
+}
+
+export function validateSections(sections) {
+    checkKeys(sections, {
+        ...defaultSections,
+        layout: undefined,
+        margins: undefined,
+        headerScroll: undefined,
+    });
+    return {
+        ...validateBanners(sections),
+        ...(Object.hasOwn(sections, 'headerScroll') && {
+            headerScroll: validScroll(sections.headerScroll),
+        }),
+        shortcuts: validateShortcuts(sections.shortcuts),
+        courses: list(sections.courses, listLimits.courses),
+        boards: list(sections.boards, listLimits.boards),
         ...(Object.hasOwn(sections, 'layout') && { layout: validateLayout(sections.layout) }),
+        ...(Object.hasOwn(sections, 'margins') && { margins: validateMargins(sections.margins) }),
     };
 }

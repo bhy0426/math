@@ -26,7 +26,11 @@ export default function CanvasStudio({
     stageClass = 'canvas-stage',
     renderFrame,
 }) {
-    const [selection, select] = useState(() => (boxes.length ? [0] : []));
+    // 템플릿을 열면 바닥의 배경 대신 첫 문구를 바로 편집할 수 있게 한다.
+    const [selection, select] = useState(() => {
+        const title = boxes.findIndex((box) => box.kind === 'text');
+        return boxes.length ? [Math.max(0, title)] : [];
+    });
     const selected = selection.filter((index) => index < boxes.length);
     const [multiple, setMultiple] = useState(false);
     const [panel, setPanel] = useState('');
@@ -128,7 +132,7 @@ export default function CanvasStudio({
         event.stopPropagation();
         if (event.button !== 0 || busy) return;
         stage.current.focus({ preventScroll: true });
-        const resizing = event.target.classList.contains('box-resize');
+        const resizing = event.target.dataset.corner;
         const rotating = event.target.classList.contains('box-rotate');
         const toggle = multiple || event.shiftKey || event.ctrlKey || event.metaKey;
         if (!resizing && !rotating && toggle) {
@@ -180,7 +184,8 @@ export default function CanvasStudio({
             );
             return;
         }
-        if (start.resizing) return onChange(resizeBox(start.boxes, start.index, dx, dy));
+        if (start.resizing)
+            return onChange(resizeBox(start.boxes, start.index, dx, dy, start.resizing));
         const result = moveBoxes(
             start.boxes,
             start.indices,
@@ -320,13 +325,16 @@ export default function CanvasStudio({
                     onLostPointerCapture={end}
                 >
                     {renderFrame ? renderFrame(canvas) : canvas}
+                    {!boxes.length && !renderFrame && (
+                        <div className="canvas-empty">텍스트 상자나 사진을 추가해 시작하세요.</div>
+                    )}
                 </div>
             </div>
             <div className="studio-help">
                 <b>{selected.length}개 선택</b>
                 <span>
-                    더블클릭으로 문구 수정·사진 교체 · 끌어서 이동 · Shift로 여러 개 선택 · Shift를
-                    누르고 회전하면 15° 단위
+                    더블클릭으로 문구 수정·사진 교체 · 끌어서 이동 · 모서리로 크기 조절 · Ctrl로
+                    여러 개 선택 · Shift를 누르고 회전하면 15° 단위
                 </span>
                 <span>
                     {canvasWidth} × {canvasHeight}

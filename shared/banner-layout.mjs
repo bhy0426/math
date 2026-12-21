@@ -3,6 +3,9 @@ import { bannerDestination, validatePhoto } from './banner-links.mjs';
 // 편집기와 서버 모두 원본 배너 픽셀을 기준으로 위치와 크기를 계산한다.
 export const canvasWidth = 1180;
 export const canvasHeight = 421;
+// 조절 손잡이로 영역을 넘길 수 있지만 아주 큰 렌더링 면적은 허용하지 않는다.
+export const maxWidth = canvasWidth * 2;
+export const maxHeight = canvasHeight * 2;
 export const maxBoxes = 16;
 export const minWidth = 32;
 export const minHeight = 16;
@@ -66,6 +69,57 @@ export function fitsCanvas(box) {
     return x >= 0 && y >= 0 && x + width <= canvasWidth && y + height <= canvasHeight;
 }
 
+// 작업 영역과 상자가 양쪽의 가로·세로 축에서 모두 겹쳐야 한다.
+// 8px 안쪽에서 검사해 완전히 사라지거나 가장자리에 1px만 남는 상자를 막는다.
+const inset = 8;
+export function positionLimits({ x, y, width, height, rotation = 0 }) {
+    const angle = (rotation * Math.PI) / 180;
+    const cos = Math.cos(angle),
+        sin = Math.sin(angle);
+    const frame = boxBounds({ x, y, width, height, rotation });
+    const area = boxBounds({
+        x: 0,
+        y: 0,
+        width: canvasWidth - 2 * inset,
+        height: canvasHeight - 2 * inset,
+        rotation,
+    });
+    const cx = (canvasWidth - width) / 2,
+        cy = (canvasHeight - height) / 2;
+    const reachX = (canvasWidth + frame.width) / 2 - inset;
+    const reachY = (canvasHeight + frame.height) / 2 - inset;
+    const dx = Math.max(-reachX, Math.min(reachX, x - cx));
+    const dy = Math.max(-reachY, Math.min(reachY, y - cy));
+    const horizontal = (width + area.width) / 2;
+    const vertical = (height + area.height) / 2;
+
+    // 회전한 양 축에 각 중심 간 거리를 투영해 허용 구간을 좁힌다.
+    function range(center, reach, offset, c, s, along, across) {
+        let min = -reach,
+            max = reach;
+        for (const [factor, shift, extent] of [
+            [c, s * offset, along],
+            [-s, c * offset, across],
+        ]) {
+            if (Math.abs(factor) < 1e-9) continue;
+            const middle = -shift / factor;
+            const radius = extent / Math.abs(factor);
+            min = Math.max(min, middle - radius);
+            max = Math.min(max, middle + radius);
+        }
+        return [Math.ceil(center + min - 1e-8), Math.floor(center + max + 1e-8)];
+    }
+    const [left, right] = range(cx, reachX, dy, cos, sin, horizontal, vertical);
+    const [top, bottom] = range(cy, reachY, dx, cos, -sin, vertical, horizontal);
+    return { left, right, top, bottom };
+}
+
+function visibleBox(box) {
+    if (fitsCanvas(box)) return true;
+    const { left, right, top, bottom } = positionLimits(box);
+    return box.x >= left && box.x <= right && box.y >= top && box.y <= bottom;
+}
+
 function validateAppearance(box) {
     // 기존 저장본은 선택 속성을 채워 넣지 않고 검사할 때만 기본값을 사용한다.
     const { rotation, borderStyle, borderWidth, borderColor, fillOpacity } = {
@@ -101,9 +155,63 @@ function validateLink(link) {
     bannerDestination(link.to, link.newTab);
 }
 
-// 본문 기본 틀에 포함된 두 사진만 보관함 주소 없이 사용할 수 있다.
+// 템플릿에 넣을 수 있는 로컬 그림과 단색 면만 허용한다. 외부 주소나 SVG 원문은 받지 않는다.
+const presetImages = new Set([
+    'textbooks',
+    'questions',
+    'abacus',
+    'angles',
+    'archway',
+    'areas',
+    'awards',
+    'bell',
+    'books',
+    'brackets',
+    'bubble',
+    'calendarcard',
+    'chalk',
+    'clips',
+    'coach',
+    'compass',
+    'confetti',
+    'dayring',
+    'instructor',
+    'learnblocks',
+    'learncircle',
+    'learnfraction',
+    'learnpythagoras',
+    'lecturer',
+    'mentor',
+    'mesh',
+    'mic',
+    'notepad',
+    'orbit',
+    'parabola',
+    'postmark',
+    'professor',
+    'ridge',
+    'safety',
+    'slate',
+    'slope',
+    'solids',
+    'speaker',
+    'speech',
+    'stationery',
+    'steps',
+    'tangram',
+    'target',
+    'triangle',
+    'tutor',
+    'watch',
+    'winter',
+]);
+
+export function panelColor(image) {
+    return typeof image === 'string' && /^solid:#[a-f0-9]{6}$/i.test(image) ? image.slice(6) : null;
+}
+
 export function isPresetImage(image) {
-    return image === 'textbooks' || image === 'questions';
+    return presetImages.has(image) || !!panelColor(image);
 }
 
 // 표시 방식을 저장하지 않은 예전 사진은 기존 프레임과 같은 방식으로 표시한다.
@@ -174,12 +282,12 @@ function validateBox(box, button) {
     if (
         ![x, y, width, height].every(Number.isInteger) ||
         width < minWidth ||
-        width > canvasWidth ||
+        width > maxWidth ||
         height < minHeight ||
-        height > canvasHeight ||
-        !fitsCanvas(box)
+        height > maxHeight ||
+        !visibleBox(box)
     )
-        throw new Error('상자의 크기와 작업 영역 안의 위치를 확인하세요.');
+        throw new Error('상자 크기는 작업 영역의 두 배까지이며, 일부가 영역 안에 보여야 합니다.');
     if (Object.hasOwn(box, 'link')) validateLink(box.link);
     if (isImage) validateImageBox(box, button === undefined);
     else validateTextBox(box, button);

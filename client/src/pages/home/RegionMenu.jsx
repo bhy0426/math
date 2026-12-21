@@ -1,8 +1,14 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { regionScale } from '../../../../shared/home-sections.mjs';
+import {
+    regionScale,
+    defaultLayout,
+    maxCustomSections,
+} from '../../../../shared/home-sections.mjs';
 import { createPortal } from 'react-dom';
 import {
     copyRegion,
+    groupShift,
+    shifted,
     layerTargets,
     moveRegion,
     nextRegionId,
@@ -81,7 +87,8 @@ export default function useRegionMenu({
     grid,
     layout,
     select,
-    selected,
+    group,
+    sections,
     edit,
     update,
     add,
@@ -94,12 +101,13 @@ export default function useRegionMenu({
     const index = layout.findIndex(({ id }) => id === point?.id);
     const item = layout[index];
     const next = nextRegionId(layout);
+    const multiple = group.length > 1;
 
     function open(event) {
         if (event.target.closest('.region-settings')) return;
         event.preventDefault();
         const id = event.target.closest('[data-region]')?.dataset.region;
-        if (id) select(id);
+        if (!group.some((r) => r.id === id)) select(id);
         setPoint({
             id,
             x: event.clientX,
@@ -111,45 +119,79 @@ export default function useRegionMenu({
                     : undefined,
         });
     }
-    function paste(source, position) {
-        if (!source || !next) return;
-        const copy = copyRegion(source, next);
-        if (!copy.position && layout[0].position)
-            copy.position = { x: 0, y: 0, width: Math.round((copy.width / 12) * regionScale) };
-        if (copy.position) {
-            if (layout[0].position?.wide) copy.position.wide = true;
-            else delete copy.position.wide;
-        }
-        const offset = { y: (source.position?.y ?? 0) + 32 };
-        const placed = layout[0].position ? place(copy, position ?? offset) : copy;
-        if (!layout[0].position) delete placed.position;
-        update([...layout, placed]);
-        select(next);
+    function snapshot(items) {
+        return items.map((item) => copyRegion(item, item.id, sections));
     }
-    function remove(item, cut = false) {
+    function paste(items, position) {
+        if (!items?.length) return;
+        const result = [...layout];
+        const ids = [];
+        const free = !!layout[0].position;
+        const wide = layout[0].position?.wide;
+        const copies = items.map((item) => {
+            const copy = structuredClone(item);
+            if (!free) delete copy.position;
+            else {
+                copy.position ??= {
+                    x: 0,
+                    y: 0,
+                    width: Math.round((copy.width * regionScale) / 12),
+                };
+                if (wide) copy.position.wide = true;
+                else delete copy.position.wide;
+                return place(copy, {});
+            }
+            return copy;
+        });
+        const origin = copies[0].position;
+        const delta =
+            free && copies.length > 1
+                ? groupShift(
+                      copies,
+                      position ? Math.round(position.x - origin.x) : 0,
+                      position ? Math.round(position.y - origin.y) : 32,
+                  )
+                : null;
+        for (const item of copies) {
+            item.id = nextRegionId(result);
+            if (!item.id) return window.alert('복사할 영역 수만큼 빈 자리가 필요합니다.');
+            ids.push(item.id);
+            const placed = delta
+                ? shifted(item, delta)
+                : free
+                  ? place(item, position ?? { y: origin.y + 32 })
+                  : item;
+            result.push(placed);
+        }
+        update(result);
+        select(ids);
+    }
+    function remove(items, cut) {
         const message =
-            item.boxes || item.source
-                ? '이 영역을 삭제할까요?'
-                : '메인에서 이 영역을 숨기시겠어요? 원본은 유지되고 복원할 수 있습니다.';
-        if (cut || window.confirm(message)) {
-            if (cut) copy(item);
-            select(null);
-            update(removeRegion(layout, item));
-        }
+            items.length > 1
+                ? '선택한 ' + items.length + '개 영역을 지울까요? 기본 영역은 복원할 수 있습니다.'
+                : items[0].boxes || items[0].source
+                  ? '이 영역을 삭제할까요?'
+                  : '메인에서 이 영역을 숨기시겠어요? 원본은 유지되고 복원할 수 있습니다.';
+        const remaining = items.reduce(removeRegion, layout);
+        if (cut) {
+            if (remaining.length + items.length > defaultLayout.length + maxCustomSections)
+                return window.alert('붙여넣을 수 있는 자리가 부족합니다.');
+            copy(snapshot(items));
+        } else if (!window.confirm(message)) return;
+        select(null);
+        update(remaining);
     }
-    // 같은 동작을 메뉴와 키보드가 공유한다. 붙여넣기 위치만 우클릭 지점에 맞춘다.
+    // 키보드와 우클릭 메뉴 모두 같은 선택 집합을 사용한다.
     function command(action) {
-        // 빈 곳의 메뉴에서는 이전에 선택했던 영역이 삭제되지 않게 한다.
-        const target = point ? item : layout.find((r) => r.id === selected && !r.hidden);
         close();
         if (action === 'undo') return undo?.();
         if (action === 'redo') return redo?.();
         if (action === 'paste') return paste(clipboard, point?.position);
-        if (!target) return;
-        if (action === 'copy') copy(target);
-        if (action === 'duplicate') paste(target);
-        if (action === 'cut' && !next && !target.boxes && !target.source) return;
-        if (action === 'delete' || action === 'cut') remove(target, action === 'cut');
+        if ((point && !item) || !group.length) return;
+        if (action === 'copy') copy(snapshot(group));
+        if (action === 'duplicate') paste(snapshot(group));
+        if (action === 'delete' || action === 'cut') remove(group, action === 'cut');
     }
     const button = (label, run, key, danger = false) => (
         <button
@@ -165,12 +207,18 @@ export default function useRegionMenu({
     );
     const menu = point && (
         <Menu key={point.x + ',' + point.y} point={point} close={close}>
-            <strong>{item ? regionName(item) : '빈 공간'}</strong>
+            <strong>
+                {multiple ? group.length + '개 영역' : item ? regionName(item) : '빈 공간'}
+            </strong>
             {item && (
                 <>
-                    {button('객체 편집', () => edit(item.id))}
-                    <hr />
-                    <LayerButtons layout={layout} index={index} update={update} menu />
+                    {!multiple && (
+                        <>
+                            {button('영역 편집', () => edit(item.id))}
+                            <hr />
+                            <LayerButtons layout={layout} index={index} update={update} menu />
+                        </>
+                    )}
                     <hr />
                     {button('복사', () => command('copy'), 'Ctrl+C')}
                     {button(
@@ -182,7 +230,7 @@ export default function useRegionMenu({
                 </>
             )}
             {button('붙여넣기', next && clipboard && (() => command('paste')), 'Ctrl+V')}
-            {!item && button('새 영역 추가', next && (() => add(undefined, point.position)))}
+            {!item && button('새 영역 추가', next && (() => add(point.position)))}
             {item && button('삭제', () => command('delete'), 'Del', true)}
             <hr />
             {button('되돌리기', undo, 'Ctrl+Z')}
@@ -199,6 +247,8 @@ export default function useRegionMenu({
             close();
             copy(null);
         },
-        copied: clipboard && regionName(clipboard),
+        copied:
+            clipboard &&
+            (clipboard.length === 1 ? regionName(clipboard[0]) : clipboard.length + '개 영역'),
     };
 }

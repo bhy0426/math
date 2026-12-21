@@ -171,7 +171,6 @@ dumps/
 *.p12
 *.pfx
 *.pem
-!database/certs/filess-ca.pem
 id_rsa
 id_ed25519
 

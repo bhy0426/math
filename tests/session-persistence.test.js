@@ -50,7 +50,7 @@ describe('MySQL 로그인 세션', function () {
         });
         for (let attempt = 0; attempt < 100; attempt++) {
             if (child.exitCode !== null || child.signalCode !== null) break;
-            const response = await request('GET', '/health').catch(() => null);
+            const response = await request('GET', '/auth/status').catch(() => null);
             if (response?.status === 200) return;
             await wait(100);
         }

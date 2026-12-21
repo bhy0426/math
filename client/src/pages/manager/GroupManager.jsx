@@ -2,26 +2,27 @@ import { useState } from 'react';
 import { api } from '../../shared/api';
 import { useAuth } from '../../shared/auth';
 import { DeleteButton, Field, Form, Pagination } from '../../shared/components';
+import GroupPicker from '../../shared/GroupPicker';
 import { useAction, usePagedResource, useResource } from '../../shared/hooks';
 import GroupAccess from './GroupAccess';
 import StudentChecklist from './StudentChecklist';
 
 export default function GroupManager() {
     const groups = useResource('/manager/groups');
-    const [groupId, setGroupId] = useState('');
-    const selectedGroup = groups.data?.groups.find((group) => String(group.id) === groupId);
+    const [groupId, setGroupId] = useState(null);
+    const selectedGroup = groups.data?.groups.find((group) => group.id === groupId);
     const action = useAction();
 
     async function createGroup(form, element) {
         const result = await api('POST', '/manager/groups', { name: form.get('name') });
         element.reset();
         groups.reload();
-        setGroupId(String(result.group.id));
+        setGroupId(result.group.id);
         return result;
     }
     async function changeGroup(method, body) {
         const result = await api(method, '/manager/groups/' + selectedGroup.id, body);
-        if (method === 'DELETE') setGroupId('');
+        if (method === 'DELETE') setGroupId(null);
         groups.reload();
         return result;
     }
@@ -48,20 +49,16 @@ export default function GroupManager() {
                 <Field label="새 그룹 이름" name="name" maxLength={80} required />
                 <button>그룹 만들기</button>
             </Form>
-            <Field
-                label="관리할 그룹"
-                as="select"
-                value={groupId}
-                disabled={action.busy || !groups.data}
-                onChange={(event) => setGroupId(event.target.value)}
-            >
-                <option value="">그룹 선택</option>
-                {groups.data?.groups.map((group) => (
-                    <option key={group.id} value={group.id}>
-                        {group.name} ({group.memberIds.length}명)
-                    </option>
-                ))}
-            </Field>
+            {groups.data && (
+                <GroupPicker
+                    label="관리할 그룹"
+                    groups={groups.data.groups}
+                    value={selectedGroup ? [groupId] : []}
+                    multiple={false}
+                    disabled={action.busy}
+                    onChange={([id]) => setGroupId(id ?? null)}
+                />
+            )}
             {selectedGroup && (
                 <>
                     <Form

@@ -1,12 +1,22 @@
 const { Op, col } = require('sequelize');
 const { Course, Lecture, LectureAccess } = require('../../models');
 const { parseRequiredText, parseBoolean, fail } = require('../../shared/helpers');
-const { removeVideo } = require('../../shared/media-files');
 const { getCourse, accessWhere } = require('./access');
-const { cancelConversion, removeHls } = require('./video');
+const streaming = require('../streaming/service');
 
 const titleFilter = require('./title-filter');
 const { listPage } = require('../../shared/list-page');
+
+// 메인 공개 영역용 요약만 조회한다. 개별 강의와 수강 권한은 포함하지 않는다.
+function publicCoursePreview(limit) {
+    return Course.findAll({
+        where: { is_published: true },
+        attributes: ['title', 'teacher', 'description'],
+        order: [['id', 'DESC']],
+        limit,
+        raw: true,
+    });
+}
 
 async function list(query, user) {
     const where = titleFilter(query.q);
@@ -26,13 +36,16 @@ async function list(query, user) {
         where.id = { [Op.in]: grants.map(({ courseId }) => courseId) };
         where.is_published = true;
     }
-    return listPage(Course, 'courses', query, { where, order: [['id', 'DESC']] }, [
+    const result = await listPage(Course, 'courses', query, { where, order: [['id', 'DESC']] }, [
         'id',
         'title',
         'description',
         'teacher',
         'is_published',
     ]);
+    // 화면에서 순서 번호를 매길 수 있도록 볼 수 있는 강좌의 전체 개수를 함께 보낸다.
+    if (result.pagination) result.pagination.total = await Course.count({ where });
+    return result;
 }
 async function detail(courseId, user) {
     return { course: await getCourse(courseId, user) };
@@ -66,14 +79,9 @@ async function edit(courseId, body, user) {
 async function remove(courseId, user) {
     const course = await getCourse(courseId, user);
     const lectures = await Lecture.findAll({ where: { course_id: course.id } });
-    await Promise.all(lectures.map((lecture) => cancelConversion(lecture.id)));
+    await Promise.all(lectures.map((lecture) => streaming.cancelConversion(lecture.id)));
     await course.destroy();
-    await Promise.all(
-        lectures.map(async (lecture) => {
-            await removeVideo(lecture.video_file);
-            await removeHls(lecture.hls_key);
-        }),
-    );
+    await Promise.all(lectures.map((lecture) => streaming.removeLectureFiles(lecture)));
     return { message: '강좌 삭제 완료' };
 }
 async function changePublishStatus(courseId, body, user) {
@@ -81,4 +89,4 @@ async function changePublishStatus(courseId, body, user) {
     return { ...result, message: '강좌 공개 상태 변경 완료' };
 }
 
-module.exports = { list, detail, create, edit, remove, changePublishStatus };
+module.exports = { list, detail, create, edit, remove, changePublishStatus, publicCoursePreview };

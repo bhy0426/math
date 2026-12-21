@@ -14,7 +14,7 @@ import './editor-library.css';
 const endpoint = '/pages/' + librarySlug;
 
 // 보관함은 공개 페이지와 별도 버전으로 저장한다. 사용을 눌러야 편집 중인 화면에 복사된다.
-function useLibrary() {
+export function useLibrary() {
     const { data, error, reload } = useResource(endpoint + '/edit');
     const [saved, setSaved] = useState(null);
     const [busy, setBusy] = useState(false);
@@ -49,7 +49,15 @@ function useLibrary() {
     return { library, busy, message: error || message, store, reload };
 }
 
-export default function EditorLibrary({ layout, boxes, selected, apply, disabledReason, close }) {
+export default function EditorLibrary({
+    layout,
+    margins,
+    boxes,
+    selected,
+    apply,
+    disabledReason,
+    close,
+}) {
     const dialog = useRef(null);
     const { library, busy, message, store, reload } = useLibrary();
     const [kind, setKind] = useState(layout ? 'layouts' : 'frames');
@@ -61,7 +69,7 @@ export default function EditorLibrary({ layout, boxes, selected, apply, disabled
     const items = boxes?.filter(
         (box, i) => box.kind !== 'button' && (!onlySelected || selected.includes(i)),
     );
-    const current = layouts ? { layout } : { boxes: items };
+    const current = layouts ? { layout, ...(margins && { margins }) } : { boxes: items };
 
     useEffect(() => {
         const modal = dialog.current;

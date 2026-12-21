@@ -1,0 +1,87 @@
+.site-header[data-scroll] {
+    position: sticky;
+    top: 0;
+    background: white;
+    transition: translate 0.18s ease-out;
+}
+.site-header[data-away]:not(:focus-within) {
+    translate: 0 -100%;
+}
+.site-content .home-tools {
+    top: var(--home-header, 0px);
+}
+.home-grid:not(.arranging) {
+    isolation: isolate;
+}
+.home-grid .home-region:is([data-scroll='pin'], [data-scroll='reveal']):not([data-too-tall]) {
+    position: sticky;
+    top: calc(var(--home-offset, 0px) + var(--pin-gap, 0px));
+    z-index: calc(20 + var(--layer, 0));
+    transition:
+        top 0.18s ease-out,
+        opacity 0.15s,
+        translate 0.18s ease-out;
+}
+.home-grid .home-region[data-away]:not(:focus-within) {
+    opacity: 0;
+    pointer-events: none;
+    translate: 0 -12px;
+}
+[data-entered][data-effect='fade'] {
+    --enter-name: region-fade;
+}
+[data-entered][data-effect='rise'] {
+    --enter-name: region-rise;
+}
+[data-entered][data-effect='slide'] {
+    --enter-name: region-slide;
+}
+[data-entered][data-effect='zoom'] {
+    --enter-name: region-zoom;
+}
+[data-entered][data-effect='wipe'] {
+    --enter-name: region-wipe;
+}
+[data-entered] > :is(.region-body, .motion-tile) {
+    animation: var(--enter-name, none) var(--entry-time, 500ms) cubic-bezier(0.2, 0.65, 0.22, 1);
+}
+@keyframes region-fade {
+    from {
+        opacity: 0;
+    }
+}
+@keyframes region-rise {
+    from {
+        opacity: 0;
+        transform: translateY(24px);
+    }
+}
+@keyframes region-slide {
+    from {
+        opacity: 0;
+        transform: translateX(-24px);
+    }
+}
+@keyframes region-zoom {
+    from {
+        opacity: 0;
+        transform: scale(0.94);
+    }
+}
+@keyframes region-wipe {
+    from {
+        clip-path: inset(0 100% 0 0);
+    }
+    to {
+        clip-path: inset(0);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .site-header[data-scroll],
+    .home-grid .home-region[data-scroll]:not([data-too-tall]) {
+        transition: none;
+    }
+    [data-entered] > :is(.region-body, .motion-tile) {
+        animation: none;
+    }
+}

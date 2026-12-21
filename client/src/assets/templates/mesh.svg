@@ -1,0 +1,3 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 421">
+<defs><pattern id="grid" x="10" width="26" height="26" patternUnits="userSpaceOnUse"><path fill="none" stroke="#658c78" stroke-opacity=".32" d="M0 26V0H26"/></pattern></defs>
+<path fill="url(#grid)" d="M0 0H1180V421H0Z"/></svg>

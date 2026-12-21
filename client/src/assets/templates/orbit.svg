@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 400" fill="none">
+<defs><path id="spark" d="M0-18Q1-1 18 0Q1 1 0 18Q-1 1-18 0Q-1-1 0-18Z"/><ellipse id="loop" rx="92" ry="40"/></defs>
+<g transform="translate(240 200) rotate(-19)"><ellipse rx="239" ry="165" stroke="#b5dbfe" stroke-dasharray="2 5" opacity=".62"/><ellipse rx="251" ry="62" stroke="#f3f8ff" transform="rotate(57)" opacity=".45"/><g transform="scale(1 0.7)" stroke-width="1.85"><use href="#loop" stroke="#effb5b" transform="rotate(0) translate(134) rotate(18)"/>
+<use href="#loop" stroke="#effb5b" transform="rotate(5) translate(134) rotate(23)"/>
+<use href="#loop" stroke="#effb5b" transform="rotate(10) translate(134) rotate(28)"/>
+<use href="#loop" stroke="#effb5b" transform="rotate(15) translate(134) rotate(33)"/>
+<use href="#loop" stroke="#effb5b" transform="rotate(20) translate(134) rotate(38)"/>
+<use href="#loop" stroke="#effb5b" transform="rotate(25) translate(134) rotate(43)"/>
+<use href="#loop" stroke="#effb5b" transform="rotate(30) translate(134) rotate(48)"/>
+<use href="#loop" stroke="#effb5b" transform="rotate(35) translate(134) rotate(53)"/>
+<use href="#loop" stroke="#effb5b" transform="rotate(40) translate(134) rotate(58)"/>
+<use href="#loop" stroke="#effb5b" transform="rotate(45) translate(134) rotate(63)"/>
+<use href="#loop" stroke="#effb5b" transform="rotate(50) translate(134) rotate(68)"/>
+<use href="#loop" stroke="#effb5b" transform="rotate(55) translate(134) rotate(73)"/>
+<use href="#loop" stroke="#effb5b" transform="rotate(60) translate(134) rotate(78)"/>
+<use href="#loop" stroke="#effb5b" transform="rotate(65) translate(134) rotate(83)"/>
+<use href="#loop" stroke="#effb5b" transform="rotate(70) translate(134) rotate(88)"/>
+<use href="#loop" stroke="#effb5b" transform="rotate(75) translate(134) rotate(93)"/>
+<use href="#loop" stroke="#effb5b" transform="rotate(80) translate(134) rotate(98)"/>
+<use href="#loop" stroke="#effb5b" transform="rotate(85) translate(134) rotate(103)"/>
+<use href="#loop" stroke="#effb5b" transform="rotate(90) translate(134) rotate(108)"/>
+<use href="#loop" stroke="#effb5b" transform="rotate(95) translate(134) rotate(113)"/>
+<use href="#loop" stroke="#effb5b" transform="rotate(100) translate(134) rotate(118)"/>
+<use href="#loop" stroke="#effb5b" transform="rotate(105) translate(134) rotate(123)"/>
+<use href="#loop" stroke="#effb5b" transform="rotate(110) translate(134) rotate(128)"/>
+<use href="#loop" stroke="#effb5b" transform="rotate(115) translate(134) rotate(133)"/>
+<use href="#loop" stroke="#effb5b" transform="rotate(120) translate(134) rotate(138)"/>
+<use href="#loop" stroke="#effb5b" transform="rotate(125) translate(134) rotate(143)"/>
+<use href="#loop" stroke="#effb5b" transform="rotate(130) translate(134) rotate(148)"/>
+<use href="#loop" stroke="#effb5b" transform="rotate(135) translate(134) rotate(153)"/>
+<use href="#loop" stroke="#effb5b" transform="rotate(140) translate(134) rotate(158)"/>
+<use href="#loop" stroke="#effb5b" transform="rotate(145) translate(134) rotate(163)"/>
+<use href="#loop" stroke="#effb5b" transform="rotate(150) translate(134) rotate(168)"/>
+<use href="#loop" stroke="#effb5b" transform="rotate(155) translate(134) rotate(173)"/>
+<use href="#loop" stroke="#effb5b" transform="rotate(160) translate(134) rotate(178)"/>
+<use href="#loop" stroke="#effb5b" transform="rotate(165) translate(134) rotate(183)"/>
+<use href="#loop" stroke="#ffffff" transform="rotate(170) translate(134) rotate(188)"/>
+<use href="#loop" stroke="#ffffff" transform="rotate(175) translate(134) rotate(193)"/>
+<use href="#loop" stroke="#ffffff" transform="rotate(180) translate(134) rotate(198)"/>
+<use href="#loop" stroke="#ffffff" transform="rotate(185) translate(134) rotate(203)"/>
+<use href="#loop" stroke="#ffffff" transform="rotate(190) translate(134) rotate(208)"/>
+<use href="#loop" stroke="#ffffff" transform="rotate(195) translate(134) rotate(213)"/>
+<use href="#loop" stroke="#ffffff" transform="rotate(200) translate(134) rotate(218)"/>
+<use href="#loop" stroke="#ffffff" transform="rotate(205) translate(134) rotate(223)"/>
+<use href="#loop" stroke="#ffffff" transform="rotate(210) translate(134) rotate(228)"/>
+<use href="#loop" stroke="#ffffff" transform="rotate(215) translate(134) rotate(233)"/>
+<use href="#loop" stroke="#ffffff" transform="rotate(220) translate(134) rotate(238)"/>
+<use href="#loop" stroke="#ffffff" transform="rotate(225) translate(134) rotate(243)"/>
+<use href="#loop" stroke="#ffffff" transform="rotate(230) translate(134) rotate(248)"/>
+<use href="#loop" stroke="#ffffff" transform="rotate(235) translate(134) rotate(253)"/>
+<use href="#loop" stroke="#ffffff" transform="rotate(240) translate(134) rotate(258)"/>
+<use href="#loop" stroke="#ffffff" transform="rotate(245) translate(134) rotate(263)"/>
+<use href="#loop" stroke="#ffffff" transform="rotate(250) translate(134) rotate(268)"/>
+<use href="#loop" stroke="#ffffff" transform="rotate(255) translate(134) rotate(273)"/>
+<use href="#loop" stroke="#c4f943" transform="rotate(260) translate(134) rotate(278)"/>
+<use href="#loop" stroke="#c4f943" transform="rotate(265) translate(134) rotate(283)"/>
+<use href="#loop" stroke="#c4f943" transform="rotate(270) translate(134) rotate(288)"/>
+<use href="#loop" stroke="#c4f943" transform="rotate(275) translate(134) rotate(293)"/>
+<use href="#loop" stroke="#c4f943" transform="rotate(280) translate(134) rotate(298)"/>
+<use href="#loop" stroke="#c4f943" transform="rotate(285) translate(134) rotate(303)"/>
+<use href="#loop" stroke="#c4f943" transform="rotate(290) translate(134) rotate(308)"/>
+<use href="#loop" stroke="#c4f943" transform="rotate(295) translate(134) rotate(313)"/>
+<use href="#loop" stroke="#c4f943" transform="rotate(300) translate(134) rotate(318)"/>
+<use href="#loop" stroke="#c4f943" transform="rotate(305) translate(134) rotate(323)"/>
+<use href="#loop" stroke="#c4f943" transform="rotate(310) translate(134) rotate(328)"/>
+<use href="#loop" stroke="#c4f943" transform="rotate(315) translate(134) rotate(333)"/>
+<use href="#loop" stroke="#c4f943" transform="rotate(320) translate(134) rotate(338)"/>
+<use href="#loop" stroke="#c4f943" transform="rotate(325) translate(134) rotate(343)"/>
+<use href="#loop" stroke="#c4f943" transform="rotate(330) translate(134) rotate(348)"/>
+<use href="#loop" stroke="#c4f943" transform="rotate(335) translate(134) rotate(353)"/>
+<use href="#loop" stroke="#c4f943" transform="rotate(340) translate(134) rotate(358)"/>
+<use href="#loop" stroke="#c4f943" transform="rotate(345) translate(134) rotate(363)"/>
+<use href="#loop" stroke="#c4f943" transform="rotate(350) translate(134) rotate(368)"/>
+<use href="#loop" stroke="#c4f943" transform="rotate(355) translate(134) rotate(373)"/>
+</g></g>
+<g fill="#fff"><use href="#spark" x="58" y="80"/><use href="#spark" x="395" y="339"/><circle cx="240" cy="200" r="6"/><circle cx="21" cy="297" r="4"/><circle cx="383" cy="41" r="5"/></g><g fill="#e5ff42"><circle cx="107" cy="72" r="7"/><circle cx="437" cy="259" r="10"/><circle cx="227" cy="374" r="4"/></g>
+</svg>

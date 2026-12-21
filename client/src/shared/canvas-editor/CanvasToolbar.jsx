@@ -1,13 +1,14 @@
 import BoxAppearance, { NumberField } from './BoxAppearance';
-import { positionLimits } from './geometry.mjs';
 import {
     maxBoxes,
+    panelColor,
     minSize,
     maxSize,
     minWidth,
     minHeight,
-    canvasWidth,
-    canvasHeight,
+    maxWidth,
+    maxHeight,
+    positionLimits,
 } from '../../../../shared/banner-layout.mjs';
 
 const lines = [
@@ -102,7 +103,8 @@ export default function CanvasToolbar({
                                 <option key={i} value={i}>
                                     {i + 1}.{' '}
                                     {b.kind === 'image'
-                                        ? '사진 · ' + b.alt.slice(0, 10)
+                                        ? (panelColor(b.image) ? '도형 · ' : '사진 · ') +
+                                          b.alt.slice(0, 10)
                                         : b.text.slice(0, 14)}
                                 </option>
                             ))}
@@ -243,13 +245,13 @@ export default function CanvasToolbar({
                         <span>X</span>
                         {dimension('x', '가로 위치', limits.left, limits.right)}
                         <span>너비</span>
-                        {dimension('width', '상자 너비', minWidth, canvasWidth)}
+                        {dimension('width', '상자 너비', minWidth, maxWidth)}
                     </div>
                     <div>
                         <span>Y</span>
                         {dimension('y', '세로 위치', limits.top, limits.bottom)}
                         <span>높이</span>
-                        {dimension('height', '상자 높이', minHeight, canvasHeight)}
+                        {dimension('height', '상자 높이', minHeight, maxHeight)}
                     </div>
                     <small>위치 및 크기 · px</small>
                 </fieldset>

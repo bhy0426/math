@@ -3,7 +3,6 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { DataTypes } = require('sequelize');
 require('./database-env');
 process.env.UPLOAD_DIR = path.resolve('.local/features-uploads');
 process.env.SESSION_SECRET = crypto.randomBytes(32).toString('hex');
@@ -15,13 +14,16 @@ const {
     Lecture,
     Role,
     MemberField,
-    SignupCode,
     LectureAccess,
     Board,
 } = require('../src/models');
 const { resetData } = require('./reset-data');
 const { migrate } = require('../database/migrate');
-const { hlsRoot, resumeConversions, waitForConversions } = require('../src/modules/courses/video');
+const {
+    hlsRoot,
+    resumeConversions,
+    waitForConversions,
+} = require('../src/modules/streaming/video');
 const { client } = require('./http-client');
 const app = require('../src/app');
 let server, base, admin, student, viewer, courseId, studentId, lectureId, mediaUrl;
@@ -117,34 +119,6 @@ describe('추가 기능과 FFmpeg 통합', () => {
             await User.findAll({ attributes: ['id', 'email'], order: [['id', 'ASC']], raw: true }),
             before,
         );
-    });
-
-    it('구형 발송 시각 열을 수정해 기존 인증 이력을 보존한다', async () => {
-        const mapping = sequelize.getQueryInterface();
-        const table = SignupCode.getTableName();
-        const email = 'existing-code@example.test';
-        await SignupCode.create({
-            email,
-            session_hash: 'a'.repeat(64),
-            code_hash: 'b'.repeat(64),
-            attempts: 0,
-            expires_at: new Date(Date.now() + 60000),
-            sent_at: new Date(),
-        });
-        const existing = await SignupCode.findByPk(email, { raw: true });
-        await mapping.changeColumn(table, 'sent_at', { type: DataTypes.DATE(3), allowNull: false });
-        try {
-            await migrate();
-            await migrate();
-            assert.equal((await mapping.describeTable(table)).sent_at.allowNull, true);
-            assert.deepEqual(await SignupCode.findByPk(email, { raw: true }), existing);
-        } finally {
-            if (!(await mapping.describeTable(table)).sent_at.allowNull)
-                await mapping.changeColumn(table, 'sent_at', {
-                    type: DataTypes.DATE(3),
-                    allowNull: true,
-                });
-        }
     });
 
     it('기존 중복 닉네임이 있어도 누락 테이블을 복구하고 회원을 보존', async () => {

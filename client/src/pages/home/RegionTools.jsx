@@ -10,6 +10,8 @@ import RatioSettings from './RatioSettings';
 import { AdminEditButton } from '../../shared/components';
 import {
     copyRegion,
+    groupShift,
+    shifted,
     removeRegion,
     moveRegion,
     nextRegionId,
@@ -48,14 +50,33 @@ export function FrameOptions({ item, change }) {
 const edges = ['n', 'e', 's', 'w', 'ne', 'nw', 'se', 'sw'];
 
 // 영역의 본문과 테두리는 같은 드래그 상태를 공유한다. 버튼과 내부 편집 도구는 제외한다.
-export function HomeRegion({ layout, index, update, edit, selected, select, opened, children }) {
+export function HomeRegion({
+    layout,
+    index,
+    update,
+    edit,
+    selected,
+    select,
+    opened,
+    children,
+    group,
+    offset,
+    showShift,
+    sections,
+    animate,
+}) {
     const item = layout[index];
+    const Tag = item.tag ?? 'div';
     const name = regionName(item);
 
     const [settings, setSettings] = useState(false);
     const [moving, setMoving] = useState(null);
     const drag = useRef(null);
-    const current = moving?.item ?? item;
+    const pointerFocus = useRef(false);
+    const current = moving?.item ?? shifted(item, offset);
+    function moveGroup(delta) {
+        update(layout.map((r) => (group.includes(r) ? shifted(r, delta) : r)));
+    }
     function move(target) {
         update(moveRegion(layout, index, target));
     }
@@ -63,7 +84,7 @@ export function HomeRegion({ layout, index, update, edit, selected, select, open
         update(layout.map((value, i) => (i === index ? next : value)));
     }
     function nudge(event) {
-        if (event.target !== event.currentTarget) return;
+        if (event.target !== event.currentTarget || !selected) return;
         if (item.position) {
             const dir = {
                 ArrowUp: [0, -1],
@@ -75,6 +96,16 @@ export function HomeRegion({ layout, index, update, edit, selected, select, open
             event.preventDefault();
             const step = event.shiftKey ? 10 : 1;
             const pageWidth = event.currentTarget.closest('.home-grid').clientWidth;
+            if (group?.length > 1) {
+                moveGroup(
+                    groupShift(
+                        group,
+                        Math.round((dir[0] * step * regionScale) / pageWidth),
+                        dir[1] * step,
+                    ),
+                );
+                return;
+            }
             change(dragFree({ item, pageWidth }, dir[0] * step, dir[1] * step));
             return;
         }
@@ -87,10 +118,17 @@ export function HomeRegion({ layout, index, update, edit, selected, select, open
         const node = event.currentTarget;
         const edge = event.target.closest('[data-edge]')?.dataset.edge;
         if (!edge && event.target.closest('.region-settings, .region-tools button')) return;
-        select(item.id);
-        if (item.position && window.innerWidth <= 980) return;
         event.preventDefault();
+        // 포인터 선택은 여기서만 처리한다. focus의 키보드 선택과 중복되면 Ctrl 토글이 취소된다.
+        pointerFocus.current = true;
         node.focus({ preventScroll: true });
+        pointerFocus.current = false;
+        if (event.ctrlKey || event.metaKey) {
+            select(item.id, true);
+            return;
+        }
+        if (!selected || edge) select(item.id);
+        if (item.position && window.innerWidth <= 980) return;
         const grid = node.parentElement;
         const gap = parseFloat(getComputedStyle(grid).columnGap) || 0;
         node.setPointerCapture(event.pointerId);
@@ -103,7 +141,7 @@ export function HomeRegion({ layout, index, update, edit, selected, select, open
             node,
             step: (grid.clientWidth + gap) / 12,
             height: node.querySelector('.region-body').offsetHeight,
-            targets: item.position && !edge ? alignmentTargets(grid, node) : null,
+            targets: item.position ? alignmentTargets(grid, node, !edge ? group : undefined) : null,
             resize: !!edge,
             edge,
         };
@@ -116,6 +154,16 @@ export function HomeRegion({ layout, index, update, edit, selected, select, open
             const dy = event.pageY - start.y;
             if (!start.next && Math.max(Math.abs(dx), Math.abs(dy)) < 3) return;
             const aligned = alignRegion(start, dx, dy, event.altKey);
+            if (!start.resize && group?.length > 1) {
+                const { x, y } = aligned.item.position;
+                const base = start.item.position;
+                const delta = groupShift(group, x - base.x, y - base.y);
+                start.delta = delta;
+                showShift(delta);
+                aligned.item = shifted(start.item, delta);
+                if (aligned.item.position.x !== x) aligned.x = undefined;
+                if (aligned.item.position.y !== y) aligned.y = undefined;
+            }
             start.next = aligned.item;
             setMoving(aligned);
             return;
@@ -148,6 +196,7 @@ export function HomeRegion({ layout, index, update, edit, selected, select, open
         if (!start || start.id !== event.pointerId) return;
         drag.current = null;
         setMoving(null);
+        if (start.delta) showShift(null);
         start.target?.removeAttribute('data-drop');
         if (
             !start.item.position &&
@@ -160,7 +209,8 @@ export function HomeRegion({ layout, index, update, edit, selected, select, open
             return;
         }
         if (event.type !== 'pointerup') return;
-        if (start.next) change(start.next);
+        if (start.delta) moveGroup(start.delta);
+        else if (start.next) change(start.next);
         else if (start.target) {
             move(layout.findIndex((entry) => entry.id === start.target.dataset.region));
         }
@@ -168,7 +218,8 @@ export function HomeRegion({ layout, index, update, edit, selected, select, open
     const pointer = {
         tabIndex: 0,
         onFocus: (event) => {
-            if (event.target === event.currentTarget) select(item.id);
+            if (!pointerFocus.current && event.target === event.currentTarget && !selected)
+                select(item.id);
         },
         onKeyDown: nudge,
         onDragStart: (event) => event.preventDefault(),
@@ -179,16 +230,22 @@ export function HomeRegion({ layout, index, update, edit, selected, select, open
         onLostPointerCapture: finish,
     };
     return (
-        <div
+        <Tag
             id={item.id}
+            data-scroll={animate ? item.scroll : undefined}
+            data-effect={animate ? item.effect : undefined}
             data-region={item.id}
             data-source={item.source ?? item.id}
             data-sizing={current.ratio ? 'ratio' : current.fixed ? 'fixed' : undefined}
-            aria-label={edit ? name : undefined}
+            aria-label={edit || Tag !== 'div' ? name : undefined}
             data-selected={selected ? '' : undefined}
             data-moving={moving ? '' : undefined}
             className={'home-region' + (edit ? ' edit-region' : '') + (opened ? ' opened' : '')}
-            style={regionStyle(current, index)}
+            style={{
+                ...regionStyle(current, index),
+                '--pin-gap': (item.gap ?? 0) + 'px',
+                '--entry-time': (item.duration ?? 500) + 'ms',
+            }}
             {...(edit ? pointer : {})}
         >
             {moving &&
@@ -243,12 +300,13 @@ export function HomeRegion({ layout, index, update, edit, selected, select, open
                                 </button>
                             </>
                         )}
-                        <AdminEditButton onClick={edit} aria-label={name + ' 객체 편집'}>
-                            객체 편집
+                        <AdminEditButton onClick={edit} aria-label={name + ' 영역 편집'}>
+                            영역 편집
                         </AdminEditButton>
                     </div>
                     {settings && !item.position && (
                         <RegionSettings
+                            sections={sections}
                             layout={layout}
                             index={index}
                             update={update}
@@ -267,18 +325,18 @@ export function HomeRegion({ layout, index, update, edit, selected, select, open
                 </>
             )}
             {children}
-        </div>
+        </Tag>
     );
 }
 
-export function RegionSettings({ layout, index, update, change, children }) {
+export function RegionSettings({ layout, index, update, change, children, sections }) {
     const item = layout[index];
     const name = regionName(item);
     function duplicate() {
         const id = nextRegionId(layout);
         if (!id) return;
         const next = [...layout];
-        const copy = copyRegion(item, id);
+        const copy = copyRegion(item, id, sections);
         next.splice(index + 1, 0, item.position ? place(copy, { y: item.position.y + 32 }) : copy);
         update(next);
     }

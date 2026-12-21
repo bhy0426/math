@@ -4,7 +4,7 @@ const { describe, it, before, after } = require('mocha');
 require('./database-env');
 process.env.TEST_PASSWORD = crypto.randomBytes(24).toString('hex');
 process.env.SESSION_SECRET = crypto.randomBytes(32).toString('hex');
-const { sequelize, User, SignupCode } = require('../src/models');
+const { sequelize, User } = require('../src/models');
 const { resetData } = require('./reset-data');
 const { client } = require('./http-client');
 const app = require('../src/app');
@@ -36,7 +36,6 @@ describe('가입 항목별 중복 확인', () => {
         assert.equal((await check('nickname', ' 시청 허용 학생 ')).status, 409);
         assert.equal((await check('nickname', ' ')).status, 400);
         assert.equal(await User.count(), usersBefore);
-        assert.equal(await SignupCode.count(), 0);
     });
 
     it('가입에서 입력받지 않는 아이디·이메일은 중복 확인 대상이 아니다', async () => {

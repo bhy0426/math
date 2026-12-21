@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 376" fill="none">
+<defs><pattern id="unit" width="27" height="27" patternUnits="userSpaceOnUse"><path d="M0 0h27V27H0Z" stroke="#1e2c49" stroke-width="1.5"/></pattern></defs>
+<g transform="translate(172,207) scale(1.08)" stroke="#132441" stroke-width="2.8">
+<path d="M0 0H108V108H0Z" fill="#76c8fc"/>
+<path d="M0 0V-81H-81V0Z" fill="#f5cd47"/>
+<path d="M0 0H108L0-81Z" fill="#fffdf0"/>
+<path d="M0 14h14V0" transform="scale(1 -1)" fill="none"/>
+<g transform="translate(0,-81) rotate(36.86989765)">
+<path d="M0 0H135V-135H0Z" fill="#f47c5a"/>
+<path d="M0 0H135V-135H0Z" fill="url(#unit)"/></g>
+<path d="M0 0H108V108H0ZM0 0V-81H-81V0Z" fill="url(#unit)"/></g></svg>

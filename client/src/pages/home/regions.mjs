@@ -1,6 +1,9 @@
 import {
     defaultLayout,
+    defaultSections,
     maxCustomSections,
+    maxRegionTop,
+    regionScale,
     minSectionWidth,
     maxSectionHeight,
     validateSections,
@@ -63,10 +66,57 @@ export function removeRegion(layout, item) {
     return replaceRegion({ layout }, { ...item, hidden: true }).layout;
 }
 
-export function copyRegion(item, id) {
+// 기본 영역의 설정만 복제한다. 강좌·공지 글은 계속 권한을 확인하는 목록 API에서 받는다.
+export function copyRegion(item, id, sections = defaultSections) {
     const copy = structuredClone({ ...item, id });
-    if (!item.boxes) copy.source = item.source ?? item.id;
+    if (item.boxes) return copy;
+    const source = item.source ?? item.id;
+    copy.source = source;
+    if (source === 'intro') copy.data = { from: item.data?.page ?? item.data?.from ?? 'home' };
+    else if (!copy.data) {
+        copy.data = { [source]: structuredClone(sections[source]) };
+        if (source === 'banners') copy.data.autoPlay = sections.autoPlay;
+    }
     return copy;
+}
+
+// 기본 영역은 배치만 불러오고 내용은 현재 것을 쓴다. 예전 배치가 현재의 공개 제한을 풀지 않게 한다.
+export function restoreLayout(saved, current) {
+    return saved.map((region) => {
+        if (region.boxes || region.data) return region;
+        const source = current.find((r) => r.id === (region.source ?? region.id));
+        if (!source?.audience || source.audience === 'all') return region;
+        const { groupIds, ...item } = region;
+        item.audience = source.audience;
+        if (source.groupIds) item.groupIds = [...source.groupIds];
+        return item;
+    });
+}
+
+// 예전 공유형 사본도 원본이 바뀌기 전에 그 시점의 값을 복사한다.
+export function separateCopies(layout, sections) {
+    return layout.map((item) =>
+        item.source && !item.data ? copyRegion(item, item.id, sections) : item,
+    );
+}
+
+// 여러 영역을 이동할 때 공통으로 움직일 수 있는 거리만 사용한다.
+export function groupShift(group, dx, dy) {
+    const positions = group.map((r) => r.position);
+    const x = Math.max(
+        ...positions.map((p) => -p.x),
+        Math.min(dx, ...positions.map((p) => regionScale - p.x - p.width)),
+    );
+    const y = Math.max(
+        ...positions.map((p) => -p.y),
+        Math.min(dy, ...positions.map((p) => maxRegionTop - p.y)),
+    );
+    return { x, y };
+}
+export function shifted(item, offset) {
+    if (!offset) return item;
+    const { position: p } = item;
+    return { ...item, position: { ...p, x: p.x + offset.x, y: p.y + offset.y } };
 }
 
 // 숨긴 원본은 겹침 순서를 계산할 때 건너뛴다.

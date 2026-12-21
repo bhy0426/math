@@ -11,6 +11,7 @@
 }
 .canvas-surface {
     position: absolute;
+    overflow: clip;
     inset: 0 auto auto 0;
     transform-origin: 0 0;
     font-family: Pretendard, 'Malgun Gothic', sans-serif;

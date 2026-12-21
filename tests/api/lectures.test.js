@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { describe, it, before } = require('mocha');
 const { client, classroomFixture, fixture } = require('./context');
 const { Lecture } = require('../../src/models');
-const { waitForConversions } = require('../../src/modules/courses/video');
+const { waitForConversions } = require('../../src/modules/streaming/video');
 
 describe('Lectures API (/api/courses/:courseId/lectures)', () => {
     let admin, student, viewer, courseId, firstLecture, secondLecture, video, url;
@@ -214,6 +214,16 @@ describe('Lectures API (/api/courses/:courseId/lectures)', () => {
             { video_status: 'ORIGINAL', hls_key: null },
             { where: { id: firstLecture } },
         );
+    });
+
+    it('POST /lectures/:lectureId/playback — 유튜브 링크가 있으면 먼저 쓰고, 지우면 올린 영상으로 돌아온다', async () => {
+        const path = `${url}/${firstLecture}`;
+        const link = { youtubeUrl: 'https://youtu.be/dQw4w9WgXcQ' };
+        assert.equal((await admin('PATCH', path, link)).status, 200);
+        assert.equal((await student('POST', path + '/playback')).json.format, 'youtube');
+        assert.equal((await admin('PATCH', path, { youtubeUrl: '' })).status, 200);
+        assert.equal((await student('POST', path + '/playback')).json.format, 'original');
+        assert.deepEqual((await student('GET', path)).bytes, video);
     });
 
     it('DELETE /lectures/:lectureId — 강의 삭제', async () => {

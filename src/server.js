@@ -4,11 +4,12 @@ const { once } = require('node:events');
 const { setTimeout: wait } = require('node:timers/promises');
 const { sequelize, isConnectionLimit } = require('./database');
 const { configureFrontend } = require('./frontend');
-const { resumeConversions } = require('./modules/courses/video');
+const { resumeConversions } = require('./modules/streaming/video');
 const { initialize } = require('../scripts/init-db');
 const { removeExpiredSessions } = require('./modules/auth/session-store');
 const { removeExpiredLoginAttempts } = require('./modules/auth/login-limit');
-const { removeStaleUploads } = require('./modules/courses/chunk-upload');
+const { removeStaleUploads } = require('./modules/streaming/chunk-upload');
+const { streamingEnabled } = require('./modules/streaming/config');
 const port = Number(process.env.PORT) || 3000;
 const server = http.createServer(app);
 
@@ -30,7 +31,7 @@ async function start() {
                 app.locals.dbStartupMessage =
                     'DB에 연결했습니다. 사이트 데이터를 준비하고 있습니다.';
             await initialize();
-            await resumeConversions();
+            if (streamingEnabled()) await resumeConversions();
             break;
         } catch (error) {
             if (!isConnectionLimit(error)) throw error;
@@ -59,9 +60,10 @@ async function start() {
                 );
             }
             // 24시간 넘게 이어서 올리지 않은 영상 조각을 지운다.
-            removeStaleUploads().catch((error) =>
-                console.error('영상 조각 정리 실패:', error.code || error.name),
-            );
+            if (streamingEnabled())
+                removeStaleUploads().catch((error) =>
+                    console.error('영상 조각 정리 실패:', error.code || error.name),
+                );
         },
         15 * 60 * 1000,
     ).unref();

@@ -59,7 +59,7 @@ describe('학원 사이트 API 통합 테스트', function () {
     });
 
     after(async () => {
-        await require('../src/modules/courses/video').waitForConversions();
+        await require('../src/modules/streaming/video').waitForConversions();
         if (server) {
             server.closeAllConnections();
             await new Promise((resolve) => server.close(resolve));
@@ -86,9 +86,8 @@ describe('학원 사이트 API 통합 테스트', function () {
         assert.equal((await fetch(base + '/.env')).status, 404);
     });
 
-    it('서버 상태, 비로그인 차단, 세션 로그인·로그아웃', async () => {
+    it('비로그인 차단, 세션 로그인·로그아웃', async () => {
         const guest = client();
-        assert.equal((await guest('GET', '/health')).json.database, 'MySQL 연결 완료');
         assert.equal((await guest('GET', '/auth/status')).json.loggedIn, false);
         assert.equal((await guest('GET', '/courses')).status, 401);
         assert.equal(
@@ -155,7 +154,6 @@ describe('학원 사이트 API 통합 테스트', function () {
 
     it('강좌 목록 필터, 관리자 CRUD, 학생 수정 차단, MySQL 저장', async () => {
         assert.equal((await viewer('GET', '/courses')).json.courses.length, 0);
-        assert.equal((await viewer('GET', `/courses/${courseId}`)).status, 403);
         assert.equal((await student('GET', '/courses')).json.courses.length, 1);
         assert.equal(
             (await student('POST', '/courses', { title: '위조', description: '위조' })).status,
@@ -194,14 +192,29 @@ describe('학원 사이트 API 통합 테스트', function () {
         assert.equal((await admin('GET', `/courses/${number}`)).status, 404);
     });
 
-    it('시청 권한이 있는 학생은 강좌 상세 정보를 조회한다', async () => {
+    it('[core] Courses | 허용된 강의가 있는 학생만 강좌 상세를 조회한다', async () => {
+        const url = `/courses/${courseId}`;
         const course = await Course.findByPk(courseId);
-        const result = await student('GET', `/courses/${courseId}`);
+        const result = await student('GET', url);
 
         assert.equal(result.status, 200);
         assert.equal(result.json.course.id, courseId);
         assert.equal(result.json.course.title, course.title);
         assert.equal(result.json.course.description, course.description);
+        assert.equal((await viewer('GET', url)).status, 403);
+    });
+
+    it('[core] Lectures | 같은 학생에게 허용된 1강만 재생 주소를 반환한다', async () => {
+        const url = `/courses/${courseId}/lectures`;
+        const allowed = await student('POST', `${url}/${firstLecture}/playback`);
+        assert.equal(allowed.status, 200);
+        assert.equal(allowed.json.lecture.id, firstLecture);
+        assert.equal(allowed.json.format, 'original');
+        assert.equal(allowed.json.playbackUrl, `/api${url}/${firstLecture}`);
+
+        const denied = await student('POST', `${url}/${secondLecture}/playback`);
+        assert.equal(denied.status, 403);
+        assert.equal(denied.json.playbackUrl, undefined);
     });
 
     it('같은 학생 역할도 영상별 허용·미허용·만료·미게시 여부로 구분', async () => {
@@ -376,7 +389,7 @@ describe('학원 사이트 API 통합 테스트', function () {
             );
             await fs.utimes(file, dayAgo, dayAgo);
         }
-        await require('../src/modules/courses/chunk-upload').removeStaleUploads();
+        await require('../src/modules/streaming/chunk-upload').removeStaleUploads();
         const staleUrl = `${uploads}/${stale.json.uploadId}/chunks/0`;
         assert.equal((await admin('PUT', staleUrl, Buffer.alloc(10))).status, 404);
 

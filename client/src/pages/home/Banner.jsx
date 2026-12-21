@@ -14,7 +14,17 @@ export function bannerPhoto(image) {
     return bannerImages.find((item) => item.value === image)?.src || image;
 }
 
-export default function Banner({ banners, slide, setSlide, autoPlay, editing, preview }) {
+export default function Banner({
+    banners,
+    slide: previewIndex,
+    setSlide: previewChange,
+    autoPlay,
+    editing,
+    preview,
+}) {
+    const [current, change] = useState(0);
+    const slide = previewIndex ?? current;
+    const setSlide = previewChange ?? change;
     const [paused, setPaused] = useState(
         () => !preview && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     );

@@ -139,9 +139,12 @@ export function pastePosition(grid, clientX, clientY) {
 export function changeRange(grid, layout) {
     const wide = !layout[0].position.wide;
     const before = grid.getBoundingClientRect();
+    const custom = grid.classList.contains('custom-margins');
+    grid.classList.remove('custom-margins');
     grid.classList.toggle('wide-grid', wide);
     const after = grid.getBoundingClientRect();
     grid.classList.toggle('wide-grid', !wide);
+    grid.classList.toggle('custom-margins', custom);
     return layout.map((item) => {
         const { x, y, width } = item.position;
         const next = { ...item, position: { x, y, width, ...(wide && { wide: true }) } };
@@ -153,12 +156,12 @@ export function changeRange(grid, layout) {
 }
 
 // 배치를 시작할 때만 DOM을 측정한다. 드래그 중에는 숫자로만 정렬하며 Alt로 잠시 해제한다.
-export function alignmentTargets(grid, node) {
+export function alignmentTargets(grid, node, group) {
     const page = grid.getBoundingClientRect();
     const x = marks(0, page.width),
         y = [0];
     for (const sibling of grid.querySelectorAll('[data-region]')) {
-        if (sibling === node) continue;
+        if (sibling === node || group?.some((r) => r.id === sibling.dataset.region)) continue;
         const box = sibling.getBoundingClientRect();
         x.push(...marks(box.left - page.left, box.width));
         y.push(...marks(box.top - page.top, box.height));
@@ -166,8 +169,43 @@ export function alignmentTargets(grid, node) {
     return { x, y };
 }
 
+// 반대편은 고정되므로 잡은 변은 포인터만큼, 중심은 절반만큼 움직인다.
+function resizeSnap(origin, length, reverse, delta, targets) {
+    const edge = origin + (reverse ? 0 : length);
+    const direct = snapAxis([edge], targets, delta, 3, -Infinity, Infinity);
+    if (direct.guide != null) return { shift: direct.guide - edge, guide: direct.guide };
+    const center = origin + length / 2;
+    const { guide } = snapAxis([center], targets, delta / 2, 1.5, -Infinity, Infinity);
+    if (guide != null) return { shift: 2 * (guide - center), guide };
+}
+
+// 비율 고정이나 최소 크기 제한으로 닿을 수 없는 곳에는 정렬선을 그리지 않는다.
+function visibleGuide(snap, origin, length) {
+    if (snap && marks(origin, length).some((point) => Math.abs(point - snap.guide) < 0.75))
+        return snap.guide;
+}
+
+function alignResize(start, dx, dy) {
+    const { item, targets, height, edge = 'se' } = start;
+    const { x, y, width } = item.position;
+    const unit = start.pageWidth / regionScale;
+    const sx = /[ew]/.test(edge)
+        ? resizeSnap(x * unit, width * unit, edge.includes('w'), dx, targets.x)
+        : null;
+    const sy = /[ns]/.test(edge) ? resizeSnap(y, height, edge.includes('n'), dy, targets.y) : null;
+    const next = resizeFree(start, sx?.shift ?? dx, sy?.shift ?? dy);
+    const w = next.position.width * unit;
+    const h = next.ratio ? (w * next.ratio[1]) / next.ratio[0] : next.height;
+    return {
+        item: next,
+        x: visibleGuide(sx, next.position.x * unit, w),
+        y: visibleGuide(sy, next.position.y, h),
+    };
+}
+
 export function alignRegion(start, dx, dy, skip) {
-    if (skip || start.resize) return { item: dragFree(start, dx, dy) };
+    if (skip || !start.targets) return { item: dragFree(start, dx, dy) };
+    if (start.resize) return alignResize(start, dx, dy);
     const { x, y, width } = start.item.position;
     const unit = start.pageWidth / regionScale;
     const left = x * unit;
