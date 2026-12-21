@@ -4,7 +4,7 @@ import { useAuth } from '../shared/auth';
 import { api } from '../shared/api';
 import { useAction, useResource } from '../shared/hooks';
 import useBoardList from './boards/useBoardList';
-import { DeleteButton, Field, Form, Page, Pagination } from '../shared/components';
+import { DeleteButton, Field, Form, ListState, Page, Pagination } from '../shared/components';
 
 export default function BoardsPage() {
     const { user } = useAuth();
@@ -74,7 +74,14 @@ export default function BoardsPage() {
                         </thead>
                         <tbody>
                             {list.data?.boards.map((board, index) => (
-                                <tr key={board.id}>
+                                // 고정 공지 줄과 지금 열어 본 공지 줄은 배경색으로 구분한다.
+                                <tr
+                                    key={board.id}
+                                    className={board.is_pinned ? 'is-pinned' : undefined}
+                                    aria-current={
+                                        String(board.id) === selectedId ? 'true' : undefined
+                                    }
+                                >
                                     <td className="table-number">
                                         {list.data.pagination.startNumber - index}
                                     </td>
@@ -84,7 +91,7 @@ export default function BoardsPage() {
                                             className="table-link"
                                             onClick={() => setParams({ boardId: board.id })}
                                         >
-                                            {board.is_pinned && <strong>[고정] </strong>}
+                                            {board.is_pinned && <span className="badge">고정</span>}
                                             {board.title}
                                         </button>
                                     </td>
@@ -92,6 +99,12 @@ export default function BoardsPage() {
                             ))}
                         </tbody>
                     </table>
+                    {!list.data && !list.error && (
+                        <ListState loading>공지 목록을 불러오는 중입니다.</ListState>
+                    )}
+                    {list.data?.boards.length === 0 && (
+                        <ListState>아직 등록된 공지가 없습니다.</ListState>
+                    )}
                     <Pagination list={list} />
                 </div>
                 <div className="board-detail" ref={detailView} tabIndex={-1}>

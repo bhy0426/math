@@ -115,6 +115,17 @@ export function newPosition(layout, grid) {
     };
 }
 
+// 영역을 화면에 그리는 순서를 정한다.
+// 넓은 화면은 좌표로 배치하지만, 좁은 화면은 그린 순서대로 세로로 쌓는다.
+// 그래서 넓은 화면에서 보이는 순서(위 → 아래)대로 그려야 좁은 화면에서도 같은 순서가 된다.
+// 높이(y)가 같으면 원래 목록 순서를 따른다. index는 원래 목록의 번호로, 편집과 겹침 순서에 쓴다.
+export function visualOrder(layout) {
+    const entries = layout.map((item, index) => ({ item, index }));
+    if (!layout[0]?.position) return entries; // 자동 정렬 배치는 목록 순서가 곧 화면 순서다
+    const top = (entry) => entry.item.position?.y ?? Number.MAX_SAFE_INTEGER;
+    return entries.sort((a, b) => top(a) - top(b) || a.index - b.index);
+}
+
 export function regionStyle(item, index) {
     const style = { '--span': item.width, '--height': item.height + 'px' };
     if (item.ratio) style['--ratio'] = item.ratio.join(' / ');

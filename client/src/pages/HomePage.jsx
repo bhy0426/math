@@ -16,7 +16,7 @@ import { HomeTools, saveSections } from './home/HomeTools';
 import useRegionMenu from './home/RegionMenu';
 import useHomeLayout from './home/useHomeLayout';
 import useRegionMotion from './home/useRegionMotion';
-import { newPosition, place } from './home/free-position.mjs';
+import { newPosition, place, visualOrder } from './home/free-position.mjs';
 import FreeLayoutTools from './home/FreeLayoutTools';
 import { HomeRegion } from './home/RegionTools';
 import { nextRegionId, regionName, separateCopies } from './home/regions.mjs';
@@ -118,6 +118,13 @@ export default function HomePage() {
     const showingTools = editing && current && !area && !preview && !saving;
     const nextId = nextRegionId(layout);
     const free = !!layout[0].position;
+    // 화면에 그릴 영역 목록. 그리는 순서는 visualOrder가 정한다(좁은 화면에서 쌓이는 순서).
+    // 편집 도구를 쓰는 중(넓은 화면 전용)에는 목록 순서 그대로 그린다.
+    // 방향키로 영역을 옮길 때 순서가 바뀌어 요소가 재배치되면 키보드 포커스를 잃기 때문이다.
+    const displayed = area ? (sections.layout ?? defaultLayout) : layout;
+    const drawOrder = showingTools
+        ? displayed.map((item, index) => ({ item, index }))
+        : visualOrder(displayed);
     const group = layout.filter((r) => !r.hidden && selection.includes(r.id));
     const focused = group.at(-1)?.id;
     useEffect(() => {
@@ -409,68 +416,64 @@ export default function HomePage() {
                         event.preventDefault();
                 }}
             >
-                {(area ? (sections.layout ?? defaultLayout) : layout).map(
-                    (item, index, displayed) => {
-                        if (item.hidden) return null;
-                        const source = item.source ?? item.id;
-                        const { id, boxes, frame } = item;
-                        const active = area === id;
-                        const opened = active && previewSlide === null;
-                        const custom = !!boxes;
-                        return (
-                            <HomeRegion
-                                animate={!editing || preview}
-                                key={id}
-                                layout={displayed}
-                                index={index}
-                                edit={showingTools ? () => start(id) : null}
-                                opened={opened}
-                                selected={showingTools && group.includes(item)}
-                                group={group.includes(item) ? group : null}
-                                offset={group.includes(item) ? offset : null}
-                                showShift={showShift}
-                                sections={sections}
-                                update={update}
-                                select={select}
+                {drawOrder.map(({ item, index }) => {
+                    if (item.hidden) return null;
+                    const source = item.source ?? item.id;
+                    const { id, boxes, frame } = item;
+                    const active = area === id;
+                    const opened = active && previewSlide === null;
+                    const custom = !!boxes;
+                    return (
+                        <HomeRegion
+                            animate={!editing || preview}
+                            key={id}
+                            layout={displayed}
+                            index={index}
+                            edit={showingTools ? () => start(id) : null}
+                            opened={opened}
+                            selected={showingTools && group.includes(item)}
+                            group={group.includes(item) ? group : null}
+                            offset={group.includes(item) ? offset : null}
+                            showShift={showShift}
+                            sections={sections}
+                            update={update}
+                            select={select}
+                        >
+                            <div
+                                className={source === 'intro' ? 'region-body' : 'region-body home'}
+                                data-frame={frame}
                             >
-                                <div
-                                    className={
-                                        source === 'intro' ? 'region-body' : 'region-body home'
-                                    }
-                                    data-frame={frame}
-                                >
-                                    {!(opened && (custom || source === 'banners')) &&
-                                        renderRegion(item, source, active)}
-                                    {active && source !== 'intro' && (
-                                        <Suspense
-                                            fallback={<p role="status">편집 도구를 불러오는 중…</p>}
-                                        >
-                                            <SectionEditor
-                                                area={source}
-                                                label={regionName(item)}
-                                                item={item}
-                                                original={current}
-                                                sections={sections}
-                                                layoutChanged={changed}
-                                                onChange={(next) =>
-                                                    setDraft({ area, source, sections: next })
-                                                }
-                                                slide={
-                                                    slide %
-                                                    (item.data?.banners ?? sections.banners).length
-                                                }
-                                                setSlide={setSlide}
-                                                previewSlide={previewSlide}
-                                                setPreviewSlide={setPreviewSlide}
-                                                onClose={close}
-                                            />
-                                        </Suspense>
-                                    )}
-                                </div>
-                            </HomeRegion>
-                        );
-                    },
-                )}
+                                {!(opened && (custom || source === 'banners')) &&
+                                    renderRegion(item, source, active)}
+                                {active && source !== 'intro' && (
+                                    <Suspense
+                                        fallback={<p role="status">편집 도구를 불러오는 중…</p>}
+                                    >
+                                        <SectionEditor
+                                            area={source}
+                                            label={regionName(item)}
+                                            item={item}
+                                            original={current}
+                                            sections={sections}
+                                            layoutChanged={changed}
+                                            onChange={(next) =>
+                                                setDraft({ area, source, sections: next })
+                                            }
+                                            slide={
+                                                slide %
+                                                (item.data?.banners ?? sections.banners).length
+                                            }
+                                            setSlide={setSlide}
+                                            previewSlide={previewSlide}
+                                            setPreviewSlide={setPreviewSlide}
+                                            onClose={close}
+                                        />
+                                    </Suspense>
+                                )}
+                            </div>
+                        </HomeRegion>
+                    );
+                })}
             </div>
         </>
     );

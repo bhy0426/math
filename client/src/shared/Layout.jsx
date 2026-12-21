@@ -29,10 +29,27 @@ export default function Layout({ children }) {
     const breadcrumb = managing ? manager.active?.label || page.label : page.breadcrumb;
 
     const home = page.to === '/';
+    // 좁은 화면에서만 쓰는 메뉴 열림 상태. 넓은 화면에서는 메뉴가 항상 보인다.
+    const [menuOpen, setMenuOpen] = useState(false);
 
     useEffect(() => {
         if (!location.hash) window.scrollTo(0, 0);
     }, [location.pathname, location.hash]);
+
+    // 메뉴에서 다른 화면으로 이동하면 메뉴를 닫는다.
+    useEffect(() => {
+        setMenuOpen(false);
+    }, [location.key]);
+
+    // 메뉴가 열려 있을 때 Esc 키를 누르면 닫는다.
+    useEffect(() => {
+        if (!menuOpen) return;
+        function closeOnEscape(event) {
+            if (event.key === 'Escape') setMenuOpen(false);
+        }
+        document.addEventListener('keydown', closeOnEscape);
+        return () => document.removeEventListener('keydown', closeOnEscape);
+    }, [menuOpen]);
 
     function searchCourses(event) {
         event.preventDefault();
@@ -85,36 +102,52 @@ export default function Layout({ children }) {
                         <img src={mark} alt="" />
                         MathSite
                     </Link>
-                    <nav className="site-nav" aria-label="주요 메뉴">
-                        {mainNavigation.map((item) =>
-                            item.children ? (
-                                <DropdownMenu
-                                    key={item.to}
-                                    label={item.label}
-                                    items={item.children}
-                                    activeTo={page.to === item.to ? item.to + location.hash : null}
-                                />
-                            ) : (
-                                <NavLink key={item.to} to={item.to} end={item.to === '/'}>
-                                    {item.label}
-                                </NavLink>
-                            ),
-                        )}
-                    </nav>
-                    <form className="site-search" role="search" onSubmit={searchCourses}>
-                        <input
-                            key={location.key}
-                            name="q"
-                            type="search"
-                            aria-label="강좌 검색"
-                            placeholder="강좌 검색"
-                            maxLength={160}
-                            defaultValue={page.to === '/courses' ? params.get('q') || '' : ''}
-                        />
-                        <button aria-label="강좌 검색 실행">
-                            <img src={searchIcon} alt="" />
-                        </button>
-                    </form>
+                    {/* 좁은 화면에서만 보이는 메뉴 열기 버튼 (CSS에서 표시 여부를 정한다) */}
+                    <button
+                        type="button"
+                        className="menu-toggle"
+                        aria-expanded={menuOpen}
+                        aria-controls="site-menu"
+                        onClick={() => setMenuOpen(!menuOpen)}
+                    >
+                        <span className="menu-toggle-icon" aria-hidden="true" />
+                        {menuOpen ? '닫기' : '메뉴'}
+                    </button>
+                    {/* 주요 메뉴와 검색창. 좁은 화면에서는 버튼을 눌렀을 때만 펼친다. */}
+                    <div id="site-menu" className={menuOpen ? 'site-menu is-open' : 'site-menu'}>
+                        <nav className="site-nav" aria-label="주요 메뉴">
+                            {mainNavigation.map((item) =>
+                                item.children ? (
+                                    <DropdownMenu
+                                        key={item.to}
+                                        label={item.label}
+                                        items={item.children}
+                                        activeTo={
+                                            page.to === item.to ? item.to + location.hash : null
+                                        }
+                                    />
+                                ) : (
+                                    <NavLink key={item.to} to={item.to} end={item.to === '/'}>
+                                        {item.label}
+                                    </NavLink>
+                                ),
+                            )}
+                        </nav>
+                        <form className="site-search" role="search" onSubmit={searchCourses}>
+                            <input
+                                key={location.key}
+                                name="q"
+                                type="search"
+                                aria-label="강좌 검색"
+                                placeholder="강좌 검색"
+                                maxLength={160}
+                                defaultValue={page.to === '/courses' ? params.get('q') || '' : ''}
+                            />
+                            <button aria-label="강좌 검색 실행">
+                                <img src={searchIcon} alt="" />
+                            </button>
+                        </form>
+                    </div>
                 </div>
                 {(error || action.message) && (
                     <p className="site-wrap" role="status">
@@ -127,7 +160,9 @@ export default function Layout({ children }) {
                 className={`site-wrap site-main${page.sidebar ? ' has-sidebar' : ''}`}
             >
                 {page.sidebar && (
-                    <aside className="site-sidebar">
+                    // 학원 관리 화면이 아니면 사이드바는 상단 메뉴와 같은 링크라서,
+                    // 좁은 화면에서는 숨긴다(is-repeat-menu, style.css 참고).
+                    <aside className={managing ? 'site-sidebar' : 'site-sidebar is-repeat-menu'}>
                         <h2 className="sidebar-title">{page.label}</h2>
                         <nav className="sidebar-nav" aria-label="관련 메뉴">
                             {managing

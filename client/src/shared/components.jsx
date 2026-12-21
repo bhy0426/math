@@ -199,6 +199,16 @@ export function Form({ onSubmit, busy, children, ...props }) {
     );
 }
 
+// 목록이 비었거나 불러오는 중일 때 목록 자리에 보여 주는 안내 상자.
+// loading을 넘기면 화면 읽기 프로그램에도 "불러오는 중"을 알린다(role="status").
+export function ListState({ loading = false, children }) {
+    return (
+        <p className={loading ? 'list-state is-loading' : 'list-state'} role="status">
+            {children}
+        </p>
+    );
+}
+
 export function Pagination({ list, label = '목록 페이지', disabled = false }) {
     if (list.page === 1 && !list.hasNext) return null;
     return (

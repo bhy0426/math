@@ -32,12 +32,12 @@
 }
 .notification-panel {
     color: var(--ink);
-    font-size: 13px;
+    font-size: var(--font-sm);
 }
 .notification-panel > strong {
     display: block;
     padding: 12px 15px;
-    font-size: 15px;
+    font-size: var(--font-base);
 }
 .notification-panel > p {
     margin: 0;
@@ -83,7 +83,7 @@
 }
 .notification-state,
 .notification-list time {
-    font-size: 12px;
+    font-size: var(--font-xs);
 }
 .notification-title {
     overflow-wrap: anywhere;
@@ -103,7 +103,7 @@
     align-items: center;
     gap: 5px 12px;
     padding-block: 12px;
-    font-size: 13px;
+    font-size: var(--font-sm);
 }
 .notification-actions button {
     color: var(--ink);
@@ -155,7 +155,7 @@
         display: none;
     }
     .notification-panel .notification-actions {
-        font-size: 12px;
+        font-size: var(--font-xs);
         column-gap: 8px;
     }
 }
@@ -179,12 +179,12 @@
     .message-composer .message-audience label {
         padding-inline: 2px;
         gap: 4px;
-        font-size: 13px;
+        font-size: var(--font-sm);
     }
 }
 .message-composer p {
     color: var(--muted);
-    font-size: 14px;
+    font-size: var(--font-md);
     margin-top: 4px;
 }
 .message-composer .message-recipients {
@@ -209,12 +209,12 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    font-size: 14px;
+    font-size: var(--font-md);
 }
 .message-composer .message-send button {
     margin: 0;
     padding: 8px 20px;
-    font-size: 14px;
+    font-size: var(--font-md);
 }
 
 .compose-link {
@@ -230,7 +230,7 @@
     padding: 24px;
     text-align: left;
     color: var(--ink);
-    font-size: 15px;
+    font-size: var(--font-base);
     white-space: normal;
     overflow-wrap: anywhere;
 }
@@ -243,7 +243,7 @@
 }
 .message-reader time {
     color: var(--muted);
-    font-size: 13px;
+    font-size: var(--font-sm);
 }
 .message-reader p {
     white-space: pre-wrap;

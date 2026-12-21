@@ -6,6 +6,7 @@ import {
     EditRegion,
     Field,
     Form,
+    ListState,
     Page,
     Pagination,
 } from '../../shared/components';
@@ -71,46 +72,38 @@ function CourseList({ editing, editToggle }) {
                     <CourseEditor />
                 </EditRegion>
             )}
-            {!courses.data && !courses.error && <p>불러오는 중…</p>}
-            <div className="table-scroll">
-                <table className="data-table">
-                    <caption className="sr-only">강좌 목록</caption>
-                    <thead>
-                        <tr>
-                            <th scope="col" className="table-number">
-                                번호
-                            </th>
-                            <th scope="col" className="table-title">
-                                강좌명
-                            </th>
-                            <th scope="col" className="table-description">
-                                강좌 소개
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {courses.data?.courses.map((course, index) => (
-                            <tr key={course.id}>
-                                <td className="table-number">
-                                    {orderNumber(courses.data.pagination, index)}
-                                </td>
-                                <td className="table-title">
-                                    <Link className="table-link" to={`/courses/${course.id}`}>
-                                        {course.title}
-                                        {editing && !course.is_published && (
-                                            <small> · 비공개</small>
-                                        )}
-                                    </Link>
-                                </td>
-                                <td className="table-description">{course.description || '—'}</td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div>
+            {!courses.data && !courses.error && (
+                <ListState loading>강좌 목록을 불러오는 중입니다.</ListState>
+            )}
+            {/* 강좌는 카드로 보여 준다. 카드 전체가 강좌 상세로 가는 링크다. */}
+            <ul className="course-grid" aria-label="강좌 목록">
+                {courses.data?.courses.map((course, index) => (
+                    <li key={course.id}>
+                        <Link className="course-card" to={`/courses/${course.id}`}>
+                            <span className="course-card-number">
+                                No. {orderNumber(courses.data.pagination, index)}
+                                {editing && !course.is_published && (
+                                    <span className="badge">비공개</span>
+                                )}
+                            </span>
+                            <strong className="course-card-title">{course.title}</strong>
+                            {course.teacher && (
+                                <span className="course-card-teacher">강사 {course.teacher}</span>
+                            )}
+                            <span className="course-card-description">
+                                {course.description || '강좌 소개가 아직 없습니다.'}
+                            </span>
+                        </Link>
+                    </li>
+                ))}
+            </ul>
             <Pagination list={courses} />
             {courses.data?.courses.length === 0 && (
-                <p>{search ? '검색 결과가 없습니다.' : '볼 수 있는 강좌가 없습니다.'}</p>
+                <ListState>
+                    {search
+                        ? `‘${search}’에 맞는 강좌가 없습니다. 다른 검색어로 찾아 보세요.`
+                        : '아직 볼 수 있는 강좌가 없습니다.'}
+                </ListState>
             )}
         </Page>
     );

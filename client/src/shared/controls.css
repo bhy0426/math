@@ -13,15 +13,15 @@
     summary,
     input::file-selector-button {
         --button-bg: #fff;
-        --button-line: #b9c7d8;
-        --button-text: #263e5a;
-        --button-hover: #f0f6ff;
+        --button-line: var(--line);
+        --button-text: var(--ink-sub);
+        --button-hover: var(--accent-soft);
         --button-hover-line: var(--accent);
         min-height: 36px;
         margin: 3px 6px 3px 0;
         padding: 7px 15px;
         border: 1px solid var(--button-line);
-        border-radius: 4px;
+        border-radius: var(--radius);
         background: var(--button-bg);
         color: var(--button-text);
         font:
@@ -44,9 +44,9 @@
         }
         &:disabled {
             opacity: 1;
-            background: #f2f5f8;
-            color: #68778a;
-            border-color: #dce3ec;
+            background: var(--surface);
+            color: var(--muted);
+            border-color: var(--light-line);
             cursor: not-allowed;
         }
     }
@@ -56,27 +56,27 @@
         --button-bg: var(--accent);
         --button-line: var(--accent);
         --button-text: #fff;
-        --button-hover: #064897;
-        --button-hover-line: #064897;
+        --button-hover: var(--accent-dark);
+        --button-hover-line: var(--accent-dark);
     }
     button.action-caution {
-        --button-line: #d9c3a9;
-        --button-text: #844300;
-        --button-hover: #fff6e9;
-        --button-hover-line: #b46914;
+        --button-line: var(--warning-line);
+        --button-text: var(--warning);
+        --button-hover: var(--warning-soft);
+        --button-hover-line: var(--warning);
     }
     button.action-danger {
-        --button-line: #e3bcc0;
-        --button-text: #af2936;
-        --button-hover: #fff2f3;
-        --button-hover-line: #bc3341;
+        --button-line: var(--danger-line);
+        --button-text: var(--danger);
+        --button-hover: var(--danger-soft);
+        --button-hover-line: var(--danger);
     }
     button.action-confirm {
-        --button-bg: #b42332;
-        --button-line: #b42332;
+        --button-bg: var(--danger);
+        --button-line: var(--danger);
         --button-text: white;
-        --button-hover: #931829;
-        --button-hover-line: #931829;
+        --button-hover: var(--danger-dark);
+        --button-hover-line: var(--danger-dark);
     }
     summary {
         display: inline-flex;
@@ -111,11 +111,11 @@
     textarea {
         padding: 7px 11px;
         min-height: 36px;
-        border-radius: 4px;
-        font-size: 14px;
+        border-radius: var(--radius);
+        font-size: var(--font-md);
         line-height: 1.45;
         &:hover:enabled {
-            border-color: #849cb7;
+            border-color: var(--strong-line);
         }
         &:focus {
             border-color: var(--accent);
@@ -143,9 +143,9 @@
         margin: 0 10px 0 0;
     }
     .field {
-        font-size: 14px;
+        font-size: var(--font-md);
         font-weight: 600;
-        color: #34465e;
+        color: var(--ink-sub);
     }
     .field :is(input, select, textarea) {
         font-weight: 400;
@@ -186,8 +186,8 @@
         width: 17px;
         height: 17px;
         margin: 0;
-        border: 1px solid #92a6bc;
-        border-radius: 3px;
+        border: 1px solid var(--strong-line);
+        border-radius: var(--radius);
         background: #fff;
         cursor: inherit;
         &:checked {
@@ -227,7 +227,7 @@
     .page-content select::picker(select) {
         margin-block: 4px;
         border: 1px solid var(--line);
-        border-radius: 4px;
+        border-radius: var(--radius);
         max-height: min(340px, 48vh);
         box-shadow: 0 6px 20px #1420311a;
     }
@@ -243,7 +243,7 @@
         background: var(--surface);
     }
     .page-content option:checked {
-        background: #edf5ff;
+        background: var(--accent-soft);
         color: var(--accent);
         font-weight: 650;
     }
@@ -270,7 +270,7 @@
     gap: 14px;
     margin: 14px 0;
     color: var(--accent);
-    font-size: 14px;
+    font-size: var(--font-md);
     font-weight: 650;
     font-variant-numeric: tabular-nums;
 }
@@ -280,7 +280,7 @@
     align-items: center;
     padding-inline: 12px;
     margin: 0;
-    font-size: 13px;
+    font-size: var(--font-sm);
 }
 .pagination button:first-child::before,
 .pagination button:last-child::after {
@@ -353,7 +353,7 @@
 /* 테두리와 편집 도구가 실제 표시 폭을 줄이거나 본문 위를 가리지 않게 한다. */
 .edit-region {
     display: flow-root;
-    outline: 1px dashed #8893a2;
+    outline: 1px dashed var(--strong-line);
     outline-offset: 5px;
 }
 .edit-region:focus-within,
@@ -371,7 +371,7 @@
     border-left: 4px solid var(--tool-mark);
     background: #f1f3f6;
     color: var(--tool-ink);
-    font-size: 13px;
+    font-size: var(--font-sm);
     line-height: 1.4;
 }
 .page-layout .edit-form {
@@ -393,7 +393,7 @@
     background: none;
     border: none;
     padding: 0;
-    font-size: 16px;
+    font-size: var(--font-lg);
 }
 .page-layout:has(.is-preview) .page-content .edit-region-bar {
     display: none;
@@ -420,7 +420,7 @@ button.admin-edit,
     padding: 8px 12px;
     min-height: 36px;
     border: 1px solid var(--tool-ink);
-    border-radius: 3px;
+    border-radius: var(--radius);
     background: var(--tool-ink);
     color: white;
     font:
@@ -485,7 +485,7 @@ button.admin-edit[aria-pressed='true'] {
 }
 @media (max-width: 680px) {
     button.admin-edit {
-        font-size: 12px;
+        font-size: var(--font-xs);
         gap: 7px;
         padding-inline: 9px;
     }

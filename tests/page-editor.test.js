@@ -44,6 +44,34 @@ describe('Gutenberg의 글·사진 저장과 기존 기능 보존', function () 
         assert.equal(regionStyle(reordered[1], 1)['--left'], '8.3%');
     });
 
+    it('좁은 화면에서는 넓은 화면의 위→아래 순서로 영역을 쌓는다', async () => {
+        const { visualOrder } = await import('../client/src/pages/home/free-position.mjs');
+        // 운영 배치처럼 목록에서는 공지가 배너보다 앞이지만 화면에서는 배너가 위에 있다.
+        const layout = [
+            { id: 'shortcuts', position: { x: 1444, y: 533, width: 7135 } },
+            { id: 'boards', position: { x: 5078, y: 728, width: 3478 } },
+            { id: 'banners', position: { x: 1444, y: 4, width: 7136 } },
+            { id: 'side', position: { x: 0, y: 4, width: 1318 } },
+        ];
+        const order = visualOrder(layout);
+        // 높이가 같은 배너와 side는 원래 목록 순서를 따른다.
+        assert.deepEqual(
+            order.map(({ item }) => item.id),
+            ['banners', 'side', 'shortcuts', 'boards'],
+        );
+        // index는 원래 목록의 번호를 유지한다(편집·겹침 순서용).
+        assert.deepEqual(
+            order.map(({ index }) => index),
+            [2, 3, 0, 1],
+        );
+        // 자동 정렬 배치는 목록 순서를 그대로 쓴다.
+        const auto = [{ id: 'boards' }, { id: 'banners' }];
+        assert.deepEqual(
+            visualOrder(auto).map(({ item }) => item.id),
+            ['boards', 'banners'],
+        );
+    });
+
     it('자유 영역 크기를 바꿀 때 왼쪽 위는 고정하고 오른쪽 경계를 지킨다', async () => {
         const { dragFree } = await import('../client/src/pages/home/free-position.mjs');
         const item = {
