@@ -258,4 +258,9 @@ async function writePage(values, current, transaction) {
     }
 }
 
-module.exports = { pageTitles, publicPage, openEditor, savePage };
+// 현재 원장님 편집 권한은 관리 권한을 가진 admin 역할이다.
+function canEditPage(user, account) {
+    return Boolean(user?.canManage && account?.roleRecord?.code === 'admin');
+}
+
+module.exports = { pageTitles, publicPage, openEditor, savePage, canEditPage };

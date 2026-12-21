@@ -3,15 +3,10 @@ const { requireManagementAccess } = require('../../middleware/authorize');
 const service = require('./service');
 const media = require('./media');
 
-// 현재 원장님 편집 권한은 관리 권한을 가진 admin 역할이다.
-function canEdit(req) {
-    return req.user?.canManage && req.account.roleRecord.code === 'admin';
-}
-
 const editorOnly = [
     requireManagementAccess,
     (req, res, next) => {
-        if (!canEdit(req))
+        if (!service.canEditPage(req.user, req.account))
             return res.status(403).json({ message: '원장님만 페이지를 편집할 수 있습니다.' });
         next();
     },
@@ -39,7 +34,7 @@ router.get('/:slug', async (req, res) =>
     res.json(
         await service.publicPage(req.params.slug, {
             userId: req.user?.id,
-            editor: canEdit(req),
+            editor: service.canEditPage(req.user, req.account),
             preview: req.query.preview === '1',
         }),
     ),
