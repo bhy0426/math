@@ -194,7 +194,7 @@ function MessageReader({ note, close }) {
             <h2>{note.title}</h2>
             <time dateTime={note.created_at}>{receivedAt.format(new Date(note.created_at))}</time>
             <p>{note.content}</p>
-            <button type="button" onClick={() => dialog.current.close()}>
+            <button className="btn" type="button" onClick={() => dialog.current.close()}>
                 닫기
             </button>
         </dialog>

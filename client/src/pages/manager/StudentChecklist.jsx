@@ -26,6 +26,7 @@ export default function StudentChecklist({
                 <p>선택할 학생이 없습니다.</p>
             ) : (
                 <button
+                    className="btn"
                     type="button"
                     onClick={() =>
                         toggleAll

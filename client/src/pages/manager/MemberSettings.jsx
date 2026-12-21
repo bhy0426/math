@@ -91,7 +91,7 @@ export default function MemberSettings() {
                     </div>
                 ))}
                 <p>기존 회원의 마지막 로그인 수단을 없애는 변경은 저장할 수 없습니다.</p>
-                <button>항목 설정 저장</button>
+                <button className="btn btn-primary">항목 설정 저장</button>
             </Form>
             {initial.data?.keyAccess && (
                 <SocialKeys

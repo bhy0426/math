@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../shared/auth';
 import { api } from '../shared/api';
 import { useAction, usePagedResource, useResource } from '../shared/hooks';
-import { DeleteButton, Field, Form, Page, Pagination } from '../shared/components';
+import { DeleteButton, Field, Form, ListState, Page, Pagination } from '../shared/components';
 import orderNumber from '../shared/orderNumber';
 
 export default function InfoPage() {
@@ -29,25 +29,43 @@ export default function InfoPage() {
 function Questions({ user }) {
     const [selectedId, setSelectedId] = useState(null);
     const [draftKey, setDraftKey] = useState(0);
+    // 본인 질문에서 '질문 수정'을 눌렀을 때만 true. 다른 질문을 고르면 다시 읽기 화면이 된다.
+    const [editing, setEditing] = useState(false);
     const questionPath = selectedId ? '/info/qna/' + selectedId : '/info/qna';
     const list = usePagedResource('/info/qna');
     const detail = useResource(selectedId ? questionPath : null);
     const selected = detail.data?.question;
-    const editable = !selected || selected.user_id === user.id;
+    const isOwner = selected?.user_id === user.id;
     const action = useAction();
+    function select(id) {
+        setSelectedId(id);
+        setEditing(false);
+    }
     function reset() {
-        setSelectedId(null);
+        select(null);
         setDraftKey((value) => value + 1);
         list.reload();
     }
-    function saveQuestion(form) {
-        const method = selected ? 'PATCH' : 'POST';
-        const body = {
+    function readForm(form) {
+        return {
             title: form.get('title'),
             content: form.get('content'),
             isPrivate: form.has('isPrivate'),
         };
-        return action.run(() => api(method, questionPath, body), reset);
+    }
+    function createQuestion(form) {
+        return action.run(() => api('POST', questionPath, readForm(form)), reset);
+    }
+    // 수정한 뒤에는 같은 질문의 읽기 화면으로 돌아간다.
+    function editQuestion(form) {
+        return action.run(
+            () => api('PATCH', questionPath, readForm(form)),
+            () => {
+                setEditing(false);
+                detail.reload();
+                list.reload();
+            },
+        );
     }
     function deleteQuestion() {
         return action.run(() => api('DELETE', questionPath), reset);
@@ -78,7 +96,10 @@ function Questions({ user }) {
                     </thead>
                     <tbody>
                         {list.data?.questions.map((question, index) => (
-                            <tr key={question.id}>
+                            <tr
+                                key={question.id}
+                                aria-current={question.id === selectedId ? 'true' : undefined}
+                            >
                                 <td className="table-number">
                                     {orderNumber(list.data.pagination, index)}
                                 </td>
@@ -86,7 +107,7 @@ function Questions({ user }) {
                                     <button
                                         type="button"
                                         className="table-link"
-                                        onClick={() => setSelectedId(question.id)}
+                                        onClick={() => select(question.id)}
                                     >
                                         {question.title}
                                     </button>
@@ -96,74 +117,151 @@ function Questions({ user }) {
                     </tbody>
                 </table>
             </div>
-            <Pagination list={list} />
-            <button className="action-primary" onClick={reset}>
-                새 질문
-            </button>
-            {(!selectedId || selected) && (
-                <>
-                    <h3>{selected ? '질문 상세' : '질문 작성'}</h3>
-                    <Form
-                        key={selectedId || `new-${draftKey}`}
-                        busy={action.busy}
-                        onSubmit={saveQuestion}
-                    >
-                        <Field
-                            label="제목"
-                            name="title"
-                            defaultValue={selected?.title || ''}
-                            readOnly={!editable}
-                            maxLength={160}
-                            required
-                        />
-                        <Field
-                            label="내용"
-                            as="textarea"
-                            name="content"
-                            defaultValue={selected?.content || ''}
-                            readOnly={!editable}
-                            required
-                        />
-                        <Field
-                            label="비공개 질문"
-                            name="isPrivate"
-                            type="checkbox"
-                            defaultChecked={selected ? Boolean(selected.is_private) : true}
-                            disabled={!editable}
-                        />
-                        {editable && <button>저장</button>}
-                        {selected && (editable || user.canManage) && (
-                            <DeleteButton key={selected.id} onDelete={deleteQuestion} />
-                        )}
-                    </Form>
-                </>
+            {!list.data && !list.error && (
+                <ListState loading>질문 목록을 불러오는 중입니다.</ListState>
             )}
+            {list.data?.questions.length === 0 && (
+                <ListState>아직 등록된 질문이 없습니다. 첫 질문을 남겨 보세요.</ListState>
+            )}
+            <Pagination list={list} />
+            {selectedId && (
+                <button className="btn" type="button" onClick={reset}>
+                    새 질문 쓰기
+                </button>
+            )}
+
+            {/* 질문을 고르지 않았으면 작성 폼, 골랐으면 읽기 화면(본인은 수정 가능) */}
+            {!selectedId && (
+                <QuestionForm
+                    key={`new-${draftKey}`}
+                    heading="질문 작성"
+                    busy={action.busy}
+                    onSubmit={createQuestion}
+                />
+            )}
+            {selectedId && !selected && !detail.error && (
+                <ListState loading>질문을 불러오는 중입니다.</ListState>
+            )}
+            {selected &&
+                (editing ? (
+                    <QuestionForm
+                        key={`edit-${selected.id}`}
+                        heading="질문 수정"
+                        question={selected}
+                        busy={action.busy}
+                        onSubmit={editQuestion}
+                        onCancel={() => setEditing(false)}
+                    />
+                ) : (
+                    <QuestionView
+                        question={selected}
+                        canEdit={isOwner}
+                        canDelete={isOwner || user.canManage}
+                        busy={action.busy}
+                        onEdit={() => setEditing(true)}
+                        onDelete={deleteQuestion}
+                    />
+                ))}
+
             {selected && (
-                <section className={user.canManage ? 'edit-region edit-form' : undefined}>
+                <section className="qna-answer">
                     <h3>답변</h3>
-                    <p className="content">{selected.answer || '등록된 답변이 없습니다.'}</p>
-                    {user.canManage && (
-                        <Form
-                            key={`${selected.id}:${selected.answer}`}
-                            busy={action.busy}
-                            onSubmit={saveAnswer}
-                        >
-                            <Field
-                                label="답변"
-                                as="textarea"
-                                name="answer"
-                                placeholder="풀이에서 막힌 부분과 다음 단계를 설명해 주세요."
-                                defaultValue={selected.answer || ''}
-                                required
-                            />
-                            <button>답변 저장</button>
-                            {selected.answer !== null && (
-                                <DeleteButton onDelete={deleteAnswer}>답변 삭제</DeleteButton>
-                            )}
-                        </Form>
+                    {selected.answer ? (
+                        <p className="content">{selected.answer}</p>
+                    ) : (
+                        <p className="qna-waiting">
+                            아직 답변이 없습니다. 답변이 등록되면 여기에 표시됩니다.
+                        </p>
                     )}
                 </section>
             )}
+            {selected && user.canManage && (
+                <section className="edit-region edit-form">
+                    <h3>답변 작성·수정</h3>
+                    <Form
+                        key={`${selected.id}:${selected.answer}`}
+                        busy={action.busy}
+                        onSubmit={saveAnswer}
+                    >
+                        <Field
+                            label="답변"
+                            as="textarea"
+                            name="answer"
+                            placeholder="풀이에서 막힌 부분과 다음 단계를 설명해 주세요."
+                            defaultValue={selected.answer || ''}
+                            required
+                        />
+                        <button className="btn btn-primary">답변 저장</button>
+                        {selected.answer !== null && (
+                            <DeleteButton onDelete={deleteAnswer}>답변 삭제</DeleteButton>
+                        )}
+                    </Form>
+                </section>
+            )}
+        </section>
+    );
+}
+
+// 질문 읽기 화면: 제목, 비공개 꼬리표, 작성일, 본문. 수정·삭제 버튼은 권한이 있을 때만 보인다.
+function QuestionView({ question, canEdit, canDelete, busy, onEdit, onDelete }) {
+    return (
+        <article className="qna-question">
+            <h3>{question.title}</h3>
+            <p className="qna-meta">
+                {question.is_private && <span className="badge">비공개</span>}
+                {question.created_at &&
+                    new Date(question.created_at).toLocaleDateString('ko-KR') + ' 작성'}
+            </p>
+            <p className="content">{question.content}</p>
+            {(canEdit || canDelete) && (
+                <div className="qna-actions">
+                    {canEdit && (
+                        <button className="btn" type="button" disabled={busy} onClick={onEdit}>
+                            질문 수정
+                        </button>
+                    )}
+                    {canDelete && (
+                        <DeleteButton key={question.id} disabled={busy} onDelete={onDelete} />
+                    )}
+                </div>
+            )}
+        </article>
+    );
+}
+
+// 질문 작성·수정 폼. question을 넘기면 그 내용으로 채운 수정 폼이 된다.
+function QuestionForm({ heading, question, busy, onSubmit, onCancel }) {
+    return (
+        <section className="qna-form">
+            <h3>{heading}</h3>
+            <Form busy={busy} onSubmit={onSubmit}>
+                <Field
+                    label="제목"
+                    name="title"
+                    defaultValue={question?.title || ''}
+                    maxLength={160}
+                    required
+                />
+                <Field
+                    label="내용"
+                    as="textarea"
+                    name="content"
+                    defaultValue={question?.content || ''}
+                    required
+                />
+                <Field
+                    label="비공개 질문 (작성자와 학원 관리자만 볼 수 있음)"
+                    name="isPrivate"
+                    type="checkbox"
+                    defaultChecked={question ? Boolean(question.is_private) : true}
+                />
+                <button className="btn btn-primary">{question ? '수정 저장' : '질문 등록'}</button>
+                {onCancel && (
+                    <button className="btn" type="button" onClick={onCancel}>
+                        취소
+                    </button>
+                )}
+            </Form>
         </section>
     );
 }

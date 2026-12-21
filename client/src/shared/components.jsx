@@ -214,6 +214,7 @@ export function Pagination({ list, label = '목록 페이지', disabled = false 
     return (
         <nav aria-label={label} className="pagination">
             <button
+                className="btn"
                 type="button"
                 disabled={disabled || list.page === 1}
                 onClick={() => list.changePage(list.page - 1)}
@@ -222,6 +223,7 @@ export function Pagination({ list, label = '목록 페이지', disabled = false 
             </button>
             <span aria-current="page">{list.page}쪽</span>
             <button
+                className="btn"
                 type="button"
                 disabled={disabled || !list.hasNext}
                 onClick={() => list.changePage(list.page + 1)}
@@ -242,7 +244,7 @@ export function DeleteButton({
     return (
         <button
             type="button"
-            className={armed ? 'action-confirm' : 'action-danger'}
+            className={armed ? 'btn btn-confirm' : 'btn btn-danger'}
             disabled={disabled}
             onClick={async () => {
                 if (!armed) return setArmed(true);

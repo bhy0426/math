@@ -41,10 +41,9 @@
 .group-picker .group-picker-top button:hover {
     text-decoration: underline;
 }
+/* 색은 btn-caution이 정한다(GroupPicker.jsx). 여기서는 크기와 간격만 맞춘다. */
 .group-picker button.group-picker-missing {
     margin: 0;
-    color: var(--warning);
-    border-color: var(--warning-line);
     font-size: var(--font-sm);
 }
 .group-picker input[type='search'] {

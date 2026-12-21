@@ -58,7 +58,7 @@ export default function GroupPicker({
             )}
             {missing > 0 && (
                 <button
-                    className="group-picker-missing"
+                    className="btn btn-caution group-picker-missing"
                     type="button"
                     onClick={() => onChange(available)}
                 >

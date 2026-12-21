@@ -70,7 +70,12 @@ export default function LectureEditor({ courseId, lecture, streamingEnabled, onC
                     {videoStatusText[lecture.videoStatus]} ·{' '}
                     {lecture.is_published ? '공개' : '비공개'}
                     {['ORIGINAL', 'FAILED'].includes(lecture.videoStatus) && (
-                        <button type="button" disabled={action.busy} onClick={convert}>
+                        <button
+                            className="btn"
+                            type="button"
+                            disabled={action.busy}
+                            onClick={convert}
+                        >
                             영상 변환·재시도
                         </button>
                     )}
@@ -122,7 +127,7 @@ export default function LectureEditor({ courseId, lecture, streamingEnabled, onC
                     type="checkbox"
                     defaultChecked={lecture ? Boolean(lecture.is_published) : true}
                 />
-                <button>{lecture ? '수정 저장' : '강의 등록'}</button>
+                <button className="btn btn-primary">{lecture ? '수정 저장' : '강의 등록'}</button>
                 {lecture && <DeleteButton onDelete={remove}>강의 삭제</DeleteButton>}
             </Form>
             {progress !== null && (

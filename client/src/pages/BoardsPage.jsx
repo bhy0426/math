@@ -108,7 +108,11 @@ export default function BoardsPage() {
                     <Pagination list={list} />
                 </div>
                 <div className="board-detail" ref={detailView} tabIndex={-1}>
-                    {detail.error && <button onClick={() => setParams({})}>목록으로</button>}
+                    {detail.error && (
+                        <button className="btn" onClick={() => setParams({})}>
+                            목록으로
+                        </button>
+                    )}
                     {selected && (
                         <section>
                             <h3>{selected.title}</h3>
@@ -154,8 +158,8 @@ export default function BoardsPage() {
                                     type="checkbox"
                                     defaultChecked={Boolean(selected?.popup_enabled)}
                                 />
-                                <button>저장</button>
-                                <button type="button" onClick={reset}>
+                                <button className="btn btn-primary">저장</button>
+                                <button className="btn" type="button" onClick={reset}>
                                     새 공지
                                 </button>
                                 {selected && (
@@ -184,10 +188,15 @@ function SendNotification({ board }) {
 
     return (
         <div className="notification-send">
-            <button type="button" disabled={action.busy} onClick={() => send(false)}>
+            <button
+                className="btn"
+                type="button"
+                disabled={action.busy}
+                onClick={() => send(false)}
+            >
                 쪽지 발송
             </button>
-            <button type="button" disabled={action.busy} onClick={() => send(true)}>
+            <button className="btn" type="button" disabled={action.busy} onClick={() => send(true)}>
                 공지 재알림
             </button>
             <span role="status">{action.busy ? '보내는 중…' : action.message}</span>

@@ -55,7 +55,7 @@ export default function LoginPage() {
                         autoComplete="current-password"
                         required
                     />
-                    <button className="login-submit">로그인</button>
+                    <button className="btn btn-primary login-submit">로그인</button>
                 </Form>
             )}
             <SocialProviders providers={providers} />

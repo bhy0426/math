@@ -130,7 +130,7 @@ function LectureSelection({ courseId, groupId, userIds, canGrant, action, disabl
             <fieldset className="selection-list">
                 <legend>권한을 바꿀 강의</legend>
                 <p role="status">{selection.message || list.error}</p>
-                <button type="button" onClick={toggleAll} disabled={!list.data}>
+                <button className="btn" type="button" onClick={toggleAll} disabled={!list.data}>
                     {allSelected ? '강의 전체 해제' : '강의 전체 선택'}
                 </button>
                 <div className="selection-grid">
@@ -157,7 +157,9 @@ function LectureSelection({ courseId, groupId, userIds, canGrant, action, disabl
             <p>
                 선택한 학생 {userIds.length}명 · 강의 {lectureIds.length}개
             </p>
-            <button disabled={!canApply || !canGrant}>시청 허용</button>
+            <button className="btn btn-primary" disabled={!canApply || !canGrant}>
+                시청 허용
+            </button>
             <DeleteButton
                 key={userIds.join(',') + ':' + lectureIds.join(',')}
                 disabled={!canApply}

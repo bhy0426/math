@@ -99,8 +99,8 @@
         padding-top: 14px;
         border-top: 1px dashed var(--line);
     }
-    .account-actions .action-danger,
-    .account-actions .action-confirm {
+    .account-actions .btn-danger,
+    .account-actions .btn-confirm {
         margin-left: auto;
     }
     .field:has(input[role='switch']) {

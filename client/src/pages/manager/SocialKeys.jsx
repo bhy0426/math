@@ -61,6 +61,7 @@ export default function SocialKeys({ access, providers, refresh }) {
                             </div>
                             <div>
                                 <button
+                                    className="btn"
                                     type="button"
                                     disabled={!configured}
                                     onClick={() => start(key, 'reveal')}
@@ -69,7 +70,7 @@ export default function SocialKeys({ access, providers, refresh }) {
                                 </button>
                                 <button
                                     type="button"
-                                    className="action-primary"
+                                    className="btn btn-primary"
                                     onClick={() => start(key, 'save')}
                                 >
                                     {label} 키 {configured ? '수정' : '등록'}
@@ -206,7 +207,7 @@ function KeyForm({ provider, action, publicKey, close, saved }) {
                         autoComplete="off"
                         required
                     />
-                    <button type="submit">
+                    <button className="btn btn-primary" type="submit">
                         {label} 키 {reveal ? '확인' : '저장'}
                     </button>
                 </fieldset>
@@ -219,7 +220,7 @@ function KeyForm({ provider, action, publicKey, close, saved }) {
                 )}
             </Form>
             {error && <p role="alert">{error}</p>}
-            <button type="button" onClick={close}>
+            <button className="btn" type="button" onClick={close}>
                 닫기
             </button>
         </div>

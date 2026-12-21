@@ -87,7 +87,7 @@ export default function ResetPage() {
                         autoComplete="new-password"
                         required
                     />
-                    <button>새 비밀번호 설정</button>
+                    <button className="btn btn-primary">새 비밀번호 설정</button>
                 </Form>
             )}
             <Link to="/login">로그인으로</Link>

@@ -35,7 +35,7 @@ function SocialRegistration({ onRegistered }) {
                 >
                     <p>{pending.label} 계정 인증이 완료됐습니다. 닉네임을 입력하세요.</p>
                     <MemberFields checks={checks} />
-                    <button>가입 신청</button>
+                    <button className="btn btn-primary">가입 신청</button>
                     <a href={'/auth/' + pending.key}>다시 인증하기</a>
                 </Form>
             ) : (

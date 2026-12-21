@@ -44,14 +44,14 @@ export default function StudentAccess({ student }) {
                 disabled={action.busy}
             />
             <button
-                className="action-primary"
+                className="btn btn-primary"
                 disabled={action.busy || !lecture}
                 onClick={() => access(true)}
             >
                 기본 기간으로 시청 허용
             </button>
             <button
-                className="action-danger"
+                className="btn btn-danger"
                 disabled={action.busy || !lecture}
                 onClick={() => access(false)}
             >
@@ -71,7 +71,7 @@ export default function StudentAccess({ student }) {
                         type="datetime-local"
                         required
                     />
-                    <button>지정한 만료일까지 허용</button>
+                    <button className="btn btn-primary">지정한 만료일까지 허용</button>
                 </Form>
             )}
             <ul className="grant-list">
@@ -82,7 +82,7 @@ export default function StudentAccess({ student }) {
                             {item.valid ? '유효' : '만료·예정'}
                         </span>
                         <button
-                            className="action-danger"
+                            className="btn btn-danger"
                             disabled={action.busy}
                             onClick={() => access(false, item.lecture_id)}
                         >

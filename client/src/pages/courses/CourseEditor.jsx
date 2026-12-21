@@ -55,7 +55,7 @@ export default function CourseEditor({ course, onChange }) {
                     type="checkbox"
                     defaultChecked={course ? Boolean(course.is_published) : true}
                 />
-                <button>저장</button>
+                <button className="btn btn-primary">저장</button>
                 {course && (
                     <DeleteButton onDelete={remove} confirmLabel="강의까지 모두 삭제">
                         강좌 삭제

@@ -71,7 +71,7 @@ export default function MemberManager() {
                         }
                     >
                         <MemberFields values={member} />
-                        <button>회원정보 수정</button>
+                        <button className="btn btn-primary">회원정보 수정</button>
                     </Form>
                     {member.id !== currentUser.id && (
                         <MemberRole
@@ -97,7 +97,7 @@ export default function MemberManager() {
                             <>
                                 {member.status !== 'active' && (
                                     <button
-                                        className="action-primary"
+                                        className="btn btn-primary"
                                         disabled={action.busy}
                                         onClick={() => changeStatus('active')}
                                     >
@@ -106,7 +106,7 @@ export default function MemberManager() {
                                 )}
                                 {member.status !== 'suspended' && (
                                     <button
-                                        className="action-caution"
+                                        className="btn btn-caution"
                                         disabled={action.busy}
                                         onClick={() => changeStatus('suspended')}
                                     >
@@ -167,7 +167,9 @@ function MemberRole({ currentRoleId, roles, busy, onSave }) {
                     </option>
                 ))}
             </Field>
-            <button disabled={roleId === current}>역할 변경</button>
+            <button className="btn btn-primary" disabled={roleId === current}>
+                역할 변경
+            </button>
         </Form>
     );
 }

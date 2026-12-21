@@ -87,7 +87,7 @@ export default function MessageComposer() {
             <Field label="쪽지 내용" name="content" as="textarea" maxLength={10000} required />
             <div className="message-send">
                 <strong>{target || '받는 사람을 선택하세요.'}</strong>
-                <button type="submit" disabled={!ready}>
+                <button className="btn btn-primary" type="submit" disabled={!ready}>
                     쪽지 발송
                 </button>
             </div>

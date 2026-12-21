@@ -32,8 +32,12 @@ export default function PopupNotice() {
         <dialog ref={dialog} aria-labelledby="popup-title" onCancel={() => setClosed(true)}>
             <h2 id="popup-title">{board.title}</h2>
             <p className="content">{board.content}</p>
-            <button onClick={() => close(false)}>닫기</button>
-            <button onClick={() => close(true)}>오늘 보지 않기</button>
+            <button className="btn" onClick={() => close(false)}>
+                닫기
+            </button>
+            <button className="btn" onClick={() => close(true)}>
+                오늘 보지 않기
+            </button>
         </dialog>
     );
 }

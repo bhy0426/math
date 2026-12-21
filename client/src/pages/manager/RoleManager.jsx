@@ -33,7 +33,7 @@ export default function RoleManager({ roles, onChange }) {
                         maxLength={80}
                         required
                     />
-                    <button>이름 수정</button>
+                    <button className="btn btn-primary">이름 수정</button>
                     {!['admin', 'student'].includes(role.code) && (
                         <DeleteButton onDelete={() => save('DELETE', { roleId: role.id })} />
                     )}
@@ -46,7 +46,7 @@ export default function RoleManager({ roles, onChange }) {
             >
                 <Field label="새 역할 코드" name="code" pattern="[a-z][a-z0-9_]{1,39}" required />
                 <Field label="새 역할 이름" name="name" maxLength={80} required />
-                <button>일반 역할 추가</button>
+                <button className="btn btn-primary">일반 역할 추가</button>
             </Form>
         </section>
     );

@@ -47,7 +47,7 @@ function SearchForm({ label, onSearch, value }) {
     return (
         <Form className="search-form" onSubmit={(form) => onSearch(form.get('q').trim())}>
             <Field label={label} name="q" type="search" maxLength={160} defaultValue={value} />
-            <button>검색</button>
+            <button className="btn btn-primary">검색</button>
         </Form>
     );
 }

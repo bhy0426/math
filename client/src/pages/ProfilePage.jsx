@@ -26,7 +26,7 @@ export default function ProfilePage() {
                 }
             >
                 <MemberFields values={user} />
-                <button>저장</button>
+                <button className="btn btn-primary">저장</button>
             </Form>
             <SocialProviders
                 providers={providers.filter((provider) =>

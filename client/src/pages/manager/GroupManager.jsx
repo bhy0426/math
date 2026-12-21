@@ -47,7 +47,7 @@ export default function GroupManager() {
                 onSubmit={(form, element) => action.run(() => createGroup(form, element))}
             >
                 <Field label="새 그룹 이름" name="name" maxLength={80} required />
-                <button>그룹 만들기</button>
+                <button className="btn btn-primary">그룹 만들기</button>
             </Form>
             {groups.data && (
                 <GroupPicker
@@ -76,7 +76,7 @@ export default function GroupManager() {
                             maxLength={80}
                             required
                         />
-                        <button>이름 저장</button>
+                        <button className="btn btn-primary">이름 저장</button>
                         <DeleteButton
                             onDelete={() => action.run(() => changeGroup('DELETE'))}
                             confirmLabel="확인 · 회원은 유지하고 그룹 삭제"
@@ -142,7 +142,7 @@ function GroupStudents({ group, onSave, busy }) {
                 <Pagination list={members} />
                 <button
                     type="button"
-                    className="action-primary"
+                    className="btn btn-primary"
                     disabled={disabled || (!addUserIds.length && !removeUserIds.length)}
                     onClick={() => onSave({ addUserIds, removeUserIds })}
                 >
