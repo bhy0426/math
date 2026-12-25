@@ -5,7 +5,6 @@ const { setTimeout: wait } = require('node:timers/promises');
 const { sequelize, isConnectionLimit } = require('./database');
 const { configureFrontend } = require('./frontend');
 const { resumeConversions } = require('./modules/streaming/video');
-const { initialize } = require('../scripts/init-db');
 const { removeExpiredSessions } = require('./modules/auth/session-store');
 const { removeExpiredLoginAttempts } = require('./modules/auth/login-limit');
 const { removeStaleUploads } = require('./modules/streaming/chunk-upload');
@@ -26,11 +25,11 @@ async function start() {
                 app.locals.dbRetrySeconds = 3;
                 app.locals.dbStartupMessage = 'DB 연결을 다시 확인하고 있습니다.';
             }
+            // 서버 시작 때는 DB 연결만 확인한다. 테이블 준비·변경은 배포 때 npm run db:init으로 한다.
             await sequelize.authenticate();
             if (server.listening)
                 app.locals.dbStartupMessage =
                     'DB에 연결했습니다. 사이트 데이터를 준비하고 있습니다.';
-            await initialize();
             if (streamingEnabled()) await resumeConversions();
             break;
         } catch (error) {

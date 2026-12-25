@@ -74,18 +74,24 @@ npm.cmd run dev
 
 `LOGIN_ATTEMPT_LIMIT`과 `LOGIN_ATTEMPT_WINDOW_SECONDS`의 기본값은 계정당 60초에 8회다. 로그인 시도는 MySQL에서 관리한다. `PASSWORD_PBKDF2_ITERATIONS`는 600,000~2,000,000 사이에서 지정할 수 있다. 값을 높이면 다음 로그인에서 기존 해시를 검증한 뒤 갱신한다.
 
-기본 주소는 `http://127.0.0.1:3000/`. `npm.cmd start`는 React를 빌드한 뒤 실행한다. 서버 시작 때 필요한 테이블을 확인·준비한다. 중복 회원을 삭제하거나 자동으로 이름을 바꾸는 초기화 코드는 없다.
+기본 주소는 `http://127.0.0.1:3000/`. `npm.cmd start`는 서버만 실행한다. 화면은 먼저 `npm.cmd run build`로 빌드해 둔다. 서버는 시작할 때 DB 연결만 확인하고 테이블을 만들거나 바꾸지 않는다.
+
+테이블 준비·변경과 기본 데이터, 최초 관리자 생성은 `npm.cmd run db:init`([init-db.js](scripts/init-db.js) → [migrate.js](database/migrate.js))이 맡는다. 빈 DB를 처음 쓸 때와 DB 구조가 바뀐 코드를 배포할 때 실행한다. 이미 적용된 변경은 건너뛰므로 여러 번 실행해도 된다. 중복 회원을 삭제하거나 자동으로 이름을 바꾸는 코드는 없다.
+
+운영 서버에 배포할 때는 **DB 백업 → `npm run build` → `npm run db:init` → 서버 재시작** 순서로 진행한다.
 
 ### sample DB로 바로 실행하기 (제출 확인용)
 
-MySQL(127.0.0.1:3306)에 DB `sample`이 있고 `root` 계정 비밀번호가 `1234`이면(수업 실습 `config.json`과 같은 값) 제출 zip을 풀고 바로 실행할 수 있다. 제출 zip에는 [.env.sample](.env.sample)과 같은 내용의 `.env`가 들어 있다. `npm start`는 화면을 빌드하고 `npm run db:init`으로 테이블과 첫 관리자를 준비한 뒤 서버를 켠다. FFmpeg는 `npm i` 때 함께 설치된다.
+MySQL(127.0.0.1:3306)에 DB `sample`이 있고 `root` 계정 비밀번호가 `1234`이면(수업 실습 `config.json`과 같은 값) 제출 zip을 풀고 바로 실행할 수 있다. 제출 zip에는 [.env.sample](.env.sample)과 같은 내용의 `.env`가 들어 있다. FFmpeg는 `npm i` 때 함께 설치된다.
 
 ```powershell
 npm.cmd i
+npm.cmd run build
+npm.cmd run db:init
 npm.cmd start
 ```
 
-`.env`가 없는 저장소 사본에서는 `npm.cmd run db:init:sample`과 `npm.cmd run start:sample`로 같은 설정을 쓴다.
+`.env`가 없는 저장소 사본에서는 `npm.cmd run build` 후 `npm.cmd run db:init:sample`과 `npm.cmd run start:sample`로 같은 설정을 쓴다.
 
 `http://127.0.0.1:3000/login`에서 아이디 `admin`(또는 `admin@example.com`), 비밀번호 `admin1234!`로 관리자 로그인한다. 관리자 계정은 회원이 한 명도 없을 때만 만들어진다. 이 설정은 로컬 시험 전용이며 소셜 로그인은 동작하지 않는다.
 
