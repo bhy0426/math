@@ -4,7 +4,7 @@ const { parseRequiredText, parseBoolean, fail } = require('../../shared/helpers'
 const { getCourse, accessWhere } = require('./access');
 const streaming = require('../streaming/service');
 
-const titleFilter = require('./title-filter');
+const textFilter = require('../../shared/text-filter');
 const { listPage } = require('../../shared/list-page');
 
 // 메인 공개 영역용 요약만 조회한다. 개별 강의와 수강 권한은 포함하지 않는다.
@@ -18,8 +18,9 @@ function publicCoursePreview(limit) {
     });
 }
 
-async function list(query, user) {
-    const where = titleFilter(query.q);
+// 강좌 목록과 통합 검색에서 같은 수강 범위를 사용한다.
+async function courseScope(user) {
+    const where = {};
     if (!user.canManage) {
         const grants = await LectureAccess.findAll({
             where: accessWhere(user.id),
@@ -36,6 +37,11 @@ async function list(query, user) {
         where.id = { [Op.in]: grants.map(({ courseId }) => courseId) };
         where.is_published = true;
     }
+    return where;
+}
+
+async function list(query, user) {
+    const where = { ...(await courseScope(user)), ...textFilter(query.q) };
     const result = await listPage(Course, 'courses', query, { where, order: [['id', 'DESC']] }, [
         'id',
         'title',
@@ -89,4 +95,13 @@ async function changePublishStatus(courseId, body, user) {
     return { ...result, message: '강좌 공개 상태 변경 완료' };
 }
 
-module.exports = { list, detail, create, edit, remove, changePublishStatus, publicCoursePreview };
+module.exports = {
+    list,
+    detail,
+    create,
+    edit,
+    remove,
+    changePublishStatus,
+    publicCoursePreview,
+    courseScope,
+};

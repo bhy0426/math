@@ -4,8 +4,12 @@ import { defaultSeconds } from '../../../../shared/home-sections.mjs';
 import CanvasView from '../../shared/canvas-editor/CanvasView';
 import textbooks from '../../assets/site/textbooks.webp';
 import questions from '../../assets/site/questions.webp';
+import dingBook from '../../assets/site/ding-book.svg';
+import dingNote from '../../assets/site/ding-note.svg';
 
 export const bannerImages = [
+    { value: 'ding-book', label: '띵수학 교재', src: dingBook },
+    { value: 'ding-note', label: '띵수학 노트', src: dingNote },
     { value: '', label: '수학 교재', src: textbooks },
     { value: 'qna', label: '질문 노트', src: questions },
 ];
@@ -67,26 +71,15 @@ export default function Banner({
                 aria-live={playing ? 'off' : 'polite'}
             >
                 <BannerContent item={item} editing={editing} pause={() => setPaused(true)} />
-                {controls && (
-                    <>
-                        <button
-                            className="banner-arrow previous"
-                            aria-label="이전 배너"
-                            onClick={() => move(-1)}
-                        />
-                        <button
-                            className="banner-arrow next"
-                            aria-label="다음 배너"
-                            onClick={() => move(1)}
-                        />
-                    </>
-                )}
             </div>
             {count > 1 && (
                 <div
                     className="banner-controls"
                     style={controls ? undefined : { visibility: 'hidden' }}
                 >
+                    <button className="banner-step" aria-label="이전 배너" onClick={() => move(-1)}>
+                        이전
+                    </button>
                     {banners.map((_, i) => (
                         <button
                             key={i}
@@ -96,6 +89,9 @@ export default function Banner({
                             onClick={() => setSlide(i)}
                         />
                     ))}
+                    <button className="banner-step" aria-label="다음 배너" onClick={() => move(1)}>
+                        다음
+                    </button>
                     {autoPlay && item.autoAdvance !== false && (
                         <button
                             className="banner-toggle"
@@ -139,7 +135,10 @@ export function BannerContent({ item, editing, pause, children }) {
                         <CanvasView boxes={item.boxes} defaultTarget={item.to} preview={editing} />
                     )
                 ) : (
-                    <div className={compact ? 'banner-copy wide-text' : 'banner-copy'}>
+                    <div
+                        className={compact ? 'banner-copy wide-text' : 'banner-copy'}
+                        data-image={item.image}
+                    >
                         {item.kicker && <span>{item.kicker}</span>}
                         <h1>
                             {item.title}
@@ -151,10 +150,7 @@ export function BannerContent({ item, editing, pause, children }) {
                             )}
                         </h1>
                         {item.text && <p>{item.text}</p>}
-                        <span className="banner-button">
-                            {item.button}
-                            {item.to && <i aria-hidden="true" />}
-                        </span>
+                        <span className="banner-button">{item.button}</span>
                     </div>
                 ))}
         </>

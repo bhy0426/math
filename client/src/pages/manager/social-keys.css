@@ -1,36 +1,51 @@
-.social-key-row {
-    padding: 16px 0;
-    border-top: 1px solid var(--light-line);
-}
-.social-key-heading {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-}
-.social-key-heading > div:first-child {
-    min-width: 0;
-}
-.social-key-heading code {
-    font-size: 13px;
-    overflow-wrap: anywhere;
-    user-select: all;
-}
-.social-key-editor {
-    margin-top: 10px;
-    padding: 14px 18px;
-    background: var(--surface);
-}
-.social-keys .social-key-editor form,
-.social-key-editor p {
-    margin: 0 0 8px;
-}
-.social-key-editor label input:not([type='checkbox']):not([type='radio']) {
-    display: block;
-    width: 100%;
-    margin: 3px 0 0;
-}
-.social-key-editor input[readonly] {
-    user-select: all;
+.page--manager .social-keys {
+    .social-key-row {
+        padding: var(--manager-space);
+        margin-top: 12px;
+        background: var(--surface);
+    }
+    .social-key-heading {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 12px 20px;
+        font-size: var(--font-md);
+        color: var(--muted);
+    }
+    .social-key-heading > div:first-child {
+        flex: 1 1 320px;
+        min-width: 0;
+    }
+    .social-key-heading > div:last-child {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .social-key-heading strong {
+        font-size: var(--font-lg);
+        color: var(--manager-ink);
+    }
+    .social-key-heading code {
+        font-size: var(--font-sm);
+        overflow-wrap: anywhere;
+        user-select: all;
+    }
+    .social-key-heading button {
+        margin: 0;
+    }
+    .social-key-editor {
+        margin-top: 14px;
+        padding: var(--manager-space);
+        background: #fff;
+    }
+    .social-key-editor form {
+        margin: 0;
+    }
+    .social-key-editor .field {
+        max-width: none;
+    }
+    .social-key-editor input[readonly] {
+        user-select: all;
+    }
 }

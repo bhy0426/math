@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1180 421">
+  <defs>
+    <linearGradient id="desk" x2="1" y2=".32">
+      <stop stop-color="#fff9ee"/><stop offset=".45" stop-color="#fff4de"/><stop offset="1" stop-color="#ffcb93"/>
+    </linearGradient>
+    <linearGradient id="page" x2="1" y2=".3">
+      <stop stop-color="#e2d4c2"/><stop offset=".08" stop-color="#fffdf7"/><stop offset=".8" stop-color="#fffaf2"/><stop offset="1" stop-color="#ffeedb"/>
+    </linearGradient>
+    <linearGradient id="chrome" x2="0" y2="1">
+      <stop stop-color="#d1cdbe"/><stop offset=".15" stop-color="#fff"/><stop offset=".35" stop-color="#c2baac"/><stop offset=".7" stop-color="#ada592"/><stop offset="1" stop-color="#4b4741"/>
+    </linearGradient>
+    <linearGradient id="clip">
+      <stop stop-color="#67645a"/><stop offset=".15" stop-color="#c1b4a0"/><stop offset=".42" stop-color="#fffdf6"/><stop offset=".7" stop-color="#9d938a"/><stop offset="1" stop-color="#554c43"/>
+    </linearGradient>
+    <linearGradient id="wood">
+      <stop stop-color="#ad6d36"/><stop offset=".34" stop-color="#ffe8ba"/><stop offset="1" stop-color="#c8834b"/>
+    </linearGradient>
+    <filter id="ambient" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="11"/></filter>
+    <filter id="contact" x="-150%" y="-60%" width="400%" height="220%"><feGaussianBlur stdDeviation="3"/></filter>
+    <pattern id="graph" width="15" height="15" patternUnits="userSpaceOnUse">
+      <path d="M0 15V0H15" fill="none" stroke="#dacaba" stroke-width=".9"/>
+    </pattern>
+    <pattern id="edge" width="3" height="1.6" patternUnits="userSpaceOnUse"><path d="M0 0H3" stroke="#fffcf1" stroke-width=".7"/></pattern>
+    <g id="ring">
+      <circle cx="16" cy="0" r="4.7" fill="#645440"/>
+      <path d="M-1 11Q-17-6 11-4Q19-3 16 2" stroke="#75513c" stroke-width="6" fill="none" opacity=".35"/>
+      <path d="M-1 10Q-17-7 10-5Q18-4 16 0" stroke="url(#chrome)" stroke-width="4.5" fill="none"/>
+    </g>
+    <path id="paperclip" d="M1 40V8a8 8 0 1 1 16 0V53a6 6 0 1 1-12 0V12a4 4 0 1 1 8 0V46" fill="none" stroke-linecap="round"/>
+  </defs>
+  <rect width="1180" height="421" fill="url(#desk)"/>
+  <path fill="#ffefd5" opacity=".55" d="M760 0H1180V120L787 421H590L1000 0Z"/>
+  <!-- Loose paper clips -->
+  <g transform="translate(573 286) rotate(-47)">
+    <use xlink:href="#paperclip" x="-3" y="5" stroke="#6b3721" stroke-width="5" opacity=".42" filter="url(#contact)"/>
+    <use xlink:href="#paperclip" stroke="#b9310d" stroke-width="3.5"/>
+    <use xlink:href="#paperclip" x=".5" y="-1" stroke="#ff7146" stroke-width="2"/>
+  </g>
+  <g transform="translate(631 336) rotate(22)">
+    <use xlink:href="#paperclip" x="6" y="6" stroke="#7e4b23" stroke-width="5" opacity=".4" filter="url(#contact)"/>
+    <use xlink:href="#paperclip" stroke="#565045" stroke-width="3.3"/>
+    <use xlink:href="#paperclip" x="-1" y="-.5" stroke="url(#clip)" stroke-width="2"/>
+  </g>
+  <g transform="translate(652 61) rotate(-9)">
+    <rect x="13" y="18" width="331" height="356" rx="8" fill="#a04c0a" opacity=".46" filter="url(#ambient)"/>
+    <rect x="3" y="12" width="330" height="351" rx="7" fill="#7b3908" opacity=".57" filter="url(#contact)"/>
+    <rect y="10" width="331" height="349" rx="6" fill="#bb280b"/>
+    <rect y="7" width="331" height="349" rx="6" fill="#ff5825"/>
+    <rect x="300" y="35" width="59" height="31" rx="3" fill="#ff792b"/>
+    <rect x="300" y="70" width="48" height="31" rx="3" fill="#f5391e"/>
+    <path d="M2 9H327V343Q327 353 317 353H2Z" fill="#c5af92"/>
+    <path d="M2 9H327V343Q327 353 317 353H2Z" fill="url(#edge)"/>
+    <rect width="325" height="345" rx="6" fill="url(#page)"/>
+    <path fill="url(#graph)" d="M30 0H324V345H30Z"/>
+    <path stroke="#e54720" opacity=".55" d="M37 0V345"/>
+    <use xlink:href="#ring" y="21"/><use xlink:href="#ring" y="39"/><use xlink:href="#ring" y="57"/><use xlink:href="#ring" y="75"/><use xlink:href="#ring" y="93"/><use xlink:href="#ring" y="111"/><use xlink:href="#ring" y="129"/><use xlink:href="#ring" y="147"/><use xlink:href="#ring" y="165"/><use xlink:href="#ring" y="183"/><use xlink:href="#ring" y="201"/><use xlink:href="#ring" y="219"/><use xlink:href="#ring" y="237"/><use xlink:href="#ring" y="255"/><use xlink:href="#ring" y="273"/><use xlink:href="#ring" y="291"/><use xlink:href="#ring" y="309"/><use xlink:href="#ring" y="327"/>
+    <!-- Marginal notes -->
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M55 50Q62 46 135 47" stroke="#fed068" stroke-width="11" opacity=".8"/>
+      <g stroke="#302b24" stroke-width="2.3">
+        <path d="M57 55C67 65 71 14 78 31M59 40L75 38M89 27Q73 43 81 54M89 38Q95 54 100 47M89 50L102 36M110 29Q116 41 102 54M119 38L133 37M118 45L132 43M142 37Q150 55 154 47M141 51L154 35M157 28Q169 19 161 31L156 36 166 35"/>
+        <path d="M270 32L274 36 286 24" stroke="#ed491d" stroke-width="3"/>
+        <!-- Axes and origin -->
+        <path d="M59 239Q146 240 298 237L290 233M298 237L291 242M175 273Q174 196 177 75L173 83M177 75L181 83" stroke-width="1.65"/>
+        <path d="M188 78Q180 103 198 79Q188 103 183 96M286 247Q292 260 295 255M286 257L296 246M164 249C154 259 171 260 166 248Z" stroke-width="1.7"/>
+        <path d="M137 198H175M119 158H232M105 118H246" stroke-dasharray="2 4" stroke="#8c7b69" opacity=".3" stroke-width="1"/>
+        <path d="M172 198H179M172 158H179M172 118H179M95 235V242M135 235V242M215 235V242M255 235V242" stroke-width="1.15"/>
+        <!-- f(x)=x² and tangent -->
+        <path d="M97 83Q175 394 254 82" stroke-width="3.4"/>
+        <path d="M177 198H215V238" stroke="#ee401b" stroke-dasharray="3 4" stroke-width="1.5"/>
+        <path d="M183 262Q223 182 266 96" stroke="#f54b1d" stroke-width="3.5"/>
+        <circle cx="215" cy="198" r="4.6" fill="#ec3519" stroke="#fff4db" stroke-width="1.3"/>
+        <path d="M161 195L166 191 164 201M211 251L217 245 215 257" stroke-width="1.65"/>
+        <path d="M233 210Q246 191 259 196L251 198M259 196L256 204M266 187Q280 172 285 186T271 207L270 212M268 221L267 222" stroke-width="3.1" stroke="#ee471c"/>
+        <path d="M61 294Q64 309 74 293Q69 314 60 312M81 298L95 297M81 304L94 303M104 295Q121 280 111 297L103 306 118 305M126 293Q133 312 137 304M125 307L138 292M144 298L155 297M163 294L169 289 166 306M161 307L171 306" stroke-width="2"/>
+        <path d="M57 319Q100 313 184 315L158 318" stroke="#fa5024" stroke-width="2.5"/>
+      </g>
+    </g>
+  </g>
+  <!-- Orange hexagonal pencil -->
+  <g transform="translate(1139 58) rotate(17)">
+    <path d="M0 9H17V294L6 336 0 294Z" fill="#7a3508" opacity=".44" filter="url(#contact)" transform="translate(6 6)"/>
+    <path d="M-9 280H9L1 334H-1Z" fill="url(#wood)"/>
+    <path d="M-2.7 322L2.7 322 1 334H-1Z" fill="#28221d"/>
+    <path d="M-10 6Q-9 0-7 0H7Q10 0 10 6V25H-10Z" fill="#f25931"/>
+    <path d="M-7 2H-3V24H-7Z" fill="#ffb091"/>
+    <path d="M-10 30H10V287L6 297 0 288-6 297-10 287Z" fill="#ff6012"/>
+    <path d="M-10 30H-5V296L-10 287Z" fill="#ffb237"/>
+    <path d="M10 30H5V296L10 287Z" fill="#ad2f13"/>
+    <path d="M-11 18H11V44H-11Z" fill="url(#clip)"/>
+    <path d="M-11 19H11M-11 22H11M-11 25H11M-11 36H11M-11 39H11M-11 42H11" stroke="#433931" stroke-width=".9"/>
+    <path d="M-4 57H4M-4 60H4M0 68V99" stroke="#ffedcf" stroke-width="2"/>
+  </g>
+</svg>

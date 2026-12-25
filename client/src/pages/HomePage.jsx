@@ -1,57 +1,35 @@
-import { useEffect, useMemo, lazy, Suspense, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useEffect, lazy, Suspense, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { defaultLayout, defaultSections } from '../../../shared/home-sections.mjs';
 import { regionOptions } from '../../../shared/region-options.mjs';
 import { useAuth } from '../shared/auth';
-import { PageEditSwitch, Page, canEditPage } from '../shared/components';
-import CanvasView from '../shared/canvas-editor/CanvasView';
-import { useResource } from '../shared/hooks';
-import school from '../assets/site/school.svg';
-import play from '../assets/site/play.svg';
-import question from '../assets/site/qna.svg';
-import news from '../assets/site/news.svg';
-import Banner from './home/Banner';
-import { CourseList, BoardList } from './home/HomeLists';
-import { HomeTools, saveSections } from './home/HomeTools';
+import { siteName } from '../shared/site-navigation';
+import { PageEditSwitch, canEditPage } from '../shared/components';
+import HomeContent from './home/HomeContent';
+import HomeTools from './home/HomeTools';
+import useHomeSections from './home/useHomeSections';
+import MarginRuler from './home/MarginRuler';
 import useRegionMenu from './home/RegionMenu';
 import useHomeLayout from './home/useHomeLayout';
 import useRegionMotion from './home/useRegionMotion';
 import { newPosition, place, visualOrder } from './home/free-position.mjs';
 import FreeLayoutTools from './home/FreeLayoutTools';
 import { HomeRegion } from './home/RegionTools';
+import { localPoint } from './home/zones.mjs';
 import { nextRegionId, regionName, separateCopies } from './home/regions.mjs';
 import './home.css';
 import './home/regions.css';
 
 const RegionTemplates = lazy(() => import('../shared/region-templates/RegionTemplates'));
 const SectionEditor = lazy(() => import('./home/SectionEditor'));
-const icons = { '/info': school, '/courses': play, '/info#qna': question, '/boards': news };
-
-function Shortcuts({ links, nested }) {
-    const Wrapper = nested ? 'div' : 'nav';
-    return (
-        <Wrapper className="home-shortcuts" aria-label={nested ? undefined : '바로가기'}>
-            {links.map(({ to, label, text }) => (
-                <Link key={to} to={to}>
-                    <img src={icons[to]} alt="" />
-                    <span>
-                        <b>{label}</b>
-                        <small>{text}</small>
-                    </span>
-                </Link>
-            ))}
-        </Wrapper>
-    );
-}
 
 export default function HomePage() {
+    useEffect(() => {
+        document.title = siteName;
+    }, []);
     const { user } = useAuth();
-    const { data, error, reload } = useResource(
-        user ? '/pages/home-sections' : '/pages/home-sections?preview=1',
-        user?.id ?? 'guest',
-    );
+    const { current, error, reload, saving, saveSections } = useHomeSections(user);
     const { hash, key } = useLocation();
-    const [saved, setSaved] = useState(null);
     const grid = useRef(null);
     const [selection, setSelection] = useState([]);
     const [offset, showShift] = useState(null);
@@ -62,62 +40,34 @@ export default function HomePage() {
         );
     }
     const [mode, setMode] = useState(false);
-    const [saving, setSaving] = useState(false);
     const [preview, setPreview] = useState(false);
-    const [introVersion, bumpIntro] = useState(0);
+    const [layoutOpen, setLayoutOpen] = useState(false);
     const [templateTarget, setTemplateTarget] = useState(null);
     const [draft, setDraft] = useState(null);
     const [slide, setSlide] = useState(0);
     const [previewSlide, setPreviewSlide] = useState(null);
     const [notice, setNotice] = useState('');
 
-    const current = saved ?? data;
     const editing = canEditPage(user) && mode;
-    // 다른 탭에서 그룹 배정이 바뀌었다면 복귀할 때 현재 회원에게 허용된 화면을 다시 받는다.
-    useEffect(() => {
-        if (canEditPage(user)) return;
-        function refresh() {
-            if (document.visibilityState === 'visible') reload();
-        }
-        document.addEventListener('visibilitychange', refresh);
-        return () => document.removeEventListener('visibilitychange', refresh);
-    }, [user, reload]);
     const area = editing ? draft?.area : null;
     const base = current?.sections ?? defaultSections;
-    const originalLayout = useMemo(
-        () => separateCopies(base.layout ?? defaultLayout, base),
-        [base],
-    );
+    const layoutState = useHomeLayout(grid, editing && !!current, base);
     const {
         layout,
+        page,
+        free,
         changed,
-        update: push,
         clear,
-        switchLayout,
         undo,
         redo,
-        expand,
         margins,
         headerScroll,
-        setMargins,
-    } = useHomeLayout(grid, editing && !!current, originalLayout, base.margins, base.headerScroll);
+        previewSpacing,
+    } = layoutState;
     useRegionMotion(grid, layout, headerScroll, !!current && (!editing || preview));
-    const sections = area
-        ? draft.sections
-        : changed
-          ? { ...base, layout }
-          : base.layout
-            ? { ...base, layout: originalLayout }
-            : base;
-    if (changed && !area) {
-        if (margins) sections.margins = margins;
-        else delete sections.margins;
-        if (headerScroll) sections.headerScroll = headerScroll;
-        else delete sections.headerScroll;
-    }
+    const sections = area ? draft.sections : layoutState.sections;
     const showingTools = editing && current && !area && !preview && !saving;
     const nextId = nextRegionId(layout);
-    const free = !!layout[0].position;
     // 화면에 그릴 영역 목록. 그리는 순서는 visualOrder가 정한다(좁은 화면에서 쌓이는 순서).
     // 편집 도구를 쓰는 중(넓은 화면 전용)에는 목록 순서 그대로 그린다.
     // 방향키로 영역을 옮길 때 순서가 바뀌어 요소가 재배치되면 키보드 포커스를 잃기 때문이다.
@@ -144,6 +94,7 @@ export default function HomePage() {
     }, [showingTools]);
     const actions = useRegionMenu({
         grid,
+        page,
         layout,
         select,
         group,
@@ -165,7 +116,7 @@ export default function HomePage() {
 
     function update(next, nextMargins, header) {
         setNotice('');
-        push(separateCopies(next, base), nextMargins, header);
+        layoutState.update(separateCopies(next, base), nextMargins, header);
     }
 
     function revert() {
@@ -178,6 +129,7 @@ export default function HomePage() {
         if (mode && !revert()) return;
         actions.reset();
         select(null);
+        setLayoutOpen(false);
         setPreview(false);
         setMode(!mode);
     }
@@ -209,16 +161,12 @@ export default function HomePage() {
         );
     }
     async function detachIntro(id, content) {
-        setSaving(true);
         try {
-            const result = await saveSections(content, current.revision);
-            setSaved(result);
+            const result = await saveSections(content);
             clear();
             setDraft({ area: id, sections: result.sections, source: 'intro' });
         } catch (e) {
             setNotice(e.message);
-        } finally {
-            setSaving(false);
         }
     }
     // 우클릭 위치는 창을 열기 전에 받아 둔다. 고르기 전에는 배치나 선택을 바꾸지 않는다.
@@ -239,13 +187,18 @@ export default function HomePage() {
             ...(frame && { frame }),
         };
         if (free) item.position = newPosition(layout, grid.current);
-        const added = free && position ? place(item, { ...position, width: 5000 }) : item;
+        let added = item;
+        if (free && position && page) {
+            added = place(item, {
+                ...localPoint(page, item.position, position),
+                width: 5000,
+            });
+        }
         start(nextId, { ...sections, layout: [...layout, added] });
     }
     function close(result) {
         actions.close();
         if (result) {
-            setSaved(result);
             if (area) select(area);
             clear();
             setPreview(false);
@@ -260,56 +213,10 @@ export default function HomePage() {
         setDraft(null);
     }
 
-    function renderRegion(item, source, active) {
-        if (item.boxes) return <CanvasView boxes={item.boxes} preview={editing} />;
-        const fields = item.data ?? sections;
-        switch (source) {
-            case 'banners': {
-                const demo = active && previewSlide !== null;
-                return (
-                    <Banner
-                        key={demo ? 'preview' : 'home'}
-                        banners={fields.banners}
-                        slide={demo ? previewSlide : undefined}
-                        setSlide={demo ? setPreviewSlide : undefined}
-                        preview={demo || preview}
-                        autoPlay={fields.autoPlay}
-                        editing={editing}
-                    />
-                );
-            }
-            case 'shortcuts':
-                return <Shortcuts links={fields.shortcuts} nested={item.tag === 'nav'} />;
-            case 'courses':
-                return (
-                    <CourseList
-                        canManage={user?.canManage}
-                        sections={fields}
-                        guest={!user}
-                        preview={current.coursePreview}
-                    />
-                );
-            case 'boards':
-                return <BoardList sections={fields} guest={!user} />;
-            case 'intro':
-                return (
-                    <Page
-                        key={introVersion}
-                        title="MathSite"
-                        slug={fields.page ?? fields.from ?? 'home'}
-                        className="home-intro"
-                        homeEditor={{
-                            open: active,
-                            close: () => {
-                                bumpIntro((n) => n + 1);
-                                close();
-                            },
-                        }}
-                        fallback={<p>관리자가 허용한 수학 강의를 온라인으로 학습할 수 있습니다.</p>}
-                    />
-                );
-        }
+    async function save() {
+        close(await saveSections(sections));
     }
+
     if (!current)
         return error ? (
             <p role="alert">
@@ -330,31 +237,23 @@ export default function HomePage() {
             )}
             {editing && current && !area && (
                 <HomeTools
-                    sections={sections}
-                    revision={current.revision}
-                    changed={changed}
+                    layoutState={layoutState}
                     add={nextId ? openTemplates : null}
                     addFrame={createRegion}
-                    layout={layout}
                     loadLayout={update}
                     preview={preview}
                     setPreview={setPreview}
                     revert={revert}
-                    saved={close}
+                    onSave={save}
                     saving={saving}
-                    setSaving={setSaving}
-                    free={free}
-                    switchLayout={switchLayout}
-                    undo={undo}
-                    redo={redo}
-                    expand={expand}
-                    grid={grid}
-                    setMargins={setMargins}
+                    layoutOpen={layoutOpen}
+                    toggleLayout={() => setLayoutOpen((open) => !open)}
                     command={actions.command}
                     copied={actions.copied}
                 >
                     {showingTools && (
                         <FreeLayoutTools
+                            page={page}
                             layout={layout}
                             selected={focused}
                             group={group}
@@ -363,6 +262,17 @@ export default function HomePage() {
                             select={select}
                             update={update}
                             edit={start}
+                        />
+                    )}
+                    {!preview && layoutOpen && (
+                        <MarginRuler
+                            grid={grid}
+                            layout={layout}
+                            selected={group.length === 1 ? group[0] : null}
+                            disabled={saving}
+                            margins={margins}
+                            apply={update}
+                            preview={previewSpacing}
                         />
                     )}
                 </HomeTools>
@@ -392,20 +302,19 @@ export default function HomePage() {
             <div
                 onContextMenu={showingTools ? actions.open : undefined}
                 ref={grid}
-                style={
-                    margins
-                        ? {
-                              '--margin-left': margins.left + 'px',
-                              '--margin-right': margins.right + 'px',
-                          }
-                        : undefined
-                }
+                style={{
+                    '--margin-left': (margins?.left ?? 0) + 'px',
+                    '--margin-right': (margins?.right ?? 0) + 'px',
+                    '--head-room': (page?.header ?? 0) + 'px',
+                    '--foot-room': (page?.footer ?? 0) + 'px',
+                    '--body-min': (margins?.bodyHeight ?? 0) + 'px',
+                }}
                 className={
                     'home-grid' +
                     (showingTools ? ' arranging' : '') +
                     (free && !area ? ' free-grid' : '') +
                     (!area && layout[0].position?.wide ? ' wide-grid' : '') +
-                    (!area && margins ? ' custom-margins' : '')
+                    (!area && margins?.left != null ? ' custom-margins' : '')
                 }
                 onClickCapture={(event) => {
                     if (
@@ -416,6 +325,22 @@ export default function HomePage() {
                         event.preventDefault();
                 }}
             >
+                {showingTools && layoutOpen && free && page && (
+                    <div
+                        className="zone-lines"
+                        aria-hidden="true"
+                        style={{
+                            left: -page.origin,
+                            width: page.width,
+                            '--side-l': page.left + 'px',
+                            '--side-r': page.right + 'px',
+                        }}
+                    >
+                        <i />
+                        <i />
+                        <i />
+                    </div>
+                )}
                 {drawOrder.map(({ item, index }) => {
                     if (item.hidden) return null;
                     const source = item.source ?? item.id;
@@ -425,6 +350,7 @@ export default function HomePage() {
                     const custom = !!boxes;
                     return (
                         <HomeRegion
+                            page={free && !area ? page : null}
                             animate={!editing || preview}
                             key={id}
                             layout={displayed}
@@ -443,8 +369,19 @@ export default function HomePage() {
                                 className={source === 'intro' ? 'region-body' : 'region-body home'}
                                 data-frame={frame}
                             >
-                                {!(opened && (custom || source === 'banners')) &&
-                                    renderRegion(item, source, active)}
+                                {!(opened && (custom || source === 'banners')) && (
+                                    <HomeContent
+                                        item={item}
+                                        sections={sections}
+                                        editing={editing}
+                                        preview={preview}
+                                        coursePreview={current.coursePreview}
+                                        active={active}
+                                        previewSlide={previewSlide}
+                                        setPreviewSlide={setPreviewSlide}
+                                        onClose={close}
+                                    />
+                                )}
                                 {active && source !== 'intro' && (
                                     <Suspense
                                         fallback={<p role="status">편집 도구를 불러오는 중…</p>}
@@ -453,7 +390,9 @@ export default function HomePage() {
                                             area={source}
                                             label={regionName(item)}
                                             item={item}
-                                            original={current}
+                                            original={current.sections}
+                                            onSave={save}
+                                            saving={saving}
                                             sections={sections}
                                             layoutChanged={changed}
                                             onChange={(next) =>

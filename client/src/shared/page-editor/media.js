@@ -1,25 +1,4 @@
 import { api } from '../api.js';
-import { imageMimeTypes, maxImageBytes, maxImageMiB } from '../../../../shared/page-images.mjs';
-
-export const imageUploadSettings = {
-    maxUploadFileSize: maxImageBytes,
-    allowedMimeTypes: { ...imageMimeTypes, jpeg: imageMimeTypes.jpg },
-};
-
-export async function uploadPageMedia(file, { alt = '', caption = '' } = {}) {
-    if (!Object.values(imageMimeTypes).includes(file.type) || file.size > maxImageBytes)
-        throw new Error(`JPG·PNG·WebP·GIF 이미지(${maxImageMiB}MB 이하)를 선택해 주세요.`);
-    const body = new FormData();
-    body.append('title', file.name.replace(/\.[^.]+$/, '').slice(0, 255));
-    body.append('alt', alt);
-    body.append('caption', caption);
-    body.append('file', file);
-    return api('POST', '/pages/media', body);
-}
-
-export function listPageImages(page, signal) {
-    return api('GET', '/pages/media?page=' + page, undefined, { signal });
-}
 
 // 구텐베르크의 기본 사진 블록이 선택된 사진의 크기를 조회할 때 Express 보관함을 사용한다.
 export async function gutenbergMediaRequest(options) {

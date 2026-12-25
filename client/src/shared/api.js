@@ -8,7 +8,9 @@ export async function api(
     { signal, idempotencyKey, privateRequest = false } = {},
 ) {
     const multipart = body instanceof FormData;
-    const response = await fetch('/api' + path, {
+    // 소셜 인증은 콜백과 동일한 /auth 아래에서 가입 상태와 신청도 처리한다.
+    const url = /^\/auth\/(kakao|google)\//.test(path) ? path : '/api' + path;
+    const response = await fetch(url, {
         method,
         credentials: 'same-origin',
         signal,

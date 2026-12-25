@@ -2,6 +2,7 @@ const router = require('express').Router();
 const { requireManagementAccess } = require('../../middleware/authorize');
 const service = require('./service');
 const media = require('./media');
+const { search } = require('./search');
 
 const editorOnly = [
     requireManagementAccess,
@@ -27,6 +28,7 @@ router.get('/media/:filename', async (req, res) => {
         'Cache-Control': 'public, max-age=31536000, immutable',
     }).sendFile(location, { dotfiles: 'allow' }); // UUID 검사 후, .local 안의 사진만 전송한다.
 });
+router.get('/search', async (req, res) => res.json(await search(req.query, req.user)));
 router.get('/:slug/edit', editorOnly, async (req, res) =>
     res.json(await service.openEditor(req.params.slug)),
 );
@@ -34,6 +36,7 @@ router.get('/:slug', async (req, res) =>
     res.json(
         await service.publicPage(req.params.slug, {
             userId: req.user?.id,
+            canManage: req.user?.canManage,
             editor: service.canEditPage(req.user, req.account),
             preview: req.query.preview === '1',
         }),

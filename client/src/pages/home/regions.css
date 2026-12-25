@@ -6,21 +6,100 @@
     row-gap: 0;
     align-items: start;
 }
+.zone-lines {
+    display: none;
+}
+@media (min-width: 981px) {
+    .home-grid.free-grid {
+        position: relative;
+        margin-block: var(--head-room) var(--foot-room);
+        --edit-tray: 0px;
+        box-sizing: border-box;
+        min-height: calc(var(--body-min) + var(--edit-tray));
+    }
+    .home-grid.free-grid.arranging {
+        --edit-tray: 136px;
+    }
+    .home-grid.free-grid.arranging:not(.measuring)::after {
+        bottom: calc(8px - var(--foot-room));
+    }
+    .free-grid .zone-lines {
+        position: absolute;
+        inset-block: 0 var(--edit-tray);
+        display: grid;
+        grid-template-columns: var(--side-l) 1fr var(--side-r);
+        pointer-events: none;
+        user-select: none;
+    }
+    .zone-lines i:nth-child(2) {
+        border-inline: 1px dashed #63758c99;
+    }
+    .zone-lines i:nth-child(odd),
+    .zone-lines::before,
+    .zone-lines::after {
+        background-color: #5a779509;
+    }
+    .zone-lines::before,
+    .zone-lines::after {
+        content: '';
+        position: absolute;
+        inset-inline: 0;
+        outline: 1px dashed #63758c99;
+        outline-offset: -1px;
+    }
+    .zone-lines::before {
+        bottom: 100%;
+        height: var(--head-room);
+    }
+    .zone-lines::after {
+        top: 100%;
+        height: var(--foot-room);
+    }
+    .home-grid.free-grid .home-region[data-region][data-band='footer'] {
+        position: absolute;
+        grid-area: auto;
+        left: 0;
+        top: calc(100% - var(--edit-tray));
+    }
+    .home-grid.free-grid .home-region[data-region][data-overlap] {
+        margin-bottom: calc(0px - var(--foot-room));
+    }
+    .home-grid.free-grid .home-region[data-band] > .region-body {
+        max-height: var(--available);
+        min-height: min(var(--height), var(--available));
+        overflow: auto;
+    }
+    .home-grid.free-grid .home-region[data-region][data-band] .region-tools {
+        top: 4px;
+    }
+    .home-grid.arranging [data-locked] :is(.region-body, .region-tools strong) {
+        cursor: default;
+    }
+    .free-grid .home-region:is([data-zone], [data-overlap]) .region-tools {
+        max-width: calc(100% - 12px);
+        flex-wrap: nowrap;
+    }
+    .free-grid .home-region:is([data-zone], [data-overlap]) .region-resize[data-edge$='e'] {
+        right: 0;
+    }
+    .free-grid .home-region:is([data-zone], [data-overlap]) .region-resize[data-edge$='w'] {
+        left: 0;
+    }
+}
 .home-region {
     position: relative;
     grid-column: span var(--span);
     min-width: 0;
     scroll-margin-top: 80px;
 }
-.home-region.opened,
-.home-login-note {
+.home-region.opened {
     grid-column: 1/-1;
 }
 .home-region:not(:first-child) {
     margin-top: 44px;
 }
-.home-region[data-region='banners'] + [data-region='shortcuts'] {
-    margin-top: 0;
+.home-grid:not(.free-grid) .home-region[data-region='banners'] + [data-region='shortcuts'] {
+    margin-top: 14px;
 }
 .home-grid.arranging:not(.measuring, .free-grid) .home-region:not(:first-child) {
     margin-top: 30px;
@@ -53,19 +132,16 @@
 .home-region[data-drop] .region-tools {
     background: #deebff;
 }
-.home-grid .home-login-note {
-    text-align: center;
-    padding: 20px;
-}
-.home-login-note a {
-    color: var(--accent);
-    text-decoration: underline;
-}
 .home-saved {
     color: #0457a5;
 }
 @container (max-width: 700px) {
+    .region-body .home-shortcuts {
+        min-height: 96px;
+    }
     .region-body .home-shortcuts a {
+        justify-content: center;
+        padding: 12px 3px;
         flex-direction: column;
         gap: 4px;
         text-align: center;
@@ -74,11 +150,10 @@
         display: none;
     }
     .region-body .home-shortcuts img {
-        width: 30px;
-        height: 30px;
+        width: min(50px, 85%);
     }
     .region-body .home-shortcuts b {
-        font-size: 14px;
+        font-size: clamp(12px, 3.7cqw, 15px);
     }
     .region-body .home-banner:not(.free-banner) {
         min-height: clamp(185px, 42cqw, 250px);
@@ -102,9 +177,6 @@
     .region-body .home-banner img {
         object-position: 34% center;
     }
-    .region-body .home-banner .banner-arrow {
-        width: 32px;
-    }
 }
 @container (max-width: 500px) {
     .home-courses {
@@ -112,6 +184,7 @@
         gap: 18px;
     }
     .home-courses a {
+        flex: auto;
         width: 100%;
     }
     .home-shortcuts a {
@@ -179,8 +252,14 @@
         margin-left: 4px;
     }
 }
+/* 도구가 오른쪽 정렬일 때도 펼친 버튼을 같은 위치에서 다시 누를 수 있다. */
+@media (min-width: 1181px) {
+    .layout-tools .margin-toggle {
+        order: 1;
+    }
+}
 @media (min-width: 981px) and (max-width: 1180px) {
-    .home-tools:has(.free-mode, .grid-mode) > span {
+    .home-tools:has(.layout-tools) > span {
         flex-basis: calc(100% - 100px);
     }
     .home-tools > .home-tool-group:has(.publish-layout) {
@@ -532,17 +611,17 @@
     .home-tool-group button {
         flex-grow: 1;
     }
-    .home-tools .home-tool-group:has(.free-mode, .grid-mode),
+    .home-tools .layout-tools,
     .layer-tools .home-tool-group[aria-label='영역 겹침 순서'] {
         display: none;
     }
     .free-grid .region-resize {
         display: none;
     }
-    .home-tools:has(.grid-mode) > span {
+    .home-tools[data-free] > span {
         display: none;
     }
-    .home-tools:has(.grid-mode)::after {
+    .home-tools[data-free]::after {
         content: '모바일은 한 열로 표시합니다. 위치와 겹침 순서는 PC에서 조절하세요.';
         color: #d6dbe5;
         font-size: 12px;
@@ -805,7 +884,7 @@
         width: max(100%, calc(100vw - 56px));
         margin-inline: min(0px, calc(50% - 50vw + 28px));
     }
-    .home-grid.wide-grid.arranging {
+    .home-grid.wide-grid.arranging:has(> .zone-lines) {
         outline: 1px dashed #95a3b5;
         outline-offset: 7px;
     }
@@ -816,14 +895,22 @@
 }
 @media (max-width: 980px) {
     .home-tools .range-toggle,
-    .home-tools .margin-toggle,
-    .home-tools .margin-fields {
+    .home-tools .margin-toggle {
         display: none;
     }
 }
 @container (max-width:230px) {
     .region-body.home .home-shortcuts {
         grid-template-columns: 1fr;
+    }
+    /* 좁은 사이드 영역에서도 마지막 바로가기까지 보이도록 한 줄로 배치한다. */
+    .region-body.home .home-shortcuts a {
+        flex-direction: row;
+        padding: 5px;
+        gap: 5cqw;
+    }
+    .region-body.home .home-shortcuts img {
+        width: min(28cqw, 42px);
     }
     .region-body.home .home-courses .book-cover {
         display: none;
@@ -855,38 +942,27 @@
         outline: 2px solid var(--accent);
         outline-offset: 1px;
     }
+    .home-tools .margin-toggle::after {
+        content: '';
+        display: inline-block;
+        width: 5px;
+        height: 5px;
+        margin: 0 2px 3px 10px;
+        border: solid currentColor;
+        border-width: 0 1px 1px 0;
+        transform: rotate(45deg);
+    }
+    .home-tools .margin-toggle[aria-expanded='true']::after {
+        transform: rotate(225deg);
+        margin-bottom: 0;
+    }
     .home-tools .margin-toggle[aria-expanded='true'] {
         border-color: var(--tool-mark);
         color: var(--tool-mark);
     }
-    .home-tools .margin-fields {
-        display: flex;
-        gap: 12px;
-        flex-wrap: wrap;
-        align-items: center;
-    }
-    .home-tools .margin-fields label {
-        display: flex;
-        gap: 5px;
-        align-items: center;
-        margin: 0;
-        font: inherit;
-        color: inherit;
-    }
-    .home-tools .margin-fields input[type='number'] {
-        width: 66px;
-        min-width: 0;
-        padding: 4px;
-        margin: 0;
-        color: var(--tool-ink);
-        background: white;
-        font: inherit;
-    }
-    .home-tools .home-tool-group:has(.margin-fields) {
-        flex-wrap: wrap;
-        flex-basis: 100%;
-        padding: 0;
-        border: 0;
-        margin: 0;
+    .site-home [data-custom-insets] .site-wrap {
+        width: auto;
+        max-width: none;
+        margin-inline: var(--inset-left) var(--inset-right);
     }
 }

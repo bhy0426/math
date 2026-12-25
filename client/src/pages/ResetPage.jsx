@@ -5,6 +5,7 @@ import { useAction, useResource } from '../shared/hooks';
 import { Field, Form, Page } from '../shared/components';
 import { useAuth } from '../shared/auth';
 import SocialProviders, { useSocialProviders } from '../shared/SocialProviders';
+import './account.css';
 
 export default function ResetPage() {
     const [params, setParams] = useSearchParams();
@@ -35,15 +36,16 @@ export default function ResetPage() {
     }
     return (
         <Page
-            className="page--form"
+            className="page--form account-panel"
             title="비밀번호 찾기"
+            slug="reset"
             message={action.message || recovery.error || messages[result]}
         >
             {!fieldsReady && <p role="status">로그인 설정 확인 중…</p>}
             {fieldsReady && !verified && !done && (
                 <section>
                     {providers.some((provider) => provider.available) && (
-                        <p>
+                        <p className="account-note">
                             미리 연결한 소셜 계정으로 인증한 뒤 5분 안에 새 비밀번호를 설정하세요.
                         </p>
                     )}
@@ -90,7 +92,9 @@ export default function ResetPage() {
                     <button className="btn btn-primary">새 비밀번호 설정</button>
                 </Form>
             )}
-            <Link to="/login">로그인으로</Link>
+            <p className="account-links">
+                <Link to="/login">로그인으로</Link>
+            </p>
         </Page>
     );
 }

@@ -1,4 +1,5 @@
-import { validateLayout, validateMargins } from './home-sections.mjs';
+import { validateLayout as validateHomeLayout } from './home-sections.mjs';
+import { validateMargins } from './region-layout.mjs';
 import { validateCanvasBoxes } from './page-canvas.mjs';
 
 export const librarySlug = 'editor-library';
@@ -44,7 +45,12 @@ function validateEntries(entries, limit, field, validate) {
 export function validateLibrary(value) {
     requireFields(value, 'layouts', 'frames');
     const library = {
-        layouts: validateEntries(value.layouts, libraryLimits.layouts, 'layout', validateLayout),
+        layouts: validateEntries(
+            value.layouts,
+            libraryLimits.layouts,
+            'layout',
+            validateHomeLayout,
+        ),
         frames: validateEntries(value.frames, libraryLimits.frames, 'boxes', validateCanvasBoxes),
     };
     // 본문을 문자열로 한 번 더 감싸므로 실제 PUT 요청의 UTF-8 크기로 검사한다.

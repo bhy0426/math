@@ -1,3 +1,4 @@
+import { zoneBox, updatePlacement, lastTop } from './zones.mjs';
 import { useState } from 'react';
 import { maxRegionTop, minRegionWidth, regionScale } from '../../../../shared/home-sections.mjs';
 import { RegionSettings } from './RegionTools';
@@ -7,12 +8,13 @@ import RegionPicker from './RegionPicker';
 import RegionOptions from './RegionOptions';
 
 // 숫자를 입력하는 중간에는 강제로 경계값으로 바꾸지 않는다.
-function Coordinate({ label, value, max, min = 0, unit = '%', apply }) {
+function Coordinate({ disabled, label, value, max, min = 0, unit = '%', apply }) {
     return (
         <label>
             {label}
             <input
                 key={value}
+                disabled={disabled}
                 type="number"
                 min={min}
                 max={max}
@@ -36,6 +38,7 @@ function Coordinate({ label, value, max, min = 0, unit = '%', apply }) {
 export default function FreeLayoutTools({
     layout,
     selected,
+    page,
     select,
     update,
     edit,
@@ -72,19 +75,29 @@ export default function FreeLayoutTools({
                 <output>드래그 또는 방향키로 함께 이동</output>
             </div>
         );
+    const box = page && item.position ? zoneBox(page, item.position) : null;
+    const height = () => document.getElementById(item.id)?.offsetHeight ?? item.height;
     const change = (next) => update(layout.map((entry) => (entry === item ? next : entry)));
     const options = (
         <RegionOptions
             key={'options-' + item.id}
             item={item}
             headerScroll={sections.headerScroll}
-            apply={(next, header) =>
+            apply={(next, header) => {
+                const placed = box ? updatePlacement(item, next, page, height()) : next;
+                const freeze =
+                    page?.footer &&
+                    !item.position?.overlap &&
+                    placed.position?.overlap &&
+                    !sections.margins?.bodyHeight;
                 update(
-                    layout.map((entry) => (entry === item ? next : entry)),
-                    undefined,
+                    layout.map((r) => (r === item ? placed : r)),
+                    freeze
+                        ? { ...sections.margins, bodyHeight: Math.min(maxRegionTop, page.body) }
+                        : undefined,
                     header,
-                )
-            }
+                );
+            }}
         />
     );
     const picker = (
@@ -112,13 +125,19 @@ export default function FreeLayoutTools({
             </div>
             {options}
             <output>
-                {width === regionScale
+                {item.position.lockMove && '위치 잠금 · '}
+                {item.position.lockSize && '크기 잠금 · '}
+                {width === regionScale &&
+                !item.position.zone &&
+                !item.position.lockSize &&
+                !item.position.overlap
                     ? '전체 폭 · 가로로 끌면 폭 자동 조절'
                     : 'X ' + percent(x) + '% · Y ' + y + 'px · 폭 ' + percent(width) + '%'}
             </output>
             {details && (
                 <RegionSettings
                     sections={sections}
+                    box={box}
                     key={'size-' + item.id}
                     layout={layout}
                     index={index}
@@ -127,19 +146,23 @@ export default function FreeLayoutTools({
                 >
                     <Coordinate
                         label="왼쪽"
+                        disabled={item.position.lockMove}
                         value={percent(x)}
                         max={percent(regionScale - width)}
                         apply={(n) => change(place(item, { x: (n * regionScale) / 100 }))}
                     />
                     <Coordinate
                         label="위쪽"
+                        disabled={item.position.lockMove}
+                        min={box?.minY ?? 0}
                         value={y}
-                        max={maxRegionTop}
+                        max={box ? lastTop(box, height()) : maxRegionTop}
                         unit="px"
-                        apply={(n) => change(place(item, { y: n }))}
+                        apply={(n) => change(place(item, { y: n }, box, height()))}
                     />
                     <Coordinate
                         label="너비"
+                        disabled={item.position.lockSize}
                         value={percent(width)}
                         min={percent(minRegionWidth(item.position))}
                         max={percent(regionScale - x)}

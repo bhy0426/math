@@ -40,13 +40,20 @@ function createSocialService(name, getConfig, client, accounts) {
         const provider = await requireProvider(name);
         const config = getConfig();
         const mode = req.path === '/link' ? 'link' : req.path === '/recover' ? 'recover' : 'login';
+        // 복귀할 URL은 받지 않는다. 로그인에 성공하면 검색어로 내부 경로만 만든다.
+        const search =
+            mode === 'login' && typeof req.query?.search === 'string'
+                ? req.query.search.trim().slice(0, 160)
+                : '';
         if (mode === 'link' && !req.user) fail(401, '로그인이 필요합니다.');
         if (mode === 'login' && req.user)
             fail(409, '이미 로그인되어 있습니다. 계정 연결 버튼을 사용하세요.');
         const callback = new URL(config.redirectUri);
         if (req.get('host') !== callback.host || req.protocol !== callback.protocol.slice(0, -1)) {
             if (mode === 'link') fail(400, `${callback.origin}/에서 다시 로그인한 뒤 연결하세요.`);
-            return `${callback.origin}/auth/${name}${mode === 'recover' ? '/recover' : ''}`;
+            const startPath = mode === 'recover' ? '/recover' : '';
+            const query = search ? '?' + new URLSearchParams({ search }) : '';
+            return `${callback.origin}/auth/${name}${startPath}${query}`;
         }
         delete req.session[registrationKey];
         delete req.session.passwordRecovery;
@@ -57,6 +64,7 @@ function createSocialService(name, getConfig, client, accounts) {
             appKeyHash: config.appKeyHash,
             revision: provider.revision,
             mode,
+            search,
             userId: mode === 'link' ? req.user.id : null,
         };
         req.session[flowKey] = flow;
@@ -136,7 +144,10 @@ function createSocialService(name, getConfig, client, accounts) {
             }
             if (account) {
                 if (account.status !== 'active') return { redirect: `/login?${name}=approval` };
-                return { login: account, redirect: '/courses' };
+                const redirect = flow.search
+                    ? '/?' + new URLSearchParams({ q: flow.search })
+                    : '/courses';
+                return { login: account, redirect };
             }
             return {
                 registration: {

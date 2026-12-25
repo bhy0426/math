@@ -35,6 +35,7 @@ export default function MemberSettings() {
             </p>
             <p role="status">{action.message || initial.error}</p>
             <Form
+                className="login-options"
                 key={JSON.stringify({ fields, switches })}
                 busy={action.busy || !fieldsReady || !fields || !providersReady}
                 onSubmit={(form) =>

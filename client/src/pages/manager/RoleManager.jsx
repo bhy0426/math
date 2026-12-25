@@ -18,7 +18,7 @@ export default function RoleManager({ roles, onChange }) {
             <p>역할은 계정 분류입니다. 영상 시청 권한은 학생별로 별도 부여합니다.</p>
             {roles.map((role) => (
                 <Form
-                    className="manage-row"
+                    className="manage-row manage-role"
                     key={`${role.id}:${role.name}`}
                     busy={action.busy}
                     onSubmit={(form) => save('PATCH', { roleId: role.id, name: form.get('name') })}

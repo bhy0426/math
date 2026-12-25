@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
     appearanceDefaults,
@@ -30,6 +30,9 @@ const fonts = {
     mono: 'Consolas, "Courier New", monospace',
 };
 
+// 부모가 높이까지 정하면 안에 들어 있는 배너·문서·상자도 같은 기준으로 맞춘다.
+export const CanvasFit = createContext('width');
+
 // 공통 작업 영역의 좌표계를 그대로 축소해서 편집과 공개 화면의 줄바꿈·위치를 일치시킨다.
 export default function CanvasView({
     boxes,
@@ -41,13 +44,12 @@ export default function CanvasView({
 }) {
     const frame = useRef(null);
     const [scale, setScale] = useState(1);
+    const constrained = useContext(CanvasFit) === 'contain' && !controls;
     useLayoutEffect(() => {
         const element = frame.current;
         const fit = () => {
             if (!element.clientWidth) return;
             const widthScale = element.clientWidth / canvasWidth;
-            const constrained =
-                element.closest('.home-region[data-sizing]:not(.opened)') && !controls;
             setScale(
                 constrained && element.clientHeight
                     ? Math.min(widthScale, element.clientHeight / canvasHeight)
@@ -58,7 +60,7 @@ export default function CanvasView({
         const observer = new ResizeObserver(fit);
         observer.observe(element);
         return () => observer.disconnect();
-    }, []);
+    }, [constrained]);
     const guides = controls?.guides;
     return (
         <div className={background ? 'canvas-frame canvas-links' : 'canvas-frame'} ref={frame}>
@@ -106,7 +108,7 @@ function CanvasBox({ box, index, controls, scale, link, pause, defaultTarget }) 
     const fit = photo && imageFit(box);
     const fill = photo && panelColor(box.image);
     const inherited = box.link === undefined;
-    const showArrow = button && (inherited ? defaultTarget : box.link?.to);
+    const linkedButton = button && (inherited ? defaultTarget : box.link?.to);
     // #courses 등은 다른 페이지에서도 메인 화면의 같은 위치를 가리킨다.
     const Tag = link?.to ? Link : 'div';
     const navigation = link?.to && {
@@ -177,7 +179,7 @@ function CanvasBox({ box, index, controls, scale, link, pause, defaultTarget }) 
             className={
                 'canvas-box' +
                 (picked ? ' is-picked' : '') +
-                (showArrow ? ' action-box' : '') +
+                (linkedButton ? ' action-box' : '') +
                 (photo ? ' photo-box' : '')
             }
             data-index={index}
@@ -267,7 +269,19 @@ function RotationHandle({ box, scale }) {
             onDoubleClick={(event) => event.stopPropagation()}
             aria-hidden="true"
         >
-            ↻
+            <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                pointerEvents="none"
+            >
+                <path d="M20 10a8 8 0 1 0-.6 6M20 5v5h-5" />
+            </svg>
         </span>
     );
 }

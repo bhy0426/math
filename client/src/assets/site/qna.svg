@@ -1,1 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke="#17293e" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"><path d="M18 25v5a6 6 0 0 0 6 6h7l8 6v-6a6 6 0 0 0 5-6v-9a6 6 0 0 0-6-6h-7" fill="#b3eaff" stroke="#008abb"/><path d="M10 6h16a6 6 0 0 1 6 6v9a6 6 0 0 1-6 6h-9l-8 6v-6a6 6 0 0 1-5-6v-9a6 6 0 0 1 6-6Z" fill="#fff"/><path d="M11 16.5h.2m6.6 0h.2m6.6 0h.2" stroke-width="3.4" /></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 92 86">
+  <defs>
+    <linearGradient id="ink" x2=".67" y2="1"><stop stop-color="#53575b"/><stop offset=".52" stop-color="#302f31"/><stop offset="1" stop-color="#19191b"/></linearGradient>
+    <linearGradient id="orange" x2=".6" y2="1"><stop stop-color="#ffab33"/><stop offset=".5" stop-color="#ff6717"/><stop offset="1" stop-color="#f83e0b"/></linearGradient>
+    <linearGradient id="edge"><stop stop-color="#e05816"/><stop offset=".3" stop-color="#d23b0b"/><stop offset=".86" stop-color="#ae300e"/><stop offset="1" stop-color="#f46e24"/></linearGradient>
+    <filter id="blur" x="-30%" y="-200%" width="160%" height="500%"><feGaussianBlur stdDeviation="2.4"/></filter>
+    <path id="q" d="M0 14A14 14 0 0 1 14 0h26a14 14 0 0 1 14 14v13a14 14 0 0 1-14 14H24l-12 9q-3 2-2-2l1-7A14 14 0 0 1 0 27Z"/>
+    <path id="a" d="M0 13A13 13 0 0 1 13 0h21a13 13 0 0 1 13 13v10q0 11-11 13l1 7q0 3-3 1l-10-8H13A13 13 0 0 1 0 23Z"/>
+  </defs>
+  <ellipse cx="48" cy="76" rx="28" ry="2.9" fill="#375e52" opacity=".25" filter="url(#blur)"/>
+  <g transform="translate(4 17) rotate(-11)">
+    <use href="#q" x=".9" y="3" fill="#17181c"/>
+    <use href="#q" x=".45" y="1.5" fill="#26252a"/>
+    <use href="#q" fill="url(#ink)"/>
+    <path d="M2 15A13 13 0 0 1 15 2h23" fill="none" stroke="#989797" stroke-width="1" opacity=".7"/>
+    <ellipse cx="26" cy="19.6" rx="9.8" ry="10.4" stroke="#fffdf6" stroke-width="5.4" fill="none"/>
+    <path d="m27 23 9 10" stroke="#fffdf6" stroke-width="4.3" stroke-linecap="square"/>
+  </g>
+  <g transform="translate(40 30) rotate(8)">
+    <use href="#a" x="-2" y="4" fill="url(#edge)"/>
+    <use href="#a" x="-1" y="2" fill="url(#edge)"/>
+    <use href="#a" fill="url(#orange)"/>
+    <path d="M2 14Q2 2 14 2h18" stroke="#ffd086" fill="none" stroke-width="1.3"/>
+    <path fill="#fffdf6" fill-rule="evenodd" d="M12 29 20.5 7h6L35 29h-5.9l-1.6-4.8h-8L17.9 29Zm9-9h5l-2.5-7.3Z"/>
+  </g>
+  <path d="m69 18 3-9m3 13 7-5" stroke="#ee5718" stroke-width="3.3" stroke-linecap="round"/>
+</svg>

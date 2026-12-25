@@ -175,7 +175,7 @@ export default [
         type('오늘의\n궁금증', 90, 118, 303, 164, 54, navy, center),
         type('분수끼리 더할 때', 479, 71, 672, 80, 48, ink),
         type('왜 통분이 필요할까요?', 478, 148, 691, 84, 55, cobalt),
-        label('내 생각 적기  →', 486, 270, 323, 72, cobalt, white, 30, '/info#qna'),
+        label('내 생각 적기', 486, 270, 323, 72, cobalt, white, 30, '/info#qna'),
     ),
 
     template(
@@ -240,7 +240,7 @@ export default [
         type('중등 수학반', 259, 62, 387, 64, 33, ink),
         note('오늘  16:20', 794, 71, 246, cobalt, 25),
         type('삼각형의 세 각을 더하면\n왜 항상 180도가 되나요?', 145, 150, 876, 143, 49, ink),
-        type('답변 보러 가기  →', 146, 309, 485, 58, 29, cobalt, to('/info#qna')),
+        type('답변 보러 가기', 146, 309, 485, 58, 29, cobalt, to('/info#qna')),
     ),
 
     template(
@@ -332,7 +332,7 @@ export default [
         line('404', 26, 88, white, { font: 'mono' }),
         line('강의를 찾을 수 없나요?', 135, 55, white),
         label('강좌 이름과 강의 번호를 함께 남겨 주세요.', 169, 239, 842, 64, gold, ink, 33),
-        type('질문 게시판  →', 378, 324, 425, 52, 28, white, { ...center, ...to('/info#qna') }),
+        type('질문 게시판', 378, 324, 425, 52, 28, white, { ...center, ...to('/info#qna') }),
     ),
 
     template(
@@ -620,7 +620,7 @@ export default [
         label('문제 읽기', 642, 122, 292, 101, '#fce399', ink, 30),
         label('시험 불안', 229, 233, 255, 107, '#ffb5b1', ink, 30),
         label('공부 계획이 어려워요', 496, 233, 438, 107, '#bee7d3', ink, 30),
-        type('질문 남기기  →', 400, 352, 389, 53, 27, cobalt, { ...center, ...to('/info#qna') }),
+        type('질문 남기기', 400, 352, 389, 53, 27, cobalt, { ...center, ...to('/info#qna') }),
     ),
     template(
         'question',
@@ -660,13 +660,13 @@ export default [
         miri(
             '민트 심플 학부모총회 안내',
             '10/08/06/30/kajs98lk9umatj7n',
-            '밝은 표지판과 길을 가리키는 큰 화살표',
+            '밝은 표지판 오른쪽에 층수를 크게 표시했습니다.',
         ),
         panel('#d2f1ea'),
         panel(white, 47, 61, 1086, 299),
         type('학부모 상담실', 97, 96, 729, 110, 73, ink),
-        note('본관 2층  /  계단 오른쪽', 103, 222, 715, ink, 41),
-        label('→', 847, 105, 231, 207, pine, white, 95),
+        note('본관 계단 오른쪽', 103, 222, 715, ink, 41),
+        label('2층', 847, 105, 231, 207, pine, white, 76),
     ),
 
     template(
@@ -679,7 +679,7 @@ export default [
         ),
         panel('#98dafa'),
         type('내신\n상담실', 32, 55, 416, 215, 77, navy, center),
-        label('상담 문의  →', 100, 302, 272, 58, navy, white, 25, '/info#qna'),
+        label('상담 문의', 100, 302, 272, 58, navy, white, 25, '/info#qna'),
         panel(white, 474, 31, 671, 357),
         art('clips', 607, 3, 369, 66),
         label('16:00', 518, 87, 175, 67, gold, ink, 30),
@@ -729,7 +729,7 @@ export default [
             ...regular,
             ...center,
         }),
-        label('질문 남기기  →', 795, 305, 287, 61, ink, white, 25, '/info#qna'),
+        label('질문 남기기', 795, 305, 287, 61, ink, white, 25, '/info#qna'),
     ),
     template(
         'question',

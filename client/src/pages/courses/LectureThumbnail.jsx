@@ -10,11 +10,7 @@ export default function LectureThumbnail({ youtubeId }) {
     }
 
     if (!youtubeId || failedId === youtubeId)
-        return (
-            <span className="lecture-thumbnail" aria-hidden="true">
-                영상
-            </span>
-        );
+        return <span className="lecture-thumbnail lecture-poster" aria-hidden="true" />;
     return (
         <img
             className="lecture-thumbnail"

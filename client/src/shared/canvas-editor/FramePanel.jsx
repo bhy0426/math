@@ -46,7 +46,7 @@ export default function FramePanel({ available, insert, banner, setUploading, cl
                 <>
                     <Thumbnail boxes={items} />
                     <button type="button" onClick={() => setPending('')}>
-                        ← 목록
+                        목록으로
                     </button>
                     {items.length <= available ? (
                         <BoxPhotoPicker

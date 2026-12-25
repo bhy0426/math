@@ -30,7 +30,7 @@ export default function CourseEditor({ course, onChange }) {
     }
 
     return (
-        <details>
+        <details className="course-editor">
             <summary>{course ? '강좌 수정' : '강좌 추가'}</summary>
             <Form onSubmit={save} busy={action.busy}>
                 <Field

@@ -7,6 +7,7 @@ const express = require('express');
 require('./database-env');
 const { Page, PageImage, sequelize } = require('../src/models');
 const { importPages } = require('../scripts/import-page-archive');
+const { pageTitles } = require('../src/modules/pages/service');
 const { serveLegacyImages } = require('../src/modules/pages/legacy-media');
 
 describe('기존 페이지·이미지 보관본 이관', function () {
@@ -77,6 +78,24 @@ describe('기존 페이지·이미지 보관본 이관', function () {
         });
         assert.equal(await Page.count({ where: { slug: slugs } }), 0);
         await assert.rejects(fs.stat(dest), { code: 'ENOENT' });
+    });
+
+    it('현재 전체 목록도 허용하고 누락·중복·알 수 없는 페이지는 거절한다', async function () {
+        const pages = Object.keys(pageTitles).map((slug) => ({ ...snapshot.pages[0], slug }));
+        const totals = await importPages({ ...snapshot, pages }, source, { destination: dest });
+        assert.equal(totals.pages, pages.length);
+        const old = snapshot.pages;
+        for (const invalid of [
+            old.slice(1),
+            [...old.slice(1), old[1]],
+            [...old, { ...old[0], slug: 'unknown' }],
+            [...pages.slice(1), pages[1]],
+        ]) {
+            await assert.rejects(
+                importPages({ ...snapshot, pages: invalid }, source),
+                /각각 한 번/,
+            );
+        }
     });
 
     it('원문·공개 상태·기존 사진 주소와 번호를 유지하고 같은 원본을 두 번 이관할 수 있다', async function () {

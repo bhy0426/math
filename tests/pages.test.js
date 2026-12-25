@@ -148,6 +148,140 @@ describe('같은 학원 화면에서 안내문·사진 편집', function () {
         });
     });
 
+    it('강사 소개의 수업 안내는 원장만 학원 소개와 별도로 공개할 수 있다', async () => {
+        const url = '/pages/teacher';
+        const info = await admin('GET', '/pages/info/edit');
+        assert.equal((await guest('GET', url)).status, 404);
+        const draft = await admin('GET', url + '/edit');
+        assert.equal(draft.status, 200);
+        assert.equal(draft.json.title, '수업 안내');
+        const publish = {
+            ...draft.json,
+            content: '<!-- wp:paragraph --><p>수학 수업 안내</p><!-- /wp:paragraph -->',
+            status: 'publish',
+        };
+        try {
+            assert.equal((await student('PUT', url, publish)).status, 403);
+            assert.equal((await admin('PUT', url, publish)).status, 200);
+            const shown = await guest('GET', url);
+            assert.equal(shown.status, 200);
+            assert.deepEqual(shown.json, { title: '수업 안내', html: '<p>수학 수업 안내</p>' });
+            assert.deepEqual((await admin('GET', '/pages/info/edit')).json, info.json);
+        } finally {
+            await Page.destroy({ where: { slug: 'teacher' } });
+        }
+    });
+
+    describe('강사 프로필 (/pages/teacher-profile)', function () {
+        const slug = 'teacher-profile';
+        const url = '/pages/' + slug;
+
+        afterEach(async () => {
+            await Page.destroy({ where: { slug } });
+        });
+
+        it('기본 프로필은 공개하고 원장만 원문을 조회·수정한다', async () => {
+            const initial = await guest('GET', url);
+            assert.equal(initial.status, 200);
+            const { profile, revision } = initial.json;
+            assert.equal(revision, 0);
+            assert.equal(profile.name, '정다움');
+            assert.deepEqual(Object.keys(profile.photos[0]).sort(), ['alt', 'image']);
+            assert.deepEqual(Object.keys(profile.curriculum[0]).sort(), [
+                'description',
+                'title',
+                'topic',
+            ]);
+            const edit = await admin('GET', url + '/edit');
+            assert.equal(edit.status, 200);
+            assert.ok(edit.json.title);
+            assert.deepEqual(edit.json, {
+                slug,
+                title: edit.json.title,
+                content: JSON.stringify(profile),
+                status: 'publish',
+                revision,
+            });
+            for (const [request, code] of [
+                [guest, 401],
+                [student, 403],
+            ]) {
+                assert.equal((await request('GET', url + '/edit')).status, code);
+                assert.equal((await request('PUT', url, edit.json)).status, code);
+            }
+        });
+
+        it('이름·사진 설명·수업 과정을 저장하고 이전 버전의 덮어쓰기를 막는다', async () => {
+            const { json: edit } = await admin('GET', url + '/edit');
+            const profile = JSON.parse(edit.content);
+            profile.name = '김수학';
+            profile.photos[0].alt = '칠판 앞에서 풀이하는 강사';
+            profile.curriculum[0].topic = '이차함수와 접선';
+            const saved = await admin('PUT', url, { ...edit, content: JSON.stringify(profile) });
+            assert.equal(saved.status, 200, saved.json?.message);
+            assert.equal((await admin('PUT', url, edit)).status, 409);
+            assert.deepEqual((await guest('GET', url)).json, { profile, revision: 1 });
+        });
+
+        it('외부 사진·스크립트 주소·임의 필드는 저장하지 않는다', async () => {
+            const { json: edit } = await admin('GET', url + '/edit');
+            const profile = JSON.parse(edit.content);
+            for (const image of ['https://example.org/photo.png', 'javascript:void(0)']) {
+                const changed = structuredClone(profile);
+                changed.photos[0].image = image;
+                const body = { ...edit, content: JSON.stringify(changed) };
+                assert.equal((await admin('PUT', url, body)).status, 400);
+            }
+            assert.deepEqual((await guest('GET', url)).json, { profile, revision: 0 });
+            const content = JSON.stringify({ ...profile, extra: '임의 항목' });
+            const response = await admin('PUT', url, { ...edit, content });
+            // 요청을 거절하거나 허용된 필드만 저장해도 원문과 공개 응답에 임의 필드가 없어야 한다.
+            assert.ok([200, 400].includes(response.status));
+            const saved = await admin('GET', url + '/edit');
+            assert.deepEqual(JSON.parse(saved.json.content), profile);
+            assert.deepEqual((await guest('GET', url)).json.profile, profile);
+        });
+    });
+
+    describe('화면별 안내문 공개 범위', function () {
+        async function checkAudience(slug, readers) {
+            const url = '/pages/' + slug;
+            try {
+                const edit = await admin('GET', url + '/edit');
+                assert.equal(edit.status, 200, slug);
+                const body = { ...edit.json, content: paragraph, status: 'publish' };
+                const saved = await admin('PUT', url, body);
+                assert.equal(saved.status, 200, saved.json?.message);
+                for (const request of [guest, student, admin]) {
+                    const result = await request('GET', url);
+                    if (readers.includes(request)) {
+                        assert.equal(result.status, 200, slug);
+                        assert.match(result.json.html, /안내입니다/, slug);
+                    } else {
+                        assert.ok([401, 403].includes(result.status), slug);
+                    }
+                }
+            } finally {
+                await Page.destroy({ where: { slug } });
+            }
+        }
+
+        it('비밀번호 재설정·검색·질문 안내는 비회원도 읽는다', async () => {
+            for (const slug of ['reset', 'search-guide', 'qna'])
+                await checkAudience(slug, [guest, student, admin]);
+        });
+
+        it('강좌 상세·강의·쪽지함·내 정보 안내는 로그인해야 읽는다', async () => {
+            for (const slug of ['course-detail', 'lecture', 'inbox', 'profile'])
+                await checkAudience(slug, [student, admin]);
+        });
+
+        it('회원·그룹·쪽지 발송·가입 설정 안내는 관리자만 읽는다', async () => {
+            for (const tab of ['members', 'groups', 'messages', 'signup'])
+                await checkAudience('manage-' + tab, [admin]);
+        });
+    });
+
     it('같은 수정 버전으로 두 번 저장하면 한 요청만 반영된다', async () => {
         const { json: open } = await admin('GET', '/pages/info/edit');
         const results = await Promise.all(
@@ -487,7 +621,15 @@ describe('같은 학원 화면에서 안내문·사진 편집', function () {
                 ...(area.id === 'banners' && { ratio: [16, 9] }),
                 position: { x: 20, y: i * 90, width: i === 0 ? 700 : 6000, wide: true },
             }));
-            const value = { ...emptyLibrary, layouts: [preset, { name: '안내 복사', layout }] };
+            const margins = {
+                header: { left: 30, right: 40 },
+                footer: { left: 60, right: 60 },
+                bodyHeight: 2400,
+            };
+            const value = {
+                ...emptyLibrary,
+                layouts: [preset, { name: '안내 복사', layout, margins }],
+            };
             const saved = await save(value);
             assert.equal(saved.status, 200);
             assert.deepEqual(JSON.parse(saved.json.content), value);
@@ -871,6 +1013,55 @@ describe('같은 학원 화면에서 안내문·사진 편집', function () {
             assert.equal((await guest('GET', url)).json.sections.margins, undefined);
         });
 
+        it('본문·헤더·푸터 여백을 각각 저장하고 원하는 부분만 기본값으로 되돌린다', async () => {
+            const header = { left: 0, right: 400 };
+            const footer = { left: 60, right: 60 };
+            const page = { ...defaultSections, layout: defaultLayout };
+            const changes = [{ left: 10, right: 20, header, footer }, { header }, { footer }];
+            for (const [revision, margins] of changes.entries()) {
+                assert.equal((await save({ ...page, margins }, revision)).status, 200);
+                assert.deepEqual((await guest('GET', url)).json.sections.margins, margins);
+            }
+            assert.equal((await save(page, changes.length)).status, 200);
+            assert.equal((await guest('GET', url)).json.sections.margins, undefined);
+        });
+
+        it('헤더·본문·푸터 높이는 여백 없이도 지정하고 각 높이를 독립적으로 복원한다', async () => {
+            const page = { ...defaultSections, layout: defaultLayout };
+            const heights = { headerHeight: 1200, bodyHeight: 30000, footerHeight: 0 };
+            assert.equal((await save({ ...page, margins: heights })).status, 200);
+            assert.deepEqual((await guest('GET', url)).json.sections.margins, heights);
+            const margins = { left: 32, right: 64, footerHeight: 1200 };
+            assert.equal((await save({ ...page, margins }, 1)).status, 200);
+            assert.deepEqual((await guest('GET', url)).json.sections.margins, margins);
+        });
+
+        it('여백이 비었거나 한쪽이 빠지거나 높이가 허용 범위를 벗어나면 기존 설정을 유지한다', async () => {
+            const header = { left: 40, right: 40 };
+            const page = { ...defaultSections, layout: defaultLayout, margins: { header } };
+            assert.equal((await save(page)).status, 200);
+            for (const margins of [
+                null,
+                {},
+                { left: 20, header },
+                { header: null },
+                { footer: { right: 10 } },
+                { footer: { left: 0, right: 401 } },
+                { header: { ...header, extra: 10 } },
+                { header, unknown: 0 },
+                { headerHeight: 1201 },
+                { footerHeight: -1 },
+                { footerHeight: 1201 },
+                { header, bodyHeight: 30001 },
+                { bodyHeight: 0.5 },
+                { headerHeight: '32' },
+                { footerHeight: null },
+            ]) {
+                assert.equal((await save({ ...page, margins }, 1)).status, 400);
+            }
+            assert.deepEqual((await guest('GET', url)).json, { sections: page, revision: 1 });
+        });
+
         it('사본도 같은 이미지·내용 검사를 거치며 잘못된 여백을 저장하지 않는다', async () => {
             for (const left of [-1, 401, 0.5, '12']) {
                 assert.equal(
@@ -1142,6 +1333,30 @@ describe('같은 학원 화면에서 안내문·사진 편집', function () {
             assert.deepEqual((await guest('GET', url)).json, { sections, revision: 1 });
         });
 
+        it('본문·양쪽·헤더·푸터 위치와 겹침·안내선·잠금을 저장하고 이전 설정도 유지한다', async () => {
+            const zones = ['main', 'left', 'right', 'header', 'footer'];
+            const layout = defaultLayout.map((item, i) => ({
+                ...item,
+                position: { x: 9300, y: 0, width: 700, zone: zones[i] },
+            }));
+            layout[0].position = {
+                ...layout[0].position,
+                y: -1200,
+                overlap: true,
+                guides: false,
+                lockMove: true,
+                lockSize: false,
+            };
+            layout[1].position.overlap = false;
+            const sections = { ...defaultSections, layout, margins: { bodyHeight: 1500 } };
+            assert.equal((await save(sections)).status, 200);
+            assert.deepEqual((await guest('GET', url)).json.sections, sections);
+            const editor = await admin('GET', url + '/edit');
+            assert.deepEqual(JSON.parse(editor.json.content), sections);
+            assert.equal((await save(defaultSections, 1)).status, 200);
+            assert.deepEqual((await guest('GET', url)).json.sections, sections);
+        });
+
         it('잘못된 좌표·임의 겹침 순서·배치 방식 혼합을 거부하고 저장본을 보존한다', async () => {
             const position = { x: 0, y: 0, width: 5000 };
             const layout = defaultLayout.map((area) => ({ ...area, position }));
@@ -1159,6 +1374,19 @@ describe('같은 학원 화면에서 안내문·사진 편집', function () {
                 { ...position, y: 30001 },
                 { ...position, y: 1.5 },
                 { ...position, zIndex: 1 },
+                { ...position, zone: 'side' },
+                { ...position, zone: null },
+                { ...position, zone: 'main', width: 2499 },
+                { ...position, zone: 'header', width: 699 },
+                { ...position, zone: 'left', y: -1 },
+                { ...position, overlap: true, y: -1201 },
+                { ...position, overlap: true, x: -1 },
+                { ...position, overlap: true, x: 5001 },
+                { ...position, overlap: false, y: -1 },
+                { ...position, overlap: 'true' },
+                { ...position, guides: 0 },
+                { ...position, lockMove: null },
+                { ...position, lockSize: 'false' },
             ];
             for (const first of [
                 defaultLayout[0],

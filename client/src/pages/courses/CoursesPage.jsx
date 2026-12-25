@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../shared/auth';
 import {
     AdminEditButton,
@@ -12,9 +12,11 @@ import {
 } from '../../shared/components';
 import { usePagedResource, useResource } from '../../shared/hooks';
 import orderNumber from '../../shared/orderNumber';
+import BookCover from '../../shared/BookCover';
 import CourseEditor from './CourseEditor';
 import LectureEditor from './LectureEditor';
 import LectureThumbnail from './LectureThumbnail';
+import './courses.css';
 
 export default function CoursesPage() {
     const { courseId } = useParams();
@@ -57,8 +59,9 @@ function CourseList({ editing, editToggle }) {
     const search = params.get('q') || '';
     const courses = usePagedResource('/courses?q=' + encodeURIComponent(search));
     return (
-        <Page title="강좌 목록" slug="courses" message={courses.error}>
+        <Page title="강좌 목록" className="course-library" slug="courses" message={courses.error}>
             <div className="section-toolbar">
+                <ResultsTitle title={search ? '검색 결과' : '전체 강좌'} list={courses} />
                 <SearchForm
                     key={search}
                     label="강좌 검색"
@@ -79,19 +82,31 @@ function CourseList({ editing, editToggle }) {
             <ul className="course-grid" aria-label="강좌 목록">
                 {courses.data?.courses.map((course, index) => (
                     <li key={course.id}>
-                        <Link className="course-card" to={`/courses/${course.id}`}>
-                            <span className="course-card-number">
-                                No. {orderNumber(courses.data.pagination, index)}
-                                {editing && !course.is_published && (
-                                    <span className="badge">비공개</span>
-                                )}
+                        <Link
+                            className="course-card"
+                            to={`/courses/${course.id}`}
+                            state={{ coverIndex: index }}
+                        >
+                            <span className="course-jacket">
+                                <BookCover title={course.title} index={index} />
                             </span>
-                            <strong className="course-card-title">{course.title}</strong>
-                            {course.teacher && (
-                                <span className="course-card-teacher">강사 {course.teacher}</span>
-                            )}
-                            <span className="course-card-description">
-                                {course.description || '강좌 소개가 아직 없습니다.'}
+                            <span className="course-blurb">
+                                <span className="course-card-number">
+                                    No. {orderNumber(courses.data.pagination, index)}
+                                    {editing && !course.is_published && (
+                                        <span className="badge">비공개</span>
+                                    )}
+                                </span>
+                                <strong className="course-card-title">{course.title}</strong>
+                                {course.teacher && (
+                                    <span className="course-card-teacher">
+                                        강사 {course.teacher}
+                                    </span>
+                                )}
+                                <span className="course-card-description">
+                                    {course.description || '강좌 소개가 아직 없습니다.'}
+                                </span>
+                                <span className="course-open">강좌 보기</span>
                             </span>
                         </Link>
                     </li>
@@ -109,7 +124,16 @@ function CourseList({ editing, editToggle }) {
     );
 }
 
+function ResultsTitle({ title, list }) {
+    return (
+        <h3>
+            {title} <span>{list.data?.pagination?.total}</span>
+        </h3>
+    );
+}
+
 function CourseDetail({ courseId, editing, editToggle }) {
+    const { state } = useLocation();
     const [search, setSearch] = useState('');
     const base = `/courses/${courseId}`;
     const course = useResource(base);
@@ -128,11 +152,16 @@ function CourseDetail({ courseId, editing, editToggle }) {
 
     return (
         <Page
+            className="course-library"
             title={course.data?.course.title || '강좌 상세'}
+            slug="course-detail"
+            documentTitle={course.data?.course.title || '강좌 상세'}
             message={course.error || lectures.error}
         >
             <div className="section-toolbar">
-                <Link to="/courses">강좌 목록</Link>
+                <Link className="course-return" to="/courses">
+                    강좌 목록
+                </Link>
                 {course.data && editToggle}
             </div>
             {course.data && (
@@ -142,7 +171,21 @@ function CourseDetail({ courseId, editing, editToggle }) {
                         className="course-summary"
                         label={editing && '강좌 정보'}
                     >
-                        <p className="content">{course.data.course.description}</p>
+                        <div className="course-introduction">
+                            <BookCover
+                                title={course.data.course.title}
+                                index={state?.coverIndex ?? 0}
+                            />
+                            <div>
+                                <h3>강좌 소개</h3>
+                                {course.data.course.teacher && (
+                                    <p className="course-card-teacher">
+                                        강사 {course.data.course.teacher}
+                                    </p>
+                                )}
+                                <p className="content">{course.data.course.description}</p>
+                            </div>
+                        </div>
                         {editing && (
                             <CourseEditor course={course.data.course} onChange={course.reload} />
                         )}
@@ -152,13 +195,30 @@ function CourseDetail({ courseId, editing, editToggle }) {
                         className="lecture-section"
                         label={editing && '강의 영상 · 순서 · 공개 설정'}
                     >
-                        <SearchForm label="강의 영상 검색" onSearch={setSearch} />
+                        <div className="section-toolbar">
+                            <ResultsTitle
+                                title={search ? '검색 결과' : '강의 목록'}
+                                list={lectures}
+                            />
+                            <SearchForm label="강의 영상 검색" onSearch={setSearch} />
+                        </div>
                         <ul className="lecture-list">
                             {lectures.data?.lectures.map((lecture) => (
                                 <li key={lecture.id}>
                                     <Link to={`${base}/lectures/${lecture.id}`}>
                                         <LectureThumbnail youtubeId={lecture.youtubeId} />
-                                        {lecture.title}
+                                        <span className="lecture-caption">
+                                            {lecture.position && (
+                                                <small>{lecture.position}강</small>
+                                            )}
+                                            <strong>{lecture.title}</strong>
+                                            {lecture.description && (
+                                                <span>{lecture.description}</span>
+                                            )}
+                                        </span>
+                                        <span className="course-open" aria-hidden="true">
+                                            강의 보기
+                                        </span>
                                     </Link>
                                     {editing && (
                                         <LectureEditor

@@ -41,9 +41,6 @@
 .canvas-box.action-box .box-label {
     padding: 0 12px;
 }
-.canvas-box.action-box .box-label::after {
-    content: ' →';
-}
 .canvas-box.photo-box img {
     display: block;
     width: 100%;

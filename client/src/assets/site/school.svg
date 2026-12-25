@@ -1,1 +1,41 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke="#17293e" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"><path d="M8 21h31v20H8z" fill="#dff7ff"/><path d="M4 21 24 9l19 12m-36 0v20m33-20v20M4 41h40M24 9V3h10l-3 3 3 3H24M13 25v3m0 5v3m21-11v3m0 5v3M20 41V30h7v11"/><circle fill="white" cx="23.5" cy="20.3" r="3.6" stroke="#049ace"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 92 86">
+  <defs>
+    <linearGradient id="wall" x2=".1" y2="1"><stop stop-color="#f6c991"/><stop offset=".25" stop-color="#fff9eb"/><stop offset="1" stop-color="#ffe5be"/></linearGradient>
+    <linearGradient id="tile" x2=".3" y2="1"><stop stop-color="#ffab42"/><stop offset="1" stop-color="#ff4919"/></linearGradient>
+    <linearGradient id="glass" x2=".8" y2="1"><stop stop-color="#202735"/><stop offset="1" stop-color="#546273"/></linearGradient>
+    <linearGradient id="leaf" x2=".55" y2="1"><stop stop-color="#b6c863"/><stop offset="1" stop-color="#3f7053"/></linearGradient>
+    <filter id="blur" x="-30%" y="-200%" width="160%" height="500%"><feGaussianBlur stdDeviation="2.3"/></filter>
+    <g id="windows" fill="url(#glass)">
+      <path d="M0 0h5v8H0zM8 0h5v8H8zM0 12h5v8H0zM8 12h5v8H8z"/>
+      <path d="M-1 8h15M-1 20h15" stroke="#edb57c" stroke-width="1.5"/>
+    </g>
+  </defs>
+  <ellipse cx="46" cy="73" rx="37" ry="4" fill="#8c4623" opacity=".31" filter="url(#blur)"/>
+  <path fill="#55433a" d="m8 65 57-4 18 6v4l-56 7-19-8z"/>
+  <path fill="#c68c60" d="m69 33 11 3v32l-11 4-9-19z"/>
+  <path fill="#7e4b32" d="m72 43 5-2v8l-5 2zm0 13 5-2v8l-5 2z"/>
+  <g transform="matrix(1 -.09 0 1 10 40)">
+    <path d="M0 0h59v32H0z" fill="url(#wall)"/>
+    <path d="M0 29h59v4H0z" fill="#d39562"/>
+    <use xlink:href="#windows" x="4" y="6"/>
+    <use xlink:href="#windows" x="45" y="6"/>
+    <path fill="#972712" d="M-3 0h65v3H-3z"/>
+    <path fill="url(#tile)" d="m-3 0 8-9h59l-2 9z"/>
+    <path fill="#b03716" d="m64-9 9 11-11 1V0z"/>
+    <path d="M21 33V1l12-10L45 2v31z" fill="#9d5024" opacity=".32"/>
+    <path d="M30-10v-21" stroke="#3b2e21" stroke-width="1.6"/>
+    <path d="M31-31c5-3 9 3 16 0l-3 5 3 4c-7 3-11-3-16 0Z" fill="#fb4118"/>
+    <path d="M41 34V-1l4 3v30z" fill="#ba784b"/>
+    <path d="M19 34V-2l11-10 11 10v36Z" fill="#fff9eb"/>
+    <path d="M16 1l14-13L44 1" fill="none" stroke="#a72b14" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M16-1l14-13L44-1" fill="none" stroke="url(#tile)" stroke-width="3.5" stroke-linejoin="round"/>
+    <circle cx="30" cy="4" r="6.7" fill="#332c2a"/>
+    <circle cx="30" cy="4" r="5.1" fill="#fffdf4"/>
+    <path d="M30 1v3l3 1.5" fill="none" stroke="#3b3026" stroke-width="1.4" stroke-linecap="round"/>
+    <path d="M24 32V18a6 6 0 0 1 12 0v14Z" fill="url(#glass)"/>
+    <path d="M30 19v13m-6-13h12" stroke="#e4c49e" stroke-width="1.2"/>
+    <path fill="#edcaa1" d="M21 31h18v3H21zm-2 4h22v3H19z"/>
+    <path stroke="#a5704d" d="M21 34h18m-20 4h22"/>
+  </g>
+  <path fill="url(#leaf)" d="M5 66c0-4 2-6 5-6 1-11 10-10 11 1 6 0 7 10-1 10H9q-4 0-4-5Zm65-1c0-4 2-6 5-6 0-12 10-12 10 0 4 1 4 9-1 9H73q-3 0-3-3Z"/>
+</svg>

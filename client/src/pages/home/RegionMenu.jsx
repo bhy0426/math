@@ -16,6 +16,7 @@ import {
     removeRegion,
 } from './regions.mjs';
 import { pastePosition, place } from './free-position.mjs';
+import { zoneBox, localPoint, commonShift, movementLimits } from './zones.mjs';
 
 // 상단과 우클릭 메뉴가 같은 레이어 순서를 사용한다.
 export function LayerButtons({ layout, index, update, menu }) {
@@ -85,6 +86,7 @@ function Menu({ point, close, children }) {
 // 복사한 내용은 편집 중 메모리에만 보관한다.
 export default function useRegionMenu({
     grid,
+    page,
     layout,
     select,
     group,
@@ -144,24 +146,38 @@ export default function useRegionMenu({
             return copy;
         });
         const origin = copies[0].position;
-        const delta =
-            free && copies.length > 1
-                ? groupShift(
-                      copies,
-                      position ? Math.round(position.x - origin.x) : 0,
-                      position ? Math.round(position.y - origin.y) : 32,
-                  )
-                : null;
+        const desktop = free && page && window.innerWidth > 980;
+        const point = desktop && position ? localPoint(page, origin, position) : position;
+        let delta;
+        if (free && copies.length > 1) {
+            const dx = point ? Math.round(point.x - origin.x) : 0;
+            const dy = point ? Math.round(point.y - origin.y) : 32;
+            if (desktop)
+                delta = commonShift(
+                    movementLimits(grid.current, page, copies),
+                    (dx * zoneBox(page, origin).width) / regionScale,
+                    dy,
+                );
+            else {
+                const common = groupShift(copies, dx, dy);
+                delta = Object.fromEntries(copies.map((item) => [item.id, common]));
+            }
+        }
         for (const item of copies) {
-            item.id = nextRegionId(result);
-            if (!item.id) return window.alert('복사할 영역 수만큼 빈 자리가 필요합니다.');
-            ids.push(item.id);
+            const id = nextRegionId(result);
+            if (!id) return window.alert('복사할 영역 수만큼 빈 자리가 필요합니다.');
+            ids.push(id);
             const placed = delta
-                ? shifted(item, delta)
+                ? shifted(item, delta[item.id])
                 : free
-                  ? place(item, position ?? { y: origin.y + 32 })
+                  ? place(
+                        item,
+                        point ?? { y: origin.y + 32 },
+                        desktop ? zoneBox(page, origin) : null,
+                        item.height,
+                    )
                   : item;
-            result.push(placed);
+            result.push({ ...placed, id });
         }
         update(result);
         select(ids);

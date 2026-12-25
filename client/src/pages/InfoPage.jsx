@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../shared/auth';
 import { api } from '../shared/api';
 import { useAction, usePagedResource, useResource } from '../shared/hooks';
@@ -9,25 +9,25 @@ import orderNumber from '../shared/orderNumber';
 export default function InfoPage() {
     const { user } = useAuth();
     return (
-        <Page
-            title="학원 소개 · Q&A"
-            slug="info"
-            fallback={<p>MathSite는 강좌와 강의 영상을 제공하는 수학 학원 사이트입니다.</p>}
-        >
-            <h3 id="qna">Q&amp;A</h3>
-            {user ? (
-                <Questions user={user} />
-            ) : (
-                <p>
-                    질문을 보거나 작성하려면 <Link to="/login">로그인</Link>하세요.
-                </p>
+        <Page title="학원 소개" slug="info">
+            {(group) => (
+                <>
+                    <div id="qna" className="academy-qna">
+                        <Page title="질문과 답변" slug="qna" editGroup={group} />
+                        {!user && <Link to="/login">로그인하고 질문하기</Link>}
+                    </div>
+                    {user && <Questions user={user} />}
+                </>
             )}
         </Page>
     );
 }
 
 function Questions({ user }) {
-    const [selectedId, setSelectedId] = useState(null);
+    const [params] = useSearchParams();
+    const navigate = useNavigate();
+    const id = Number(params.get('questionId'));
+    const selectedId = Number.isSafeInteger(id) && id > 0 ? id : null;
     const [draftKey, setDraftKey] = useState(0);
     // 본인 질문에서 '질문 수정'을 눌렀을 때만 true. 다른 질문을 고르면 다시 읽기 화면이 된다.
     const [editing, setEditing] = useState(false);
@@ -38,7 +38,7 @@ function Questions({ user }) {
     const isOwner = selected?.user_id === user.id;
     const action = useAction();
     function select(id) {
-        setSelectedId(id);
+        navigate({ search: id ? '?questionId=' + id : '', hash: '#qna' }, { replace: true });
         setEditing(false);
     }
     function reset() {
@@ -79,7 +79,7 @@ function Questions({ user }) {
         return action.run(() => api('DELETE', questionPath + '/answer'), detail.reload);
     }
     return (
-        <section>
+        <section className="question-desk">
             <p role="status">{action.message || list.error || detail.error}</p>
             <div className="table-scroll">
                 <table className="data-table">

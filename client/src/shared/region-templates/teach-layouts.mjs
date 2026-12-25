@@ -158,7 +158,7 @@ export function column(t, id, tag, title, topics) {
             type(key, 826, 33 + i * 122, 311, 34, 22, reverse),
             type(value, 826, 69 + i * 122, 326, 64, 35, reverse),
         ]),
-        type('강좌 보기  →', 54, 315, 295, 54, 26, fg, to('/courses')),
+        type('강좌 보기', 54, 315, 295, 54, 26, fg, to('/courses')),
     ];
 }
 export function grid(t, id, tag, title, list) {

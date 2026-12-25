@@ -223,7 +223,7 @@ export default [
         type('고3 학부모 초청', 502, 48, 653, 69, 32, white),
         type('1:1 진학 상담회', 499, 117, 658, 117, 73, gold),
         note('6월 8일  /  상담실 1, 2', 503, 253, 605, white),
-        label('질문 남기기  →', 503, 317, 267, 55, gold, ink, 25, '/info#qna'),
+        label('질문 남기기', 503, 317, 267, 55, gold, ink, 25, '/info#qna'),
     ),
 
     template(
@@ -239,7 +239,7 @@ export default [
         ...head('고등 수학  /  공개 세미나', '다항식 풀이 전략', ink, pine, 74, 77, 710, 77),
         note('토요일 오후 5시  ·  심화반 교실', 80, 273, 706),
         art('parabola', 862, 38, 274, 229),
-        label('강좌 보기  →', 867, 291, 264, 65, pine, white, 29, '/courses'),
+        label('강좌 보기', 867, 291, 264, 65, pine, white, 29, '/courses'),
     ),
 
     template(
@@ -805,6 +805,6 @@ export default [
         art('awards', 759, 45, 400, 322),
         type('올해의 노력상', 55, 53, 703, 134, 79, gold),
         note('한 해 동안 꾸준히 도전한 친구들을 소개합니다.', 66, 203, 720, white, 29),
-        label('수상자 명단 보기  →', 65, 301, 356, 61, gold, ink, 27, '/boards'),
+        label('수상자 명단 보기', 65, 301, 356, 61, gold, ink, 27, '/boards'),
     ),
 ];

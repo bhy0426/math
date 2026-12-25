@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { listPageImages, uploadPageMedia } from '../page-editor/media';
+import { useState } from 'react';
+import { uploadPageMedia, useImageLibrary } from '../page-media';
 import { maxAltLength } from '../../../../shared/banner-layout.mjs';
 
 // 사진 상자와 사진 프레임에서 동일한 업로드·보관함·대체 문구 규칙을 쓴다.
@@ -52,25 +52,7 @@ export function UploadButton({ multiple = false, upload, label }) {
 
 export default function ImagePicker({ image, onSelect, upload, presets }) {
     const forBox = !presets;
-    const [page, setPage] = useState(0);
-    const [library, setLibrary] = useState(null);
-    const [message, setMessage] = useState('');
-    useEffect(() => {
-        if (!page) return;
-        const request = new AbortController();
-        setLibrary(null);
-        setMessage('사진을 불러오는 중…');
-        listPageImages(page, request.signal)
-            .then((data) => {
-                if (request.signal.aborted) return;
-                setLibrary(data);
-                setMessage(data.images.length ? '' : '보관된 사진이 없습니다.');
-            })
-            .catch((error) => {
-                if (!request.signal.aborted) setMessage(error.message);
-            });
-        return () => request.abort();
-    }, [page]);
+    const { page, changePage, loading, images, hasNext, error } = useImageLibrary();
 
     return (
         <>
@@ -89,10 +71,7 @@ export default function ImagePicker({ image, onSelect, upload, presets }) {
                 <button
                     type="button"
                     aria-expanded={Boolean(page)}
-                    onClick={() => {
-                        setMessage('');
-                        setPage(page ? 0 : 1);
-                    }}
+                    onClick={() => changePage(page ? 0 : 1)}
                 >
                     {forBox ? '상자 사진 보관함' : '사진 보관함'}
                 </button>
@@ -101,20 +80,26 @@ export default function ImagePicker({ image, onSelect, upload, presets }) {
                     {forBox ? '원본 비율 유지' : '가로형 권장 · 1180 × 421 비율'} · 최대 10MB
                 </small>
             </div>
-            {message && <p role="status">{message}</p>}
-            {page > 0 && library && (
+            {loading && <p role="status">사진을 불러오는 중…</p>}
+            {error && <p role="status">{error}</p>}
+            {images?.length === 0 && <p role="status">보관된 사진이 없습니다.</p>}
+            {images && (
                 <div className="image-library">
-                    <button type="button" disabled={page === 1} onClick={() => setPage(page - 1)}>
+                    <button
+                        type="button"
+                        disabled={page === 1}
+                        onClick={() => changePage(page - 1)}
+                    >
                         이전
                     </button>
-                    {library.images.map((photo) => (
+                    {images.map((photo) => (
                         <button
                             type="button"
                             key={photo.id}
                             aria-pressed={photo.url === image}
                             onClick={() => {
                                 onSelect(photo.url, photo.alt || photo.title);
-                                setPage(0);
+                                changePage(0);
                             }}
                         >
                             <img
@@ -123,11 +108,7 @@ export default function ImagePicker({ image, onSelect, upload, presets }) {
                             />
                         </button>
                     ))}
-                    <button
-                        type="button"
-                        disabled={!library.hasNext}
-                        onClick={() => setPage(page + 1)}
-                    >
+                    <button type="button" disabled={!hasNext} onClick={() => changePage(page + 1)}>
                         다음
                     </button>
                 </div>

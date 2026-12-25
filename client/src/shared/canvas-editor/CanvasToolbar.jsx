@@ -76,12 +76,8 @@ export default function CanvasToolbar({
             <div className="ribbon-main">
                 <div className="ribbon-group">
                     <div>
-                        <Tool label="실행 취소" onClick={undo}>
-                            <b>↶</b>
-                        </Tool>
-                        <Tool label="다시 실행" onClick={redo}>
-                            <b>↷</b>
-                        </Tool>
+                        <Tool label="실행 취소" onClick={undo} />
+                        <Tool label="다시 실행" onClick={redo} />
                         <Tool
                             label="텍스트 상자 추가"
                             onClick={add}
@@ -268,10 +264,10 @@ export default function CanvasToolbar({
                     </div>
                     <div>
                         <Tool label="왼쪽 90도 회전" onClick={() => turn(-90)}>
-                            <b>↶</b>
+                            −90°
                         </Tool>
                         <Tool label="오른쪽 90도 회전" onClick={() => turn(90)}>
-                            <b>↷</b>
+                            +90°
                         </Tool>
                         <Tool label="회전 초기화" onClick={() => change({ rotation: 0 })}>
                             0°

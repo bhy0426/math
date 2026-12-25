@@ -35,10 +35,11 @@ const actions = {
     recover: { path: '/recover', label: (name) => `${name}로 본인 인증` },
 };
 
-export default function SocialProviders({ providers, action = 'login' }) {
+export default function SocialProviders({ providers, action = 'login', search }) {
     if (!providers.length) return null;
     const { path, label } = actions[action];
     const isLogin = action === 'login';
+    const query = isLogin && search ? '?' + new URLSearchParams({ search }) : '';
     const symbols = { kakao: kakaoSymbol, google: googleSymbol };
     return (
         <div className={`social-actions${isLogin ? ' social-actions--login' : ''}`}>
@@ -63,7 +64,7 @@ export default function SocialProviders({ providers, action = 'login' }) {
                     <a
                         className={className}
                         key={provider.key}
-                        href={`/auth/${provider.key}${path}`}
+                        href={`/auth/${provider.key}${path}${query}`}
                     >
                         {content}
                     </a>

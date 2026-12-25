@@ -1,14 +1,22 @@
-import { useLayoutEffect, useState } from 'react';
+import { useLayoutEffect, useMemo, useState } from 'react';
+import { defaultLayout } from '../../../../shared/home-sections.mjs';
+import { separateCopies } from './regions.mjs';
+import { measurePage } from './zones.mjs';
 import useEditHistory from '../../shared/useEditHistory';
 import { captureLayout, changeRange } from './free-position.mjs';
+import { applyPageMargins, withMargins } from './margins.mjs';
 
 // 처음 측정한 좌표는 화면에만 쓴다. 편집을 여는 것만으로 저장 대상이 생기지 않는다.
-export default function useHomeLayout(grid, active, original, defaultMargins, defaultHeader) {
+export default function useHomeLayout(grid, active, base) {
+    const { margins: defaultMargins, headerScroll: defaultHeader } = base;
+    const original = useMemo(() => separateCopies(base.layout ?? defaultLayout, base), [base]);
     const [measured, setMeasured] = useState(null);
     const [pending, setPending] = useState(null);
     const { remember, undo, redo, reset } = useEditHistory(pending, setPending);
-    const layout = active ? (pending?.layout ?? measured ?? original) : original;
-    const margins = active && pending ? pending.margins : defaultMargins;
+    // 눈금자를 드래그할 때는 화면만 바꾸고 놓는 순간에만 실행 기록을 남긴다.
+    const [drag, previewSpacing] = useState(null);
+    const layout = active ? (drag?.layout ?? pending?.layout ?? measured ?? original) : original;
+    const margins = active && (drag || pending) ? (drag ?? pending).margins : defaultMargins;
     const headerScroll = active && pending ? pending.headerScroll : defaultHeader;
     const changed =
         !!pending &&
@@ -18,17 +26,24 @@ export default function useHomeLayout(grid, active, original, defaultMargins, de
                 margins: defaultMargins,
                 headerScroll: defaultHeader,
             });
-    // CSS에서 스크롤바 너비를 뺀 실제 뷰포트를 기준으로 좌우 간격을 계산한다.
+    useLayoutEffect(() => applyPageMargins(grid.current, margins), [grid, margins]);
+
+    const [page, setPage] = useState(null);
     useLayoutEffect(() => {
         const node = grid.current;
-        if (!node || !margins) return;
-        const size = () =>
-            node.style.setProperty('--page-width', document.documentElement.clientWidth + 'px');
-        size();
-        const observer = new ResizeObserver(size);
+        if (!node || !layout[0]?.position) return;
+        function read() {
+            const next = measurePage(node, layout, margins);
+            setPage((old) =>
+                old && Object.keys(next).every((key) => next[key] === old[key]) ? old : next,
+            );
+        }
+        read();
+        const observer = new ResizeObserver(read);
+        observer.observe(node);
         observer.observe(document.documentElement);
         return () => observer.disconnect();
-    }, [grid, margins]);
+    }, [layout, margins, grid, active]);
 
     useLayoutEffect(() => {
         if (!active || original[0].position || pending || measured) return;
@@ -55,13 +70,26 @@ export default function useHomeLayout(grid, active, original, defaultMargins, de
     }
 
     function clear() {
+        previewSpacing(null);
         reset();
         setPending(null);
         setMeasured(null);
     }
 
+    // 처음 측정한 위치는 변경 전까지 저장하지 않는다. 해제한 설정도 이전 값이 남지 않게 한다.
+    let sections = base;
+    if (changed) {
+        sections = { ...base, layout, margins, headerScroll };
+        if (!margins) delete sections.margins;
+        if (!headerScroll) delete sections.headerScroll;
+    } else if (base.layout) {
+        sections = { ...base, layout: original };
+    }
     return {
+        sections,
+        free: !!layout[0].position,
         layout,
+        page,
         changed,
         update,
         clear,
@@ -70,7 +98,7 @@ export default function useHomeLayout(grid, active, original, defaultMargins, de
         redo,
         margins,
         headerScroll,
-        setMargins: (value) => update(layout, value ?? null),
-        expand: () => update(changeRange(grid.current, layout), null),
+        previewSpacing,
+        expand: () => update(changeRange(grid.current, layout), withMargins(margins, 'body', null)),
     };
 }

@@ -1,0 +1,267 @@
+/* 눈금은 축소한 미리보기가 아니라 실제 화면의 각 픽셀을 가리킨다. */
+.home-tools .margin-ruler {
+    flex: 0 0 100%;
+    min-width: 0;
+    padding: 0;
+    margin: 3px 0 -10px;
+    border: 0;
+    border-top: 1px solid #525b69;
+    font-variant-numeric: tabular-nums;
+}
+.ruler-options,
+.ruler-tabs,
+.ruler-options label {
+    display: flex;
+    align-items: center;
+}
+.ruler-options {
+    gap: 8px 18px;
+    padding: 9px 0;
+    flex-wrap: wrap;
+}
+.home-tools .ruler-options button {
+    font-size: 12px;
+    padding: 4px 10px;
+    min-height: 28px;
+}
+.ruler-tabs button + button {
+    margin-left: -1px;
+}
+.ruler-tabs button:not(:last-child) {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+}
+.ruler-tabs button:not(:first-child) {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+}
+.home-tools .ruler-tabs button[aria-pressed='true'] {
+    border-color: var(--tool-mark);
+    color: var(--tool-mark);
+    background: #413b29;
+    position: relative;
+    z-index: 1;
+}
+.ruler-options label {
+    margin: 0;
+    gap: 6px;
+    color: #d6dbe5;
+    font: inherit;
+    font-size: 12px;
+    white-space: nowrap;
+}
+.home-tools .ruler-options input[type='number'] {
+    appearance: textfield;
+    width: 56px;
+    min-width: 0;
+    margin: 0;
+    padding: 3px 6px;
+    height: 28px;
+    border: 1px solid #656d78;
+    background: #191a21;
+    color: #fff;
+    border-radius: 2px;
+    font: inherit;
+    font-size: 13px;
+    text-align: right;
+    box-sizing: border-box;
+}
+.ruler-options input::-webkit-inner-spin-button {
+    appearance: none;
+}
+.ruler-options output {
+    margin-left: auto;
+    color: #d6dbe5;
+    font-size: 12px;
+    max-width: 180px;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+}
+.ruler-options b {
+    color: white;
+    font-size: 13px;
+}
+.margin-ruler :is(button, input):focus-visible {
+    outline: 2px solid var(--tool-mark);
+    outline-offset: 2px;
+    z-index: 3;
+}
+.ruler-rail {
+    overflow-x: clip;
+    height: 32px;
+    position: relative;
+    left: calc(50% - 2px);
+    transform: translateX(-50%);
+    background: #c4cbd4;
+    box-shadow: 0 1px #8b939d;
+    user-select: none;
+}
+.ruler-ticks,
+.ruler-paper {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+.ruler-paper {
+    background: #fbfcfe;
+    left: var(--start);
+    right: var(--end);
+    box-shadow: 0 0 0 1px #7c8795;
+}
+.ruler-ticks {
+    display: flex;
+    overflow: hidden;
+    background:
+        repeating-linear-gradient(to right, #75808e 0 1px, transparent 1px 10px) bottom left / 100%
+            5px no-repeat,
+        repeating-linear-gradient(to right, #626c79 0 1px, transparent 1px 50px) bottom left / 100%
+            9px no-repeat;
+}
+.ruler-ticks i {
+    flex: 0 0 100px;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding-top: 3px;
+    transform: translateX(-50%);
+    font:
+        12px/14px Consolas,
+        monospace;
+    color: #404958;
+    background: linear-gradient(#475263, #475263) center bottom / 1px 13px no-repeat;
+}
+.ruler-ticks i:first-child {
+    color: transparent;
+}
+.home-tools .ruler-rail .ruler-grip,
+.home-tools .ruler-rail .ruler-grip:enabled:hover {
+    position: absolute;
+    width: 24px;
+    min-width: 0;
+    height: 36px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    touch-action: none;
+    cursor: ew-resize;
+    top: 0;
+    transform: translateX(-50%);
+}
+.ruler-grip::before,
+.ruler-grip::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+}
+.ruler-grip::before {
+    left: calc(50% + var(--offset));
+    top: 0;
+    width: 2px;
+    height: 100%;
+    background: var(--tool-ink);
+}
+.ruler-grip::after {
+    top: 14px;
+    width: 16px;
+    height: 20px;
+    background: var(--tool-mark);
+    clip-path: polygon(0 0, 100% 0, 100% 58%, 50% 100%, 0 58%);
+    background-image: linear-gradient(var(--tool-ink), var(--tool-ink));
+    background-size: 8px 2px;
+    background-position: center 5px;
+    background-repeat: no-repeat;
+}
+.ruler-grip:is(:hover, :focus-visible)::after {
+    background-color: #ffa921;
+}
+.margin-ruler[data-moving] .ruler-grip::before {
+    height: 100vh;
+    width: 1px;
+    background: #995e00;
+    box-shadow: 1px 0 #ffdd77;
+    pointer-events: none;
+}
+@media (max-width: 980px) {
+    .home-tools .margin-ruler {
+        display: none;
+    }
+}
+
+/* 도식의 가로 띠를 직접 끌어 높이를 바꾼다. 좌우 사이드의 너비는 본문 눈금자에서 조절한다. */
+.ruler-zones {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    width: 210px;
+    gap: 2px;
+    text-align: center;
+    user-select: none;
+    font-size: 11px;
+    line-height: 24px;
+    white-space: nowrap;
+}
+.ruler-zones > span {
+    background: #383f4b;
+}
+.home-tools .ruler-zones button {
+    cursor: ns-resize;
+    touch-action: none;
+    box-sizing: border-box;
+    height: 24px;
+    min-height: 24px;
+    padding: 0;
+    color: var(--tool-mark);
+    background: #413b29;
+    border-color: #8e815b;
+}
+.ruler-zones :is(.zone-header, .zone-footer) {
+    grid-column: 1 / -1;
+}
+.ruler-zones button:is(:focus-visible, :active) {
+    border-color: var(--tool-mark);
+}
+.ruler-heights > div {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+}
+.ruler-heights > span,
+.ruler-minimum {
+    display: block;
+    font-size: 12px;
+    margin-top: 8px;
+}
+.home-tools .ruler-minimum {
+    margin: 0;
+    color: var(--tool-mark);
+}
+@media (max-width: 1190px) {
+    .height-options {
+        column-gap: 10px;
+    }
+    .height-options .ruler-tabs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 2px;
+    }
+    .home-tools .height-options .ruler-tabs button {
+        min-height: 24px;
+        padding: 2px 6px;
+        margin: 0;
+    }
+    .height-options .ruler-tabs button:last-child {
+        grid-column: 1 / -1;
+    }
+    .ruler-zones {
+        width: 198px;
+    }
+    .ruler-heights > div {
+        gap: 8px;
+    }
+    .ruler-heights label {
+        gap: 3px;
+    }
+}

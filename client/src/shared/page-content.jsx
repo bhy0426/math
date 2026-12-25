@@ -52,7 +52,7 @@ export function PageHtml({ html, preview = false, ...props }) {
     );
 }
 
-export function PageContent({ html }) {
+export function PageContent({ html, className = '' }) {
     const navigate = useNavigate();
     function onClick(event) {
         const link = event.target.closest('a[href]');
@@ -70,5 +70,5 @@ export function PageContent({ html }) {
         event.preventDefault();
         navigate(url.pathname + url.search + url.hash);
     }
-    return <PageHtml className="page-body" onClick={onClick} html={html} />;
+    return <PageHtml className={('page-body ' + className).trim()} onClick={onClick} html={html} />;
 }

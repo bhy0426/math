@@ -4,8 +4,9 @@ import { RichText } from '@wordpress/block-editor';
 import { Toolbar, ToolbarButton, ToolbarGroup } from '@wordpress/components';
 import { useStateWithHistory } from '@wordpress/compose';
 import { api } from '../api';
+import { guideContent } from '../../../../shared/page-guides.mjs';
 import { editorCommand, listenEditorSave } from '../editor-keys.mjs';
-import { uploadPageMedia } from './media';
+import { uploadPageMedia } from '../page-media';
 import { createContent, previewHtml } from './content.mjs';
 import { CanvasEditing, InsertCanvas, TemplateShelf } from './CanvasBlock';
 import { PageHtml } from '../page-content';
@@ -22,6 +23,8 @@ export default function PageEditor({ slug, heading, fallback, onClose, onSaved }
             signal: controller.signal,
         })
             .then((page) => {
+                // 새 안내문도 실제로 보이는 글부터 편집한다. 발행한 빈 글은 그대로 둔다.
+                if (!page.content && page.status === 'draft') page.content = guideContent(slug);
                 if (!controller.signal.aborted)
                     setEditor({ page, content: createContent(page.content) });
             })

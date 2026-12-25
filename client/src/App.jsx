@@ -1,8 +1,9 @@
-import { Link, Route, Routes } from 'react-router-dom';
+import { Link, Route, Routes, useSearchParams } from 'react-router-dom';
 import { Page } from './shared/components';
 import Layout from './shared/Layout';
 import { RequireUser } from './shared/auth';
 import HomePage from './pages/HomePage';
+import SearchPage from './pages/SearchPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import ResetPage from './pages/ResetPage';
@@ -12,17 +13,26 @@ import LecturePage from './pages/courses/LecturePage';
 import BoardsPage from './pages/BoardsPage';
 import NotificationsPage from './pages/NotificationsPage';
 import InfoPage from './pages/InfoPage';
+import TeacherPage from './pages/TeacherPage';
+import { teacherLink } from '../../shared/banner-links.mjs';
 import ManagerPage from './pages/manager/ManagerPage';
+
+function MainPage() {
+    const [params] = useSearchParams();
+    const term = params.get('q')?.trim();
+    return term ? <SearchPage term={term} /> : <HomePage />;
+}
 
 export default function App() {
     return (
         <Layout>
             <Routes>
-                <Route path="/" element={<HomePage />} />
+                <Route path="/" element={<MainPage />} />
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/register" element={<RegisterPage />} />
                 <Route path="/reset" element={<ResetPage />} />
                 <Route path="/info" element={<InfoPage />} />
+                <Route path={teacherLink.to} element={<TeacherPage />} />
                 <Route
                     path="/user"
                     element={

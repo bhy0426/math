@@ -5,14 +5,22 @@ import { useAuth } from './auth';
 import { useAction } from './hooks';
 import { api } from './api';
 import DropdownMenu from './DropdownMenu';
-import mark from '../assets/site/symbol.svg';
-import searchIcon from '../assets/site/search.svg';
+import logo from '../assets/site/jeong-math.jpg';
+import signature from '../assets/site/ding-math.png';
+import SiteSearch from './SiteSearch';
 import PopupNotice from './PopupNotice';
 import { memberLabel } from './memberLabel.mjs';
 import ManagerMenu from '../pages/manager/ManagerMenu';
 import { NotificationMenu } from '../pages/NotificationsPage';
 import { managerNavigation, managerTabPath } from '../pages/manager/navigation';
-import { currentPage, mainNavigation } from './site-navigation';
+import {
+    currentPage,
+    loginHref,
+    mainNavigation,
+    studentNavigation,
+    introLinks,
+    siteName,
+} from './site-navigation';
 
 // 사이트 전체의 배치와 메뉴만 구성한다. 공용 입력/페이지 컴포넌트에서는 이 파일을 참조하지 않는다.
 export default function Layout({ children }) {
@@ -23,18 +31,19 @@ export default function Layout({ children }) {
     const navigate = useNavigate();
     const location = useLocation();
     const [params] = useSearchParams();
-    const page = currentPage(location.pathname);
+    const page = currentPage(location.pathname, location.hash);
     const managing = page.to === '/manager' && user?.canManage;
     const manager = managerNavigation(params.get('tab') || undefined);
     const breadcrumb = managing ? manager.active?.label || page.label : page.breadcrumb;
 
     const home = page.to === '/';
+    const term = home ? params.get('q')?.trim() || '' : '';
     // 좁은 화면에서만 쓰는 메뉴 열림 상태. 넓은 화면에서는 메뉴가 항상 보인다.
     const [menuOpen, setMenuOpen] = useState(false);
 
     useEffect(() => {
         if (!location.hash) window.scrollTo(0, 0);
-    }, [location.pathname, location.hash]);
+    }, [location.pathname, location.hash, home && location.search]);
 
     // 메뉴에서 다른 화면으로 이동하면 메뉴를 닫는다.
     useEffect(() => {
@@ -51,14 +60,8 @@ export default function Layout({ children }) {
         return () => document.removeEventListener('keydown', closeOnEscape);
     }, [menuOpen]);
 
-    function searchCourses(event) {
-        event.preventDefault();
-        const q = event.currentTarget.elements.q.value.trim();
-        navigate(q ? '/courses?q=' + encodeURIComponent(q) : '/courses');
-    }
-
     return (
-        <>
+        <div className={home && !term ? 'site-home' : 'site-subpage'}>
             <header className="site-header">
                 <div className="utility-row">
                     <nav className="account-nav site-wrap" aria-label="계정 메뉴">
@@ -90,7 +93,7 @@ export default function Layout({ children }) {
                             </>
                         ) : (
                             <>
-                                <NavLink to="/login">로그인</NavLink>
+                                <NavLink to={loginHref(term)}>로그인</NavLink>
                                 <NavLink to="/register">회원가입</NavLink>
                             </>
                         )}
@@ -98,9 +101,8 @@ export default function Layout({ children }) {
                 </div>
 
                 <div className="site-wrap brand-row">
-                    <Link className="brand-link" to="/">
-                        <img src={mark} alt="" />
-                        MathSite
+                    <Link className="brand-link" to="/" aria-label={siteName + ' 홈'}>
+                        <img src={logo} alt={siteName} width="1263" height="342" />
                     </Link>
                     {/* 좁은 화면에서만 보이는 메뉴 열기 버튼 (CSS에서 표시 여부를 정한다) */}
                     <button
@@ -113,7 +115,6 @@ export default function Layout({ children }) {
                         <span className="menu-toggle-icon" aria-hidden="true" />
                         {menuOpen ? '닫기' : '메뉴'}
                     </button>
-                    {/* 주요 메뉴와 검색창. 좁은 화면에서는 버튼을 눌렀을 때만 펼친다. */}
                     <div id="site-menu" className={menuOpen ? 'site-menu is-open' : 'site-menu'}>
                         <nav className="site-nav" aria-label="주요 메뉴">
                             {mainNavigation.map((item) =>
@@ -122,9 +123,7 @@ export default function Layout({ children }) {
                                         key={item.to}
                                         label={item.label}
                                         items={item.children}
-                                        activeTo={
-                                            page.to === item.to ? item.to + location.hash : null
-                                        }
+                                        activeTo={page.activeTo}
                                     />
                                 ) : (
                                     <NavLink key={item.to} to={item.to} end={item.to === '/'}>
@@ -133,21 +132,8 @@ export default function Layout({ children }) {
                                 ),
                             )}
                         </nav>
-                        <form className="site-search" role="search" onSubmit={searchCourses}>
-                            <input
-                                key={location.key}
-                                name="q"
-                                type="search"
-                                aria-label="강좌 검색"
-                                placeholder="강좌 검색"
-                                maxLength={160}
-                                defaultValue={page.to === '/courses' ? params.get('q') || '' : ''}
-                            />
-                            <button aria-label="강좌 검색 실행">
-                                <img src={searchIcon} alt="" />
-                            </button>
-                        </form>
                     </div>
+                    <SiteSearch key={location.key + viewer} initialTerm={term} />
                 </div>
                 {(error || action.message) && (
                     <p className="site-wrap" role="status">
@@ -160,10 +146,8 @@ export default function Layout({ children }) {
                 className={`site-wrap site-main${page.sidebar ? ' has-sidebar' : ''}`}
             >
                 {page.sidebar && (
-                    // 학원 관리 화면이 아니면 사이드바는 상단 메뉴와 같은 링크라서,
-                    // 좁은 화면에서는 숨긴다(is-repeat-menu, style.css 참고).
                     <aside className={managing ? 'site-sidebar' : 'site-sidebar is-repeat-menu'}>
-                        <h2 className="sidebar-title">{page.label}</h2>
+                        <h2 className="sidebar-title">{managing ? '학원 관리' : '학습 메뉴'}</h2>
                         <nav className="sidebar-nav" aria-label="관련 메뉴">
                             {managing
                                 ? manager.items.map((tab) => (
@@ -177,7 +161,7 @@ export default function Layout({ children }) {
                                           {tab.label}
                                       </Link>
                                   ))
-                                : mainNavigation.map((item) => (
+                                : studentNavigation.map((item) => (
                                       <NavLink key={item.to} to={item.to} end={item.to === '/'}>
                                           {item.label}
                                       </NavLink>
@@ -187,11 +171,32 @@ export default function Layout({ children }) {
                 )}
                 <div className="site-content">
                     {!home && (
-                        <nav className="site-breadcrumb" aria-label="현재 위치">
-                            <Link to="/">홈</Link>
-                            <span aria-hidden="true">›</span>
-                            <span aria-current="page">{breadcrumb}</span>
-                        </nav>
+                        <div className={page.children ? 'intro-bar' : undefined}>
+                            <nav className="site-breadcrumb" aria-label="현재 위치">
+                                <Link to="/">홈</Link>
+                                <span aria-hidden="true">/</span>
+                                {page.children && (
+                                    <>
+                                        {page.label}
+                                        <span aria-hidden="true">/</span>
+                                    </>
+                                )}
+                                <span aria-current="page">{breadcrumb}</span>
+                            </nav>
+                            {page.children && (
+                                <nav className="intro-nav" aria-label="소개 메뉴">
+                                    {page.children.map(({ to, label }) => (
+                                        <Link
+                                            key={to}
+                                            to={to}
+                                            aria-current={page.activeTo === to ? 'page' : undefined}
+                                        >
+                                            {label}
+                                        </Link>
+                                    ))}
+                                </nav>
+                            )}
+                        </div>
                     )}
                     <EditSlot.Provider value={editSlot}>{children}</EditSlot.Provider>
                 </div>
@@ -199,16 +204,19 @@ export default function Layout({ children }) {
             <footer className="site-footer">
                 <nav className="site-wrap" aria-label="하단 메뉴">
                     <Link to="/" className="footer-brand">
-                        MathSite
+                        <img src={signature} alt="띵수학" width="329" height="168" />
                     </Link>
-                    <Link to="/info">학원 소개</Link>
-                    <Link to="/info#qna">Q&amp;A</Link>
+                    {introLinks.map(({ to, label }) => (
+                        <Link key={to} to={to}>
+                            {label}
+                        </Link>
+                    ))}
                     <Link to="/courses">강좌</Link>
                     <Link to="/boards">공지사항</Link>
-                    <small>© MathSite</small>
+                    <small>© {siteName}</small>
                 </nav>
             </footer>
             {user && <PopupNotice key={'popup:' + viewer} />}
-        </>
+        </div>
     );
 }

@@ -1,4 +1,5 @@
-const { Op, col, fn, where, Transaction } = require('sequelize');
+const { Op, Transaction } = require('sequelize');
+const textFilter = require('../../shared/text-filter');
 const { Board, sequelize } = require('../../models');
 const { listPage, readPageParams } = require('../../shared/list-page');
 const { parseCursor, readPinOrder, pinOrderChanged, nextCursor } = require('./pin-order');
@@ -18,7 +19,7 @@ function afterBoard({ pinned, id }) {
 async function list(query) {
     const search = typeof query.q === 'string' ? query.q.slice(0, 160) : '';
     const filters = [];
-    if (search) filters.push(where(fn('LOCATE', search, col('title')), { [Op.gt]: 0 }));
+    if (search) filters.push(textFilter(search));
     if (query.cursor === undefined)
         return listPage(
             Board,

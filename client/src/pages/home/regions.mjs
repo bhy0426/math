@@ -116,7 +116,8 @@ export function groupShift(group, dx, dy) {
 export function shifted(item, offset) {
     if (!offset) return item;
     const { position: p } = item;
-    return { ...item, position: { ...p, x: p.x + offset.x, y: p.y + offset.y } };
+    const y = p.y + offset.y;
+    return { ...item, position: { ...p, x: p.x + offset.x, y, ...(y < 0 && { overlap: true }) } };
 }
 
 // 숨긴 원본은 겹침 순서를 계산할 때 건너뛴다.

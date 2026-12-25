@@ -77,7 +77,7 @@ export function NotificationMenu() {
 export default function NotificationsPage() {
     const { user } = useAuth();
     return (
-        <Page title="쪽지함">
+        <Page title="쪽지함" slug="inbox" className="page--inbox">
             {user.canManage && (
                 <Link className="compose-link" to={managerTabPath(messageTab)}>
                     {messageTab.label}

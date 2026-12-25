@@ -5,7 +5,7 @@ import {
     maxBanners,
     validSeconds,
 } from '../../../../shared/home-sections.mjs';
-import { uploadPageMedia } from '../../shared/page-editor/media';
+import { uploadPageMedia } from '../../shared/page-media';
 import ImagePicker, { UploadButton } from '../../shared/canvas-editor/ImagePicker';
 import { bannerImages, bannerPhoto } from './Banner';
 import BannerOptions from './BannerOptions';
@@ -18,6 +18,8 @@ function newBanner(image) {
         accent: '',
         text: '',
         kicker: '',
+        button: '강좌 살펴보기',
+        to: '/courses',
     };
 }
 

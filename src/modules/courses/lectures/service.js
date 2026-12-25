@@ -1,4 +1,4 @@
-const titleFilter = require('../title-filter');
+const textFilter = require('../../../shared/text-filter');
 const { Lecture, LectureAccess } = require('../../../models');
 const {
     parseRequiredText,
@@ -18,7 +18,7 @@ const streaming = require('../../streaming/service');
 async function list(courseId, query, user) {
     const course = await getCourse(courseId, user);
     const options = {
-        where: { course_id: course.id, ...titleFilter(query.q) },
+        where: { course_id: course.id, ...textFilter(query.q) },
         order: [
             ['position', 'ASC'],
             ['id', 'ASC'],

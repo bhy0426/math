@@ -114,7 +114,10 @@ export default function BoardsPage() {
                         </button>
                     )}
                     {selected && (
-                        <section>
+                        <section className="board-reading">
+                            <button type="button" className="btn" onClick={reset}>
+                                목록으로
+                            </button>
                             <h3>{selected.title}</h3>
                             <p className="content">{selected.content}</p>
                             {user.canManage && (

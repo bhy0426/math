@@ -72,8 +72,7 @@ export default function BoxTools({
                         <rect x="1.5" y="2.5" width="13" height="11" />
                         <path d="M7 3v10 M7 8h7" />
                     </svg>
-                    프레임
-                    <span aria-hidden="true">{panel === 'frames' ? '▴' : '▾'}</span>
+                    {panel === 'frames' ? '프레임 닫기' : '프레임'}
                 </button>
                 <button type="button" onClick={() => setPanel('library')}>
                     프레임 보관함

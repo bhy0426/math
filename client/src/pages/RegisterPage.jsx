@@ -5,6 +5,7 @@ import { Form, Page } from '../shared/components';
 import MemberFields, { useRegistrationChecks } from '../shared/MemberFields';
 import { useAuth } from '../shared/auth';
 import SocialProviders, { useSocialProviders } from '../shared/SocialProviders';
+import './account.css';
 
 function SocialRegistration({ onRegistered }) {
     const { fieldsReady } = useAuth();
@@ -33,10 +34,14 @@ function SocialRegistration({ onRegistered }) {
                         })
                     }
                 >
-                    <p>{pending.label} 계정 인증이 완료됐습니다. 닉네임을 입력하세요.</p>
+                    <p className="account-note">
+                        {pending.label} 인증을 마쳤습니다. 학원에서 쓸 닉네임을 입력하세요.
+                    </p>
                     <MemberFields checks={checks} />
                     <button className="btn btn-primary">가입 신청</button>
-                    <a href={'/auth/' + pending.key}>다시 인증하기</a>
+                    <a className="account-retry" href={'/auth/' + pending.key}>
+                        다시 인증하기
+                    </a>
                 </Form>
             ) : (
                 <>
@@ -55,18 +60,25 @@ export default function RegisterPage() {
     const [confirmation, setConfirmation] = useState('');
     if (!loading && user) return <Navigate to="/user" replace />;
     return (
-        <Page className="page--form" title="회원가입" slug="register" message={confirmation}>
+        <Page
+            className="page--form account-panel"
+            title="회원가입"
+            slug="register"
+            message={confirmation}
+        >
             {!fieldsReady && <p role="status">회원가입 설정 확인 중…</p>}
             {!confirmation && fieldsReady && (
                 <>
-                    <p>가입 신청이 완료되면 관리자가 승인한 뒤 로그인할 수 있습니다.</p>
+                    <p className="account-note">
+                        관리자가 가입 신청을 승인한 뒤 로그인할 수 있습니다.
+                    </p>
                     <SocialRegistration
                         key={JSON.stringify(providers)}
                         onRegistered={setConfirmation}
                     />
                 </>
             )}
-            <p>
+            <p className="account-links">
                 <Link to="/login">로그인으로</Link>
             </p>
         </Page>

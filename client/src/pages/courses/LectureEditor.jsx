@@ -63,7 +63,7 @@ export default function LectureEditor({ courseId, lecture, streamingEnabled, onC
     }
 
     return (
-        <details>
+        <details className="course-editor">
             <summary>{lecture ? '영상 수정' : '영상 추가'}</summary>
             {lecture && (
                 <p>

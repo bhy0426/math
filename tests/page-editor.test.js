@@ -44,6 +44,25 @@ describe('Gutenberg의 글·사진 저장과 기존 기능 보존', function () 
         assert.equal(regionStyle(reordered[1], 1)['--left'], '8.3%');
     });
 
+    it('새 영역은 확장 배치에서도 본문에 추가하고 하단 여백은 높이에서 뺀다', async () => {
+        const { newPosition } = await import('../client/src/pages/home/free-position.mjs');
+        const grid = document.createElement('div');
+        grid.style.paddingBottom = '80px';
+        grid.getBoundingClientRect = () => ({ height: 580 });
+        document.body.append(grid);
+        try {
+            const expected = { x: 0, y: 536, width: 10000, zone: 'main' };
+            for (const flags of [{}, { wide: true }]) {
+                assert.deepEqual(newPosition([{ position: flags }], grid), {
+                    ...expected,
+                    ...flags,
+                });
+            }
+        } finally {
+            grid.remove();
+        }
+    });
+
     it('좁은 화면에서는 넓은 화면의 위→아래 순서로 영역을 쌓는다', async () => {
         const { visualOrder } = await import('../client/src/pages/home/free-position.mjs');
         // 운영 배치처럼 목록에서는 공지가 배너보다 앞이지만 화면에서는 배너가 위에 있다.
@@ -339,11 +358,11 @@ describe('Gutenberg의 글·사진 저장과 기존 기능 보존', function () 
         ]);
     }
 
-    it('여섯 페이지의 기본 틀 3종은 독립적이고 기존 문단을 보존한 채 다시 열린다', async () => {
+    it('페이지별 기본 틀 3종은 독립적이고 기존 문단을 보존한 채 다시 열린다', async () => {
         const { pageBoxes, layouts } =
             await import('../client/src/shared/canvas-editor/presets.mjs');
         const original = content.createContent(paragraph);
-        for (const slug of ['home', 'info', 'courses', 'boards', 'login', 'register']) {
+        for (const slug of ['home', 'info', 'teacher', 'courses', 'boards', 'login', 'register']) {
             for (const kind of Object.keys(layouts)) {
                 const boxes = pageBoxes(slug, kind);
                 assert.equal(boxes.filter((box) => box.kind === 'image').length, 1);
@@ -441,7 +460,7 @@ describe('Gutenberg의 글·사진 저장과 기존 기능 보존', function () 
 
     it('사진 보관함은 JPG와 JPEG를 허용하고 크기 초과·미지원 파일은 전송 전에 거절한다', async () => {
         const { imageUploadSettings, uploadPageMedia } =
-            await import('../client/src/shared/page-editor/media.js');
+            await import('../client/src/shared/page-media.js');
         const { allowedMimeTypes, maxUploadFileSize } = imageUploadSettings;
         assert.equal(allowedMimeTypes.jpg, 'image/jpeg');
         assert.equal(allowedMimeTypes.jpeg, 'image/jpeg');
@@ -454,8 +473,8 @@ describe('Gutenberg의 글·사진 저장과 기존 기능 보존', function () 
     });
 
     it('구텐베르크 기본 사진 블록은 Express 보관함에서 선택한 사진 크기를 조회한다', async function () {
-        const { gutenbergMediaRequest, listPageImages } =
-            await import('../client/src/shared/page-editor/media.js');
+        const { gutenbergMediaRequest } = await import('../client/src/shared/page-editor/media.js');
+        const { listPageImages } = await import('../client/src/shared/page-media.js');
         const originalFetch = global.fetch;
         const requests = [];
         const image = {
@@ -930,6 +949,180 @@ describe('페이지 영역 크기 조절 정렬선', function () {
         assert.deepEqual(
             [min.x, min.y, min.item.position.width, min.item.height],
             [undefined, undefined, 2500, 48],
+        );
+    });
+});
+
+describe('공통 영역 배치와 메인 전용 저장 규칙', function () {
+    it('다른 페이지는 자체 필수 영역을 쓰고 좌표와 너비는 같은 기준으로 검사한다', async () => {
+        const { validateRegionLayout } = await import('../shared/region-layout.mjs');
+        const schema = { requiredIds: ['profile', 'history'] };
+        const profile = { id: 'profile', width: 12, height: 120 };
+        const history = { id: 'history', width: 6, height: 0 };
+        const layout = [history, profile];
+        assert.deepEqual(validateRegionLayout(layout, schema), layout);
+        for (const invalid of [
+            [profile],
+            [history, profile, profile],
+            [history, { ...profile, width: 13 }],
+            [history, { ...profile, position: { x: 0, y: 0, width: 5000 } }],
+            layout.map((item) => ({ ...item, position: { x: 8000, y: 0, width: 5000 } })),
+        ])
+            assert.throws(() => validateRegionLayout(invalid, schema));
+    });
+
+    it('홈과 보관함은 같은 기본 영역과 사본별 독립된 안내 페이지를 요구한다', async () => {
+        const { defaultLayout, defaultSections, validateSections } =
+            await import('../shared/home-sections.mjs');
+        const { validateLibrary } = await import('../shared/editor-library.mjs');
+        const home = (layout) => validateSections({ ...defaultSections, layout }).layout;
+        const preset = (layout) =>
+            validateLibrary({ layouts: [{ name: '기본', layout }], frames: [] }).layouts[0].layout;
+        const copy = {
+            id: 'custom-1',
+            width: 12,
+            height: 0,
+            source: 'intro',
+            data: { page: 'home-' + 'a'.repeat(32) },
+        };
+        const layout = [copy, ...defaultLayout];
+        for (const save of [home, preset]) {
+            assert.deepEqual(save(layout), layout);
+            for (const area of defaultLayout)
+                assert.throws(() => save(layout.filter((item) => item !== area)));
+            const duplicate = { ...copy, id: 'custom-2' };
+            assert.throws(() => save([...layout, duplicate]), /각자 다른 페이지/);
+            // 배치 방식까지 섞여 있어도 종전처럼 사본 오류를 먼저 알린다.
+            const position = { x: 0, y: 0, width: 5000 };
+            assert.throws(() => save([...layout, { ...duplicate, position }]), /각자 다른 페이지/);
+            assert.throws(() => save([...defaultLayout, { ...copy, source: 'profile' }]));
+        }
+    });
+});
+
+describe('메인 편집 구역의 좌표와 경계', function () {
+    let zones, free;
+    before(async () => {
+        zones = await import('../client/src/pages/home/zones.mjs');
+        free = await import('../client/src/pages/home/free-position.mjs');
+    });
+    const page = {
+        width: 1000,
+        origin: 100,
+        span: 800,
+        left: 100,
+        right: 100,
+        header: 120,
+        body: 500,
+        footer: 100,
+    };
+    const position = { x: 1000, y: 25, width: 4000 };
+
+    it('구역이 없던 기존 영역은 기본 폭과 확장 폭에서 각각 저장 당시 격자를 쓴다', () => {
+        const wide = { ...page, origin: 0, span: 1000 };
+        for (const [grid, pos] of [
+            [page, position],
+            [wide, { ...position, wide: true }],
+        ]) {
+            const box = zones.zoneBox(grid, pos);
+            assert.equal(box.width, grid.span);
+            const start = { item: { position: pos }, box, pageWidth: box.width, height: 60 };
+            assert.equal(free.dragFree(start, grid.span / 10, 0).position.x, 2000);
+            assert.equal(free.regionStyle(start.item, 0, grid)['--left'], '10%');
+        }
+    });
+
+    it('겹침을 켜면 같은 화면 위치를 전체 폭 좌표로 바꾸고 끄면 복원한다', () => {
+        const item = { position: { ...position, zone: 'main' } };
+        const next = { position: { ...item.position, overlap: true } };
+        const open = zones.updatePlacement(item, next, page, 60);
+        assert.deepEqual(open.position, { ...next.position, x: 1800, width: 3200 });
+        assert.deepEqual(zones.updatePlacement(open, item, page, 60), item);
+    });
+
+    it('예전 확장 배치는 가로 좌표를 그대로 쓰고 헤더로 옮길 때만 겹침을 기록한다', async () => {
+        const original = { position: { ...position, wide: true } };
+        const box = zones.zoneBox(page, original.position);
+        const moved = free.dragFree(
+            { item: original, box, pageWidth: box.width, height: 60 },
+            0,
+            -80,
+        );
+        assert.deepEqual(moved.position, { ...original.position, y: -55, overlap: true });
+        assert.equal(zones.zoneBox(page, moved.position).width, box.width);
+        const { defaultLayout, validateLayout } = await import('../shared/home-sections.mjs');
+        const saved = validateLayout(
+            defaultLayout.map((r) => ({ ...r, position: moved.position })),
+        );
+        assert.deepEqual(saved[0].position, moved.position);
+    });
+
+    it('드래그와 모서리 조절은 각 구역을 지키고 겹침은 헤더 위부터 푸터 끝까지 허용한다', () => {
+        // 좌표는 각 구역의 시작점을 기준으로 하고 겹침의 y만 본문 위로 올라간다.
+        for (const [zone, left, top, width, minY, bottom] of [
+            ['header', -100, -120, 1000, 0, 120],
+            ['left', -100, 0, 100, 0, 500],
+            ['main', 0, 0, 800, 0, 500],
+            ['right', 800, 0, 100, 0, 500],
+            ['footer', -100, 500, 1000, 0, 100],
+            ['overlap', -100, 0, 1000, -120, 600],
+        ]) {
+            const mode = zone === 'overlap' ? { zone: 'main', overlap: true } : { zone };
+            const item = { position: { ...position, ...mode } };
+            const box = zones.zoneBox(page, item.position);
+            assert.deepEqual(box, { left, top, width, minY, bottom }, zone);
+            const start = { item, box, pageWidth: width, height: 60 };
+            const move = free.dragFree(start, 2000, 2000).position;
+            assert.deepEqual([move.x, move.y], [6000, bottom - 60], zone);
+            const resize = { ...start, resize: true };
+            const nw = free.dragFree({ ...resize, edge: 'nw' }, -2000, -2000);
+            assert.deepEqual([nw.position.x, nw.position.y, nw.height], [0, minY, 85 - minY], zone);
+            const se = free.dragFree({ ...resize, edge: 'se' }, 2000, 2000);
+            assert.deepEqual([se.position.width, se.height], [9000, bottom - 25], zone);
+        }
+    });
+
+    it('위치 잠금은 기준점을, 크기 잠금은 크기를 지키고 안내선은 따로 끈다', () => {
+        const start = (flags) => ({
+            item: { position: { ...position, ...flags } },
+            pageWidth: 1000,
+            height: 60,
+        });
+        const fixed = start({ lockMove: true });
+        assert.equal(free.dragFree(fixed, 10, 10), fixed.item);
+        assert.equal(free.dragFree({ ...fixed, resize: true, edge: 'nw' }, 10, 10), fixed.item);
+        assert.equal(free.dragFree({ ...fixed, resize: true, edge: 'se' }, 10, 10).height, 70);
+        const sized = start({ lockSize: true });
+        assert.equal(free.dragFree({ ...sized, resize: true }, 10, 10), sized.item);
+        assert.equal(free.dragFree(sized, 10, 10).position.x, 1100);
+        const targets = { x: [120], y: [45] };
+        for (const guides of [true, false]) {
+            const result = free.alignRegion({ ...start({ guides }), targets }, 19, 19);
+            assert.deepEqual([result.x, result.y], guides ? [120, 45] : [undefined, undefined]);
+            assert.equal(result.item.position.x, guides ? 1200 : 1190);
+        }
+    });
+
+    it('본문과 사이드를 같이 끌면 먼저 경계에 닿는 쪽까지 같은 픽셀만 이동한다', () => {
+        const grid = { querySelector: () => ({ offsetHeight: 60 }) };
+        const limits = zones.movementLimits(grid, page, [
+            { id: 'courses', position: { ...position, zone: 'main' } },
+            { id: 'boards', position: { ...position, zone: 'right', y: 420 } },
+        ]);
+        // 본문 폭 800px의 6.25%와 사이드 폭 100px의 50%는 모두 50px이다.
+        assert.deepEqual(zones.commonShift(limits, 200, 90), {
+            courses: { x: 625, y: 20 },
+            boards: { x: 5000, y: 20 },
+        });
+    });
+
+    it('모바일은 헤더, 본문과 사이드의 화면 순서, 푸터로 쌓고 원래 인덱스를 보존한다', () => {
+        const layout = ['footer', 'left', 'main', 'header'].map((zone, y) => ({
+            position: { ...position, zone, y },
+        }));
+        assert.deepEqual(
+            free.visualOrder(layout).map(({ index }) => index),
+            [3, 1, 2, 0],
         );
     });
 });

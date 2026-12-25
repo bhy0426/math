@@ -363,7 +363,7 @@ export default function RegionTemplates({ regions = [], onSelect, onClose }) {
                                             target="_blank"
                                             rel="noopener noreferrer"
                                         >
-                                            참고 디자인 · {shown.reference.title} ↗
+                                            참고 디자인 · {shown.reference.title}
                                         </a>
                                         <span>{shown.reference.note}</span>
                                     </div>

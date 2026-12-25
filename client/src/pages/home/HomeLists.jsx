@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { defaultSections } from '../../../../shared/home-sections.mjs';
 import { useResource } from '../../shared/hooks';
+import BookCover from '../../shared/BookCover';
 
 // 비회원에게는 메인 응답에 포함된 공개 소개만 표시한다. 강좌 API 권한은 그대로 유지한다.
 export function CourseList({ canManage, sections, guest, preview }) {
@@ -28,10 +29,7 @@ export function CourseList({ canManage, sections, guest, preview }) {
                         to={guest ? '/login' : `/courses/${course.id}`}
                         aria-label={guest ? course.title + ' · 로그인 후 수강' : undefined}
                     >
-                        <span className="book-cover" aria-hidden="true">
-                            <small>MathSite</small>
-                            <b>{course.title}</b>
-                        </span>
+                        <BookCover title={course.title} index={index} />
                         <span className="course-caption">
                             <small>
                                 {canManage && !course.is_published ? '비공개' : course.teacher}
@@ -56,8 +54,11 @@ export function BoardList({ sections, guest }) {
     if (guest)
         return (
             <>
-                <ListHeading title={sections.boards.title} to="/login" guest />
-                <p className="home-login-note">공지사항은 로그인 후 확인할 수 있습니다.</p>
+                <ListHeading title={sections.boards.title} />
+                <Link className="notice-invite" to="/login">
+                    <strong>수업 소식과 일정</strong>
+                    <span>로그인하고 공지 보기</span>
+                </Link>
             </>
         );
     return (
@@ -68,11 +69,7 @@ export function BoardList({ sections, guest }) {
                 {boards.data?.boards.map((board) => (
                     <Link key={board.id} to={`/boards?boardId=${board.id}`}>
                         <span>{board.title}</span>
-                        {board.is_pinned ? (
-                            <strong>고정</strong>
-                        ) : (
-                            <span aria-hidden="true">→</span>
-                        )}
+                        {board.is_pinned && <strong>고정</strong>}
                     </Link>
                 ))}
                 <ListMessage
@@ -90,10 +87,12 @@ function ListHeading({ title, to, guest }) {
     return (
         <div className="home-list-heading">
             <h2>{title}</h2>
-            <Link to={to} aria-label={title + ' ' + label}>
-                {label}
-                <span aria-hidden="true">{guest ? '→' : '+'}</span>
-            </Link>
+            {to && (
+                <Link to={to} aria-label={title + ' ' + label}>
+                    {label}
+                    {!guest && <span aria-hidden="true">+</span>}
+                </Link>
+            )}
         </div>
     );
 }

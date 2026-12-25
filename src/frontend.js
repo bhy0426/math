@@ -1,6 +1,7 @@
 const express = require('express');
 const path = require('node:path');
 const fs = require('node:fs/promises');
+const { teacherLink } = require('../shared/banner-links.mjs');
 
 const router = express.Router();
 const buildDirectory = path.resolve(__dirname, '../dist/client');
@@ -19,6 +20,7 @@ router.get(
         '/reset',
         '/user',
         '/info',
+        teacherLink.to,
         '/courses',
         '/courses/:courseId',
         '/courses/:courseId/lectures/:lectureId',

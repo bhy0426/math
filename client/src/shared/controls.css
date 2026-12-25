@@ -349,18 +349,6 @@
     margin: 0;
     font-size: var(--font-sm);
 }
-.pagination button:first-child::before,
-.pagination button:last-child::after {
-    content: '';
-    width: 6px;
-    height: 6px;
-    border: solid currentColor;
-    border-width: 0 1.5px 1.5px 0;
-    transform: rotate(-45deg);
-}
-.pagination button:first-child::before {
-    transform: rotate(135deg);
-}
 
 @media (max-width: 680px) {
     .page-content

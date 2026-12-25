@@ -225,7 +225,7 @@ export default [
         type('1주  ·  원인별 문제 분류', 550, 137, 555, 66, 35, '#f6e493'),
         type('2주  ·  같은 유형 다시 풀기', 550, 220, 559, 70, 35, white),
         type('대상   중등 전 학년', 46, 345, 547, 52, 28, white),
-        label('일정 확인  →', 824, 343, 311, 55, '#bde8ff', navy, 27, '/boards'),
+        label('일정 확인', 824, 343, 311, 55, '#bde8ff', navy, 27, '/boards'),
     ),
     template(
         'special',
@@ -242,9 +242,9 @@ export default [
         type('궤도를 그려 보며 타원의 성질을 알아봅니다.', 52, 210, 694, 54, 28, white, regular),
         panel('#e9eaff', 0, 296, 734, 125),
         type('점 찍기', 40, 310, 164, 93, 31, navy, center),
-        type('→', 213, 307, 43, 98, 29, cobalt),
+        type('·', 213, 307, 43, 98, 38, cobalt, center),
         type('곡선 잇기', 272, 310, 181, 93, 31, navy, center),
-        type('→', 474, 307, 43, 98, 29, cobalt),
+        type('·', 474, 307, 43, 98, 38, cobalt, center),
         type('거리 재기', 534, 310, 179, 93, 31, navy, center),
     ),
     template(
@@ -364,7 +364,7 @@ export default [
         label('기하', 484, 329, 219, 56, '#464266'),
         panel('#423a7b', 746, 134, 393, 118),
         type('과목별 맛보기', 774, 149, 345, 83, 37, white),
-        label('강좌 비교 보기  →', 746, 268, 393, 117, '#d3caff', navy, 31, '/courses'),
+        label('강좌 비교 보기', 746, 268, 393, 117, '#d3caff', navy, 31, '/courses'),
     ),
     template(
         'special',
@@ -476,7 +476,7 @@ export default [
         type('기하', 799, 174, 302, 62, 36, ink),
         type('금 19:00', 801, 237, 314, 52, 28, cobalt),
         type('기출을 주제별로 골라 듣는 6주', 52, 329, 780, 66, 32, white),
-        label('반 선택하기  →', 852, 332, 261, 57, white, navy, 24, '/courses'),
+        label('반 선택하기', 852, 332, 261, 57, white, navy, 24, '/courses'),
     ),
     template(
         'special',
@@ -553,7 +553,7 @@ export default [
         type('개념 완성', 279, 142, 552, 116, 78, white),
         art('books', 833, 75, 301, 320),
         label('7월 22일', 57, 301, 219, 63, '#7398e1', navy, 31),
-        type('→', 294, 301, 69, 63, 37, white, center),
+        type('–', 294, 301, 69, 63, 37, white, center),
         label('8월 2일', 382, 301, 216, 63, white, navy, 31),
     ),
     template(

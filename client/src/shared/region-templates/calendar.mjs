@@ -388,7 +388,7 @@ export default [
         panel('#e0f1d5'),
         label('교   탁', 414, 15, 351, 71, pine, white, 30),
         type('수학 교실 자리 배치', 26, 16, 362, 70, 29, ink),
-        type('입구  ↘', 960, 17, 184, 64, 29, ink, center),
+        type('입구', 960, 17, 184, 64, 29, ink, center),
         ...tags(['A1', 'A2', 'B1', 'B2', 'C1', 'C2'], 117, white, pine, 39, 1114, 104),
         label('A3  /  A4', 39, 240, 359, 130, '#ffdaa3', ink, 35),
         label('B3  /  B4', 411, 240, 359, 130, '#bde7ff', ink, 35),

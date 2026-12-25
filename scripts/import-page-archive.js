@@ -8,6 +8,8 @@ const { pageTitles } = require('../src/modules/pages/service');
 const { legacyImageRoot } = require('../src/modules/pages/legacy-media');
 
 const imageSuffix = /\.(?:avif|gif|jpe?g|png|webp)$/i;
+// 초기 보관본에는 이 여섯 페이지만 있었다. 이후 추가한 안내 페이지를 요구하지 않는다.
+const originalPages = ['boards', 'courses', 'home', 'info', 'login', 'register'];
 
 function fileName(value) {
     if (
@@ -30,10 +32,12 @@ function validateSnapshot(snapshot) {
         Array.isArray(snapshot.files)
     )
         throw new Error('지원하는 MathSite 페이지 내보내기 파일이 아닙니다.');
+    const slugs = snapshot.pages.map((page) => page?.slug).sort();
     if (
-        !isDeepStrictEqual(snapshot.pages.map((p) => p.slug).sort(), Object.keys(pageTitles).sort())
+        !isDeepStrictEqual(slugs, originalPages) &&
+        !isDeepStrictEqual(slugs, Object.keys(pageTitles).sort())
     )
-        throw new Error('여섯 페이지를 각각 한 번씩 내보내야 합니다.');
+        throw new Error('기존 여섯 페이지 또는 현재 전체 페이지를 각각 한 번씩 내보내야 합니다.');
     for (const p of snapshot.pages) {
         if (
             !['publish', 'draft', 'private'].includes(p.status) ||

@@ -9,15 +9,18 @@ const nativeFetch = globalThis.fetch;
 const codes = new Map();
 
 // 소셜 로그인 시작 → 공급자 주소로 이동(303)
-async function begin(request, provider, mode = '') {
-    const response = await request('GET', `/auth/${provider}${mode ? '/' + mode : ''}`);
+async function begin(request, provider, mode = '', search = '') {
+    const suffix = search ? '?' + new URLSearchParams({ search }) : '';
+    const response = await request('GET', `/auth/${provider}${mode ? '/' + mode : ''}${suffix}`);
     assert.equal(response.status, 303, response.json?.message);
-    return new URL(response.headers.get('location'));
+    const location = new URL(response.headers.get('location'));
+    assert.equal(location.searchParams.has('search'), false);
+    return location;
 }
 
 // 공급자에서 인증을 마치고 우리 서버 callback으로 돌아온 상황을 만든다.
-async function authorize(request, provider, identity, mode = '') {
-    const location = await begin(request, provider, mode);
+async function authorize(request, provider, identity, mode = '', search = '') {
+    const location = await begin(request, provider, mode, search);
     const code = crypto.randomUUID();
     codes.set(code, { identity, provider });
     return request(
@@ -149,6 +152,13 @@ describe('Social API (/auth/kakao, /auth/google)', () => {
             assert.equal(status.status, 200);
             assert.equal(status.json.loggedIn, true);
             assert.equal(status.json.user.username, 'student');
+        });
+
+        it(`GET /auth/${provider}/callback — 검색에서 시작한 로그인은 같은 검색어로 돌아간다`, async () => {
+            await linkStudent();
+            const q = '정수 & 유리수 + 기출 #1';
+            const response = await authorize(client(), provider, identity, '', q);
+            assert.equal(response.headers.get('location'), '/?' + new URLSearchParams({ q }));
         });
 
         it(`GET /auth/${provider}/recover + POST /auth/reset — 연결 계정 인증 후 비밀번호 재설정`, async () => {

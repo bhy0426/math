@@ -3,6 +3,9 @@ import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from './auth';
 import { usePageContent, PageContent } from './page-content';
+import { siteName } from './site-navigation';
+import { guideContent } from '../../../shared/page-guides.mjs';
+import './page-guides.css';
 const PageEditor = lazy(() => import('./page-editor/PageEditor'));
 
 export function canEditPage(user) {
@@ -69,8 +72,11 @@ export function EditRegion({ as: Tag = 'div', className = '', label, action, chi
 // slug가 있는 화면은 공통 안내 콘텐츠를 사용한다. 학원 업무 화면은 children으로 받는다.
 export function Page({
     title,
+    documentTitle,
     slug,
     fallback,
+    before,
+    editGroup,
     message,
     children,
     className = '',
@@ -79,9 +85,11 @@ export function Page({
 }) {
     const { user } = useAuth();
     const [mode, setMode] = useState(false);
-    const [open, setOpen] = useState(false);
-    const editing = homeEditor ? homeEditor.open : open;
-    const close = homeEditor ? homeEditor.close : () => setOpen(false);
+    // 소개와 Q&A처럼 한 화면에 본문이 둘이어도 저장 대상은 한 곳만 선택한다.
+    const [open, setOpen] = useState(null);
+    const group = editGroup ?? { mode, open, setOpen };
+    const editing = homeEditor ? homeEditor.open : Boolean(slug && group.open === slug);
+    const close = homeEditor ? homeEditor.close : () => group.setOpen(null);
     const [version, setVersion] = useState(0);
     const [notice, setNotice] = useState('');
     const { page, status } = usePageContent(slug, version);
@@ -102,33 +110,54 @@ export function Page({
     }, [hash, key, status]);
     const heading = page?.title || title;
     const canEdit = Boolean(slug && canEditPage(user));
+    const showTools = canEdit && group.mode && !group.open;
+    const guide = guideContent(slug);
     useEffect(() => {
-        if (!homeEditor || slug === 'home') document.title = heading + ' | MathSite';
-    }, [heading]);
+        if (!homeEditor && !editGroup)
+            document.title = (documentTitle || heading) + ' | ' + siteName;
+    }, [heading, documentTitle, homeEditor, editGroup]);
     useEffect(() => {
-        setOpen(false);
+        setOpen(null);
         setMode(false);
         setNotice('');
     }, [slug, canEdit]);
-    const content = page ? (
-        <PageContent html={page.html} />
+    const html = page?.html ?? (status === 'loading' ? '' : guide);
+    const content = html ? (
+        <PageContent html={html} className={slug === 'info' ? 'academy-story' : ''} />
     ) : (
-        ['missing', 'error'].includes(status) && fallback
+        !page && status !== 'loading' && fallback
     );
     return (
-        <article className={`page-layout ${className}`} data-page={slug}>
-            {canEdit && !homeEditor && (
-                <PageEditSwitch active={mode} disabled={editing} onClick={() => setMode(!mode)} />
+        <article
+            className={`page-layout ${className}`}
+            data-page={slug}
+            data-guide={guide ? '' : undefined}
+        >
+            {canEdit && !homeEditor && !editGroup && (
+                <PageEditSwitch active={mode} disabled={!!open} onClick={() => setMode(!mode)} />
             )}
+            {before?.(showTools)}
             <EditRegion
                 className="page-intro"
-                label={canEdit && mode && !editing && '페이지 제목 · 안내 본문'}
+                data-default={
+                    !editing && ((!page && fallback && status !== 'loading') || guide)
+                        ? ''
+                        : undefined
+                }
+                label={
+                    showTools &&
+                    (slug === 'course-detail'
+                        ? '모든 강좌 공통 안내'
+                        : slug === 'lecture'
+                          ? '모든 강의 공통 안내'
+                          : '페이지 제목 · 안내 본문')
+                }
                 action={
                     <AdminEditButton
                         title="페이지 제목과 글·사진·자유 배치 편집"
                         onClick={() => {
                             setNotice('');
-                            setOpen(true);
+                            group.setOpen(slug);
                         }}
                     >
                         영역 편집
@@ -163,14 +192,19 @@ export function Page({
                 ) : (
                     <>
                         <div className="page-heading">
-                            <h2>{heading}</h2>
+                            <h2>{slug === 'course-detail' ? title : heading}</h2>
                         </div>
+                        {slug === 'course-detail' && page?.title && <strong>{page.title}</strong>}
                         <p role="status">{message || notice}</p>
                         {content}
                     </>
                 )}
             </EditRegion>
-            {children && <div className="page-content">{children}</div>}
+            {children && (
+                <div className="page-content">
+                    {typeof children === 'function' ? children(group) : children}
+                </div>
+            )}
         </article>
     );
 }

@@ -44,29 +44,31 @@ async function getCourse(courseId, user) {
     return course;
 }
 
+// 통합 검색과 개별 영상 접근에 같은 공개 상태·시청 기간을 적용한다.
+function studentLectureScope(userId, courseAttributes = []) {
+    return {
+        where: { is_published: true },
+        include: [
+            {
+                model: Course,
+                as: 'course',
+                where: { is_published: true },
+                attributes: courseAttributes,
+            },
+            { model: LectureAccess, as: 'access', where: accessWhere(userId), attributes: [] },
+        ],
+        // 시청 권한은 회원과 강의별로 하나만 존재한다.
+        subQuery: false,
+    };
+}
+
 async function getLecture(courseId, lectureId, user) {
     const course = parsePositiveInteger(courseId);
     const id = parsePositiveInteger(lectureId);
     const scope = { id, course_id: course };
-    if (user.canManage) {
-        const lecture = await Lecture.findOne({ where: scope });
-        if (lecture) return lecture;
-    } else {
-        const lecture = await Lecture.findOne({
-            where: { ...scope, is_published: true },
-            include: [
-                { model: Course, as: 'course', where: { is_published: true }, attributes: [] },
-                {
-                    model: LectureAccess,
-                    as: 'access',
-                    where: accessWhere(user.id),
-                    attributes: [],
-                },
-            ],
-            subQuery: false,
-        });
-        if (lecture) return lecture;
-    }
+    const access = user.canManage ? {} : studentLectureScope(user.id);
+    const lecture = await Lecture.findOne({ ...access, where: { ...scope, ...access.where } });
+    if (lecture) return lecture;
 
     // 조회되지 않은 경우 강좌·강의가 없는지(404), 시청 권한이 없는지(403) 구분한다.
     await getCourse(course, user);
@@ -96,4 +98,11 @@ function publicLecture(lecture) {
     };
 }
 
-module.exports = { accessWhere, accessPeriod, getCourse, getLecture, publicLecture };
+module.exports = {
+    accessWhere,
+    accessPeriod,
+    getCourse,
+    getLecture,
+    publicLecture,
+    studentLectureScope,
+};

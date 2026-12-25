@@ -1,0 +1,173 @@
+/* 계정 화면은 홈의 교재·노트 그림과 공통 입력 컨트롤을 재사용한다. */
+.account-panel {
+    --desk-art: url('../assets/site/ding-note.svg');
+    word-break: keep-all;
+}
+.account-panel.page--login {
+    --desk-art: url('../assets/site/ding-book.svg');
+}
+.account-panel .page-heading {
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+.account-panel .page-heading h2 {
+    font-size: clamp(26px, 3vw, 34px);
+    font-weight: 800;
+    line-height: 1.25;
+    letter-spacing: -0.045em;
+}
+.account-panel .page-intro > [role='status']:not(:empty),
+.account-panel .page-content > [role='status']:not(:empty) {
+    margin: 14px 0 0;
+    padding: 10px 14px;
+    border-left: 3px solid var(--brand);
+    background: var(--accent-soft);
+    color: var(--ink-sub);
+    font-size: var(--font-md);
+}
+.account-panel .page-content > [role='status']:empty {
+    display: none;
+}
+.account-panel .account-note {
+    margin: 0 0 18px;
+    color: var(--muted);
+    line-height: 1.6;
+}
+.account-panel .page-content .field:first-child {
+    margin-top: 0;
+}
+.account-panel .page-content .field input,
+.account-panel .registration-check button {
+    min-height: 46px;
+    font-size: var(--font-lg);
+}
+.account-panel .page-content .btn-primary {
+    width: 100%;
+    min-height: 46px;
+    margin: 8px 0 0;
+    font-size: var(--font-base);
+    font-weight: 700;
+}
+.account-panel .social-actions {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+}
+.account-panel form + .social-actions {
+    margin-top: 20px;
+    border-top: 1px solid var(--light-line);
+    padding-top: 20px;
+}
+.account-panel .social-action {
+    min-height: 46px;
+    font-size: var(--font-base);
+    font-weight: 600;
+}
+.account-panel .account-links {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin: 22px 0 0;
+    font-size: var(--font-md);
+    font-weight: 600;
+    color: var(--ink-sub);
+}
+.account-links a + a {
+    margin-left: 16px;
+    padding-left: 16px;
+    border-left: 1px solid var(--line);
+    line-height: 1.1;
+}
+.account-retry {
+    display: block;
+    margin-top: 12px;
+    text-align: center;
+    font-size: var(--font-md);
+    color: var(--accent);
+}
+
+/* 기본 배경은 별도 장식으로 둬서 편집한 페이지 글과 사진을 덮지 않는다. */
+.page--form.account-panel {
+    max-width: 424px;
+    margin: clamp(20px, 4vw, 56px) auto;
+}
+@media (min-width: 840px) {
+    .page--form.account-panel:not(
+            :has(.page-editor, .edit-region, .page-body :is(figure, .canvas-frame))
+        ) {
+        display: grid;
+        grid-template-columns: minmax(0, 1.13fr) minmax(0, 1fr);
+        grid-template-rows: 1fr auto auto 1fr;
+        column-gap: clamp(40px, 6vw, 84px);
+        max-width: 940px;
+        &::before {
+            content: '';
+            grid-area: 1 / 1 / -1 / 2;
+            min-height: 432px;
+            background: var(--accent-soft) var(--desk-art) 87% center / cover;
+        }
+        > .page-intro {
+            grid-area: 2 / 2;
+        }
+        > .page-content {
+            grid-area: 3 / 2;
+        }
+    }
+    .page--form.account-panel:has(
+            .page-editor,
+            .edit-region,
+            .page-body :is(figure, .canvas-frame)
+        ) {
+        max-width: none;
+        > .page-content {
+            max-width: 424px;
+            margin-inline: auto;
+        }
+    }
+}
+
+.page--account.account-panel {
+    max-width: none;
+}
+.page--account.account-panel .page-content {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 308px), 1fr));
+    gap: clamp(24px, 5vw, 64px);
+    align-items: start;
+    > section {
+        margin: 0;
+    }
+    > form:only-child {
+        max-width: 440px;
+    }
+    h3 {
+        margin: 0 0 18px;
+        font-size: 19px;
+        font-weight: 750;
+    }
+}
+.account-linked {
+    padding: 10px 14px;
+    margin: 0 0 10px;
+    background: var(--accent-soft);
+    color: var(--accent-dark);
+    font-size: var(--font-md);
+    font-weight: 650;
+}
+.page--account.account-panel .page-heading,
+.account-panel .page-intro:has(> .page-body :is(figure, .canvas-frame)) > .page-heading {
+    padding: 32px 40% 32px 4%;
+    background: var(--accent-soft) var(--desk-art) center 45% / cover;
+}
+.account-panel .page-intro > .page-body:not(:empty) {
+    margin-top: 20px;
+}
+@media (max-width: 839px) {
+    .account-panel .page-intro:not(.edit-region) > .page-heading {
+        padding: 28px 35% 28px 5%;
+        background:
+            linear-gradient(90deg, var(--accent-soft) 38%, transparent 68%),
+            var(--accent-soft) var(--desk-art) center / cover;
+    }
+}

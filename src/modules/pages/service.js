@@ -12,6 +12,11 @@ const {
     validateSections,
 } = require('../../../shared/home-sections.mjs');
 const { isPresetImage } = require('../../../shared/banner-layout.mjs');
+const { pageGuides } = require('../../../shared/page-guides.mjs');
+const {
+    defaultTeacherProfile,
+    validateTeacherProfile,
+} = require('../../../shared/teacher-profile.mjs');
 const {
     librarySlug,
     libraryTitle,
@@ -23,6 +28,13 @@ const {
 const sectionsSlug = 'home-sections';
 const sectionsTitle = '메인 영역';
 const settings = {
+    'teacher-profile': {
+        title: '강사 소개',
+        status: 'publish',
+        initial: defaultTeacherProfile,
+        serialize: teacherContent,
+        invalid: '강사 소개의 제목과 공개 상태를 확인하세요.',
+    },
     [sectionsSlug]: {
         title: sectionsTitle,
         status: 'publish',
@@ -41,11 +53,7 @@ const settings = {
 
 const pageTitles = {
     home: 'MathSite',
-    info: '학원 소개 · Q&A',
-    courses: '강좌 목록',
-    boards: '공지사항',
-    login: '로그인',
-    register: '회원가입',
+    ...Object.fromEntries(Object.entries(pageGuides).map(([slug, guide]) => [slug, guide.title])),
 };
 
 async function readHome(viewer) {
@@ -76,6 +84,21 @@ async function requirePageSlug(slug, viewer = { editor: true }) {
 async function publicPage(slug, viewer = {}) {
     await requirePageSlug(slug, viewer);
     if (settings[slug]?.status === 'private') fail(404, '공개된 페이지가 없습니다.');
+    const access = pageGuides[slug]?.access;
+    if (access && !viewer.userId) fail(401, '로그인이 필요합니다.');
+    if (access === 'manager' && !viewer.canManage) fail(403, '관리자 전용 안내입니다.');
+    if (slug === 'teacher-profile') {
+        const page = await Page.findOne({
+            where: { slug, status: 'publish' },
+            attributes: ['content', 'revision'],
+        });
+        return {
+            profile: page
+                ? validateTeacherProfile(JSON.parse(page.content))
+                : defaultTeacherProfile,
+            revision: page?.revision ?? 0,
+        };
+    }
     if (slug === sectionsSlug) {
         const home = await readHome(viewer);
         if (!viewer.userId && viewer.preview) {
@@ -139,6 +162,12 @@ function parseSettings(title, content, validate) {
             error instanceof SyntaxError ? title + '의 저장 형식을 확인하세요.' : error.message,
         );
     }
+}
+
+async function teacherContent(content) {
+    const profile = parseSettings('강사 소개', content, validateTeacherProfile);
+    await validateImages(profile.photos);
+    return JSON.stringify(profile);
 }
 
 async function sectionContent(content, previous) {

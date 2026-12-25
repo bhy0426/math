@@ -11,7 +11,15 @@ import GroupPicker from '../../shared/GroupPicker';
 import { regionName } from './regions.mjs';
 import './region-options.css';
 
-const tabs = ['표시 대상', '시맨틱 태그', '동작 효과'];
+const basicTabs = ['표시 대상', '시맨틱 태그', '동작 효과'];
+const layoutTabs = [...basicTabs, '영역 배치'];
+const zoneLabels = {
+    header: '헤더',
+    left: '왼쪽 사이드',
+    main: '본문',
+    right: '오른쪽 사이드',
+    footer: '푸터',
+};
 const labels = {
     all: '모든 방문자',
     members: '로그인 회원',
@@ -156,10 +164,77 @@ function MotionOptions({ draft, patch, header, setHeader }) {
     );
 }
 
+function PlacementOptions({ position, patch }) {
+    // 구버전의 전체 폭 배치는 소속을 고르기 전까지 기존 좌표를 유지한다.
+    const legacy = !!position.wide && !position.zone;
+    const zone = legacy ? null : (position.zone ?? 'main');
+    const locked = position.lockMove || position.lockSize;
+    const change = (values) => patch({ position: { ...position, ...values } });
+    function chooseZone(next) {
+        if (!locked && next !== zone) change({ zone: next, overlap: false });
+    }
+    function toggle(key, label, checked, disabled = false) {
+        return (
+            <label>
+                <input
+                    type="checkbox"
+                    disabled={disabled}
+                    checked={checked}
+                    onChange={(event) =>
+                        change({
+                            ...(key === 'overlap' && legacy && { zone: 'main' }),
+                            [key]: event.target.checked,
+                        })
+                    }
+                />
+                {label}
+            </label>
+        );
+    }
+    return (
+        <>
+            <fieldset className="region-choices placement-zones">
+                <legend>소속 영역</legend>
+                <div>
+                    {Object.entries(zoneLabels).map(([key, label]) => (
+                        <button
+                            type="button"
+                            key={key}
+                            data-zone={key}
+                            aria-pressed={zone === key}
+                            disabled={locked}
+                            onClick={() => chooseZone(key)}
+                        >
+                            {label}
+                        </button>
+                    ))}
+                </div>
+            </fieldset>
+            <p role="status">
+                {legacy && '기존 자유 배치입니다. '}
+                {locked
+                    ? '소속과 겹침을 바꾸려면 위치 잠금과 크기 잠금을 모두 해제하세요.'
+                    : legacy
+                      ? '소속을 선택하면 해당 구역 안으로 옮깁니다.'
+                      : position.overlap
+                        ? '구역 경계를 넘어 이동할 수 있습니다. 위아래 공간은 상단 배치 설정의 구역 높이에서 조절하세요.'
+                        : '선택한 구역 안에서만 이동하거나 크기를 바꿀 수 있습니다.'}
+            </p>
+            <div className="placement-flags">
+                {toggle('overlap', '다른 영역과 겹치기 허용', position.overlap ?? legacy, locked)}
+                {toggle('guides', '자동 정렬 가이드', position.guides ?? true)}
+                {toggle('lockMove', '위치 잠금', !!position.lockMove)}
+                {toggle('lockSize', '크기 잠금', !!position.lockSize)}
+            </div>
+        </>
+    );
+}
+
 // 변경을 한 번에 기록한다. 취소하면 편집 이력에 남기지 않는다.
-function SettingsDialog({ item, headerScroll, initial, apply, close }) {
+function SettingsDialog({ item, headerScroll, tabs, initial, apply, close }) {
     const dialog = useRef(null);
-    const [tab, setTab] = useState(initial);
+    const [selected, setTab] = useState(initial);
+    const tab = selected < tabs.length ? selected : 0;
     const [draft, setDraft] = useState(item);
     const [header, setHeader] = useState(headerScroll);
     const audience = draft.audience ?? 'all';
@@ -262,6 +337,7 @@ function SettingsDialog({ item, headerScroll, initial, apply, close }) {
                         setHeader={setHeader}
                     />
                 )}
+                {tab === 3 && <PlacementOptions position={draft.position} patch={patch} />}
             </div>
             <div className="region-dialog-foot">
                 <small role="status">
@@ -281,6 +357,14 @@ function SettingsDialog({ item, headerScroll, initial, apply, close }) {
 
 export default function RegionOptions(props) {
     const [initial, open] = useState(null);
+    const [desktop, setDesktop] = useState(() => window.innerWidth > 980);
+    useEffect(() => {
+        const screen = window.matchMedia('(min-width: 981px)');
+        const update = () => setDesktop(screen.matches);
+        screen.addEventListener('change', update);
+        return () => screen.removeEventListener('change', update);
+    }, []);
+    const tabs = desktop && props.item.position ? layoutTabs : basicTabs;
     return (
         <div className="home-tool-group region-options" role="group" aria-label="영역별 설정">
             {tabs.map((name, i) => (
@@ -289,7 +373,7 @@ export default function RegionOptions(props) {
                 </button>
             ))}
             {initial !== null && (
-                <SettingsDialog {...props} initial={initial} close={() => open(null)} />
+                <SettingsDialog {...props} tabs={tabs} initial={initial} close={() => open(null)} />
             )}
         </div>
     );

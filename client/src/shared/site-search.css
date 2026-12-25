@@ -1,0 +1,94 @@
+.site-search {
+    position: relative;
+}
+.site-search:focus-within {
+    border-color: var(--accent);
+}
+.site-search input:focus-visible {
+    outline: none;
+}
+.search-preview {
+    position: absolute;
+    z-index: 2;
+    right: 0;
+    top: 100%;
+    width: min(374px, calc(100vw - 40px));
+    box-sizing: border-box;
+    background: white;
+    border: 1px solid var(--light-line);
+    border-top: 2px solid var(--accent);
+    box-shadow: 0 8px 16px rgb(33 31 28 / 9%);
+    font-size: var(--font-md);
+    line-height: 1.45;
+}
+.search-preview [role='listbox'] {
+    max-height: min(450px, 48dvh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-bottom: 46px;
+}
+.search-preview [role='option'] {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    min-height: 46px;
+    padding: 11px 16px;
+    box-sizing: border-box;
+    border-top: 1px solid var(--light-line);
+    color: var(--ink);
+}
+.search-preview [role='option']:first-child:not(:last-child) {
+    border-top: none;
+}
+.preview-kind {
+    flex: 0 0 48px;
+    color: var(--muted);
+    font-size: var(--font-sm);
+    font-weight: 550;
+}
+.preview-text {
+    min-width: 0;
+}
+.search-preview strong,
+.search-preview small {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.search-preview strong {
+    font-weight: 630;
+}
+.search-preview small {
+    color: var(--muted);
+    font-size: var(--font-sm);
+    margin-top: 3px;
+}
+.search-preview mark {
+    background: none;
+    color: var(--accent);
+    font-weight: 730;
+}
+.search-preview [role='option']:last-child {
+    position: sticky;
+    bottom: 0;
+    background: var(--surface);
+}
+.site-header .search-preview [role='option']:is(:hover, [aria-selected='true']) {
+    background: var(--accent-soft);
+    color: var(--ink);
+    box-shadow: inset 3px 0 var(--brand);
+}
+.preview-note {
+    padding: 15px 16px;
+    color: var(--muted);
+    word-break: keep-all;
+}
+@media (max-width: 860px) {
+    .search-preview {
+        width: 100%;
+    }
+    .site-header .site-search input[type='search'] {
+        font-size: var(--font-lg);
+    }
+}

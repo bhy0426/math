@@ -45,10 +45,6 @@
     border: 1px solid #0763d2;
     border-radius: 50%;
     color: #0763d2;
-    font:
-        18px/1 Arial,
-        sans-serif;
-    letter-spacing: normal;
     cursor: grab;
     touch-action: none;
 }
@@ -206,9 +202,6 @@
     background: #d9eaff;
     border-color: #729fd5;
     color: #004da0;
-}
-.ribbon-group b {
-    font-size: 19px;
 }
 .ribbon-group strong,
 .ribbon-group em,

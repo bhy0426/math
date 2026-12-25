@@ -33,7 +33,7 @@ export default function PagedAccessSelect({
     const visible =
         selected && !items.some((item) => item.id === selected.id) ? [selected, ...items] : items;
     return (
-        <>
+        <div className="access-picker">
             <Field
                 label={label}
                 as="select"
@@ -51,6 +51,6 @@ export default function PagedAccessSelect({
                 ))}
             </Field>
             <Pagination list={list} label={paginationLabel} disabled={disabled} />
-        </>
+        </div>
     );
 }

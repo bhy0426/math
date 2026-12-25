@@ -1,25 +1,33 @@
 import { marks, snapAxis } from '../../shared/alignment.mjs';
 import {
     regionScale,
+    minRegionTop,
     minRegionWidth,
     maxRegionTop,
     maxSectionHeight,
 } from '../../../../shared/home-sections.mjs';
 
+import { bandItem, lastTop, legacyFree, zoneBox } from './zones.mjs';
 const clamp = (n, min, max) => Math.round(Math.max(min, Math.min(max, n)));
 const measure = (pixels, pageWidth) => (pixels / pageWidth) * regionScale;
 export const percent = (value) => (value * 100) / regionScale;
 
 // 가로는 본문 폭의 비율, 세로는 글과 목록의 높이에 맞춰 px 단위로 저장한다.
-export function place(item, patch) {
+export function place(item, patch, box, height = 0) {
     const { x, y, width } = { ...item.position, ...patch };
     const w = clamp(width, minRegionWidth(item.position), regionScale);
+    const movingAcrossBands = legacyFree(item.position) && (y < 0 || Number.isFinite(box?.bottom));
     return {
         ...item,
         position: {
             ...item.position,
+            ...(movingAcrossBands && { overlap: true }),
             x: clamp(x, 0, regionScale - w),
-            y: clamp(y, 0, maxRegionTop),
+            y: clamp(
+                y,
+                box?.minY ?? minRegionTop(item.position),
+                box ? lastTop(box, height) : maxRegionTop,
+            ),
             width: w,
         },
     };
@@ -29,20 +37,34 @@ export function dragFree(start, dx, dy) {
     const { item, pageWidth, resize } = start;
     const { x, y, width } = item.position;
     const shift = measure(dx, pageWidth);
+    if (resize ? item.position.lockSize : item.position.lockMove) return item;
     // 전체 폭을 옆으로 끌면 반대쪽 끝을 본문 안에 붙여 둔다. 세로 드래그의 손떨림은 무시한다.
-    if (!resize && width === regionScale && Math.abs(dx) >= 5) {
-        return place(item, {
-            x: Math.max(0, shift),
-            y: y + dy,
-            width: regionScale - Math.abs(shift),
-        });
+    if (
+        !resize &&
+        !item.position.lockSize &&
+        !item.position.zone &&
+        !item.position.overlap &&
+        width === regionScale &&
+        Math.abs(dx) >= 5
+    ) {
+        return place(
+            item,
+            {
+                x: Math.max(0, shift),
+                y: y + dy,
+                width: regionScale - Math.abs(shift),
+            },
+            start.box,
+            start.height,
+        );
     }
-    if (!resize) return place(item, { x: x + shift, y: y + dy });
+    if (!resize) return place(item, { x: x + shift, y: y + dy }, start.box, start.height);
     return resizeFree(start, dx, dy);
 }
 
 // 반대편 변을 기준으로 크기를 바꾼다. 잠금 시 모서리는 변화가 큰 축을 따른다.
-function resizeFree({ item, pageWidth, height, edge }, dx, dy) {
+function resizeFree({ item, pageWidth, height, edge, box }, dx, dy) {
+    if (item.position.lockSize || (item.position.lockMove && /[nw]/.test(edge ?? ''))) return item;
     const { x, y, width } = item.position;
     const minFreeWidth = minRegionWidth(item.position);
     // 축 정보가 없는 자동 높이 조작은 직접 변을 잡지 않은 경우다.
@@ -56,7 +78,15 @@ function resizeFree({ item, pageWidth, height, edge }, dx, dy) {
     const deltaX = horizontal ? (left ? -dx : dx) : 0;
     const deltaY = vertical ? (top ? -dy : dy) : 0;
     const maxWidth = left ? x + width : regionScale - x;
-    const maxHeight = Math.min(maxSectionHeight, top ? y + height : maxSectionHeight);
+    const maxHeight = Math.max(
+        1,
+        Math.min(
+            maxSectionHeight,
+            top
+                ? y + height - (box?.minY ?? minRegionTop(item.position))
+                : (box?.bottom ?? Infinity) - y,
+        ),
+    );
     let w = width + measure(deltaX, pageWidth);
     let h = height + deltaY;
     if (item.ratio) {
@@ -67,13 +97,18 @@ function resizeFree({ item, pageWidth, height, edge }, dx, dy) {
         h = ((w / regionScale) * pageWidth) / ratio;
     } else {
         w = clamp(w, minFreeWidth, maxWidth);
-        if (vertical) h = clamp(h, 48, maxHeight);
+        if (vertical) h = clamp(h, Math.min(48, maxHeight), maxHeight);
     }
-    const next = place(item, {
-        width: w,
-        x: left ? x + width - w : x,
-        y: top ? y + height - h : y,
-    });
+    const next = place(
+        item,
+        {
+            width: w,
+            x: left ? x + width - w : x,
+            y: top ? y + height - h : y,
+        },
+        box,
+        h,
+    );
     if (!item.ratio && (vertical || (!item.fixed && w !== width))) {
         next.height = clamp(h, 1, maxSectionHeight);
         next.fixed = true;
@@ -109,6 +144,7 @@ export function newPosition(layout, grid) {
         : grid.getBoundingClientRect().height - parseFloat(getComputedStyle(grid).paddingBottom);
     return {
         x: 0,
+        zone: 'main',
         y: clamp(bottom + 36, 0, maxRegionTop),
         width: regionScale,
         ...(layout[0].position.wide && { wide: true }),
@@ -123,19 +159,28 @@ export function visualOrder(layout) {
     const entries = layout.map((item, index) => ({ item, index }));
     if (!layout[0]?.position) return entries; // 자동 정렬 배치는 목록 순서가 곧 화면 순서다
     const top = (entry) => entry.item.position?.y ?? Number.MAX_SAFE_INTEGER;
-    return entries.sort((a, b) => top(a) - top(b) || a.index - b.index);
+    const band = ({ item }) =>
+        item.position?.zone === 'header' ? -1 : item.position?.zone === 'footer' ? 1 : 0;
+    return entries.sort((a, b) => band(a) - band(b) || top(a) - top(b) || a.index - b.index);
 }
 
-export function regionStyle(item, index) {
+export function regionStyle(item, index, page) {
     const style = { '--span': item.width, '--height': item.height + 'px' };
     if (item.ratio) style['--ratio'] = item.ratio.join(' / ');
     if (!item.position) return style;
     const { x, y, width } = item.position;
+    const box = page && zoneBox(page, item.position);
+    const bounded = bandItem(item.position) && box;
+    const top = bounded
+        ? Math.min(y, Math.max(0, box.bottom - Math.min(item.fixed ? item.height : 48, box.bottom)))
+        : Math.max(box?.minY ?? 0, y);
+    const relative = box && (item.position.zone || item.position.overlap);
     return {
         ...style,
-        '--left': percent(x) + '%',
-        '--top': y + 'px',
-        '--width': percent(width) + '%',
+        '--left': relative ? box.left + (box.width * x) / regionScale + 'px' : percent(x) + '%',
+        '--top': top + Math.min(0, box?.top ?? 0) + 'px',
+        '--width': relative ? (box.width * width) / regionScale + 'px' : percent(width) + '%',
+        ...(bounded && { '--available': box.bottom - top + 'px' }),
         '--layer': index + 1,
     };
 }
@@ -158,7 +203,10 @@ export function changeRange(grid, layout) {
     grid.classList.toggle('custom-margins', custom);
     return layout.map((item) => {
         const { x, y, width } = item.position;
-        const next = { ...item, position: { x, y, width, ...(wide && { wide: true }) } };
+        const { wide: unused, ...position } = item.position;
+        const next = { ...item, position: { ...position, ...(wide && { wide: true }) } };
+        if (position.zone || position.overlap || position.lockMove || position.lockSize)
+            return place(next, {});
         return place(next, {
             x: measure(before.left - after.left, after.width) + (x * before.width) / after.width,
             width: (width * before.width) / after.width,
@@ -167,7 +215,7 @@ export function changeRange(grid, layout) {
 }
 
 // 배치를 시작할 때만 DOM을 측정한다. 드래그 중에는 숫자로만 정렬하며 Alt로 잠시 해제한다.
-export function alignmentTargets(grid, node, group) {
+export function alignmentTargets(grid, node, group, box) {
     const page = grid.getBoundingClientRect();
     const x = marks(0, page.width),
         y = [0];
@@ -176,6 +224,12 @@ export function alignmentTargets(grid, node, group) {
         const box = sibling.getBoundingClientRect();
         x.push(...marks(box.left - page.left, box.width));
         y.push(...marks(box.top - page.top, box.height));
+    }
+    if (box) {
+        x.push(...marks(box.left, box.width));
+        y.push(box.top);
+        if (Number.isFinite(box.bottom)) y.push(box.top + box.bottom);
+        return { x: x.map((n) => n - box.left), y: y.map((n) => n - box.top) };
     }
     return { x, y };
 }
@@ -215,7 +269,8 @@ function alignResize(start, dx, dy) {
 }
 
 export function alignRegion(start, dx, dy, skip) {
-    if (skip || !start.targets) return { item: dragFree(start, dx, dy) };
+    if (skip || !start.targets || start.item.position.guides === false)
+        return { item: dragFree(start, dx, dy) };
     if (start.resize) return alignResize(start, dx, dy);
     const { x, y, width } = start.item.position;
     const unit = start.pageWidth / regionScale;
@@ -231,6 +286,13 @@ export function alignRegion(start, dx, dy, skip) {
                   -left,
                   start.pageWidth - left - width * unit,
               );
-    const sy = snapAxis(marks(y, start.height), start.targets.y, dy, 3, -y, maxRegionTop - y);
+    const sy = snapAxis(
+        marks(y, start.height),
+        start.targets.y,
+        dy,
+        3,
+        (start.box?.minY ?? 0) - y,
+        (start.box ? lastTop(start.box, start.height) : maxRegionTop) - y,
+    );
     return { item: dragFree(start, sx.shift, sy.shift), x: sx.guide, y: sy.guide };
 }

@@ -1,3 +1,4 @@
+import { zoneBox, bandItem, commonShift, movementLimits } from './zones.mjs';
 import { createPortal } from 'react-dom';
 import { dragFree, regionStyle, place, alignmentTargets, alignRegion } from './free-position.mjs';
 import { useRef, useState } from 'react';
@@ -8,9 +9,9 @@ import {
 } from '../../../../shared/home-sections.mjs';
 import RatioSettings from './RatioSettings';
 import { AdminEditButton } from '../../shared/components';
+import { CanvasFit } from '../../shared/canvas-editor/CanvasView';
 import {
     copyRegion,
-    groupShift,
     shifted,
     removeRegion,
     moveRegion,
@@ -48,10 +49,16 @@ export function FrameOptions({ item, change }) {
 }
 
 const edges = ['n', 'e', 's', 'w', 'ne', 'nw', 'se', 'sw'];
+function resizeEdges(pos) {
+    if (!pos) return ['se'];
+    if (pos.lockSize) return [];
+    return pos.lockMove ? ['e', 's', 'se'] : edges;
+}
 
 // 영역의 본문과 테두리는 같은 드래그 상태를 공유한다. 버튼과 내부 편집 도구는 제외한다.
 export function HomeRegion({
     layout,
+    page,
     index,
     update,
     edit,
@@ -73,9 +80,13 @@ export function HomeRegion({
     const [moving, setMoving] = useState(null);
     const drag = useRef(null);
     const pointerFocus = useRef(false);
-    const current = moving?.item ?? shifted(item, offset);
+    const current = moving?.item ?? shifted(item, offset?.[item.id]);
+    const sizing = current.ratio ? 'ratio' : current.fixed ? 'fixed' : undefined;
+    const pos = item.position;
+    const box = pos && page ? zoneBox(page, pos) : null;
+    const lockedGroup = group?.some((r) => r.position?.lockMove);
     function moveGroup(delta) {
-        update(layout.map((r) => (group.includes(r) ? shifted(r, delta) : r)));
+        update(layout.map((r) => (group.includes(r) ? shifted(r, delta[r.id]) : r)));
     }
     function move(target) {
         update(moveRegion(layout, index, target));
@@ -95,18 +106,21 @@ export function HomeRegion({
             if (!dir || window.innerWidth <= 980) return;
             event.preventDefault();
             const step = event.shiftKey ? 10 : 1;
-            const pageWidth = event.currentTarget.closest('.home-grid').clientWidth;
+            if (!box || pos.lockMove || lockedGroup) return;
+            const grid = event.currentTarget.closest('.home-grid');
+            const dx = dir[0] * step,
+                dy = dir[1] * step;
             if (group?.length > 1) {
-                moveGroup(
-                    groupShift(
-                        group,
-                        Math.round((dir[0] * step * regionScale) / pageWidth),
-                        dir[1] * step,
-                    ),
-                );
+                moveGroup(commonShift(movementLimits(grid, page, group), dx, dy));
                 return;
             }
-            change(dragFree({ item, pageWidth }, dir[0] * step, dir[1] * step));
+            change(
+                dragFree(
+                    { item, pageWidth: box.width, box, height: event.currentTarget.offsetHeight },
+                    dx,
+                    dy,
+                ),
+            );
             return;
         }
         if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return;
@@ -129,6 +143,14 @@ export function HomeRegion({
         }
         if (!selected || edge) select(item.id);
         if (item.position && window.innerWidth <= 980) return;
+        if (
+            pos &&
+            (!box ||
+                (edge
+                    ? pos.lockSize || (pos.lockMove && /[wn]/.test(edge))
+                    : pos.lockMove || (selected && lockedGroup)))
+        )
+            return;
         const grid = node.parentElement;
         const gap = parseFloat(getComputedStyle(grid).columnGap) || 0;
         node.setPointerCapture(event.pointerId);
@@ -136,12 +158,17 @@ export function HomeRegion({
             id: event.pointerId,
             x: event.pageX,
             y: event.pageY,
-            pageWidth: grid.clientWidth,
+            box,
+            pageWidth: box?.width ?? grid.clientWidth,
+            limits: !edge && group?.length > 1 && box ? movementLimits(grid, page, group) : null,
             item,
             node,
             step: (grid.clientWidth + gap) / 12,
             height: node.querySelector('.region-body').offsetHeight,
-            targets: item.position ? alignmentTargets(grid, node, !edge ? group : undefined) : null,
+            targets:
+                box && pos.guides !== false
+                    ? alignmentTargets(grid, node, !edge ? group : undefined, box)
+                    : null,
             resize: !!edge,
             edge,
         };
@@ -154,13 +181,17 @@ export function HomeRegion({
             const dy = event.pageY - start.y;
             if (!start.next && Math.max(Math.abs(dx), Math.abs(dy)) < 3) return;
             const aligned = alignRegion(start, dx, dy, event.altKey);
-            if (!start.resize && group?.length > 1) {
+            if (start.limits) {
                 const { x, y } = aligned.item.position;
                 const base = start.item.position;
-                const delta = groupShift(group, x - base.x, y - base.y);
+                const delta = commonShift(
+                    start.limits,
+                    ((x - base.x) * start.pageWidth) / regionScale,
+                    y - base.y,
+                );
                 start.delta = delta;
                 showShift(delta);
-                aligned.item = shifted(start.item, delta);
+                aligned.item = shifted(start.item, delta[start.item.id]);
                 if (aligned.item.position.x !== x) aligned.x = undefined;
                 if (aligned.item.position.y !== y) aligned.y = undefined;
             }
@@ -235,14 +266,18 @@ export function HomeRegion({
             data-scroll={animate ? item.scroll : undefined}
             data-effect={animate ? item.effect : undefined}
             data-region={item.id}
+            data-zone={pos?.zone}
+            data-band={bandItem(pos) ? pos.zone : undefined}
+            data-overlap={current.position?.overlap ? '' : undefined}
+            data-locked={pos?.lockMove ? '' : undefined}
             data-source={item.source ?? item.id}
-            data-sizing={current.ratio ? 'ratio' : current.fixed ? 'fixed' : undefined}
+            data-sizing={sizing}
             aria-label={edit || Tag !== 'div' ? name : undefined}
             data-selected={selected ? '' : undefined}
             data-moving={moving ? '' : undefined}
             className={'home-region' + (edit ? ' edit-region' : '') + (opened ? ' opened' : '')}
             style={{
-                ...regionStyle(current, index),
+                ...regionStyle(current, index, page),
                 '--pin-gap': (item.gap ?? 0) + 'px',
                 '--entry-time': (item.duration ?? 500) + 'ms',
             }}
@@ -256,14 +291,14 @@ export function HomeRegion({
                             <i
                                 aria-hidden="true"
                                 className="region-guide vertical"
-                                style={{ left: moving.x }}
+                                style={{ left: moving.x + box.left }}
                             />
                         )}
                         {moving.y != null && (
                             <i
                                 aria-hidden="true"
                                 className="region-guide horizontal"
-                                style={{ top: moving.y }}
+                                style={{ top: moving.y + box.top }}
                             />
                         )}
                     </>,
@@ -281,7 +316,7 @@ export function HomeRegion({
                                     disabled={!index}
                                     onClick={() => move(index - 1)}
                                 >
-                                    ↑
+                                    앞으로
                                 </button>
                                 <button
                                     type="button"
@@ -289,7 +324,7 @@ export function HomeRegion({
                                     disabled={index === layout.length - 1}
                                     onClick={() => move(index + 1)}
                                 >
-                                    ↓
+                                    뒤로
                                 </button>
                                 <button
                                     type="button"
@@ -313,7 +348,7 @@ export function HomeRegion({
                             change={change}
                         />
                     )}
-                    {(item.position ? edges : ['se']).map((edge) => (
+                    {resizeEdges(pos).map((edge) => (
                         <span
                             key={edge}
                             aria-hidden="true"
@@ -324,12 +359,14 @@ export function HomeRegion({
                     ))}
                 </>
             )}
-            {children}
+            <CanvasFit.Provider value={sizing && !opened ? 'contain' : 'width'}>
+                {children}
+            </CanvasFit.Provider>
         </Tag>
     );
 }
 
-export function RegionSettings({ layout, index, update, change, children, sections }) {
+export function RegionSettings({ layout, index, update, change, children, sections, box }) {
     const item = layout[index];
     const name = regionName(item);
     function duplicate() {
@@ -337,7 +374,11 @@ export function RegionSettings({ layout, index, update, change, children, sectio
         if (!id) return;
         const next = [...layout];
         const copy = copyRegion(item, id, sections);
-        next.splice(index + 1, 0, item.position ? place(copy, { y: item.position.y + 32 }) : copy);
+        next.splice(
+            index + 1,
+            0,
+            item.position ? place(copy, { y: item.position.y + 32 }, box, item.height) : copy,
+        );
         update(next);
     }
     return (
@@ -381,9 +422,10 @@ export function RegionSettings({ layout, index, update, change, children, sectio
                     px
                 </label>
             )}
-            <RatioSettings item={item} change={change} />
+            {!item.position?.lockSize && <RatioSettings item={item} change={change} box={box} />}
             <button
                 type="button"
+                disabled={item.position?.lockMove || item.position?.lockSize}
                 onClick={() => {
                     const { fixed, ratio, ...reset } = item;
                     reset.height = 0;

@@ -4,7 +4,6 @@ import CanvasStudio from '../../shared/canvas-editor/CanvasStudio';
 import { listenEditorSave } from '../../shared/editor-keys.mjs';
 import { FrameOptions } from './RegionTools';
 import { replaceRegion } from './regions.mjs';
-import { saveSections } from './HomeTools';
 import useEditingGuard from '../../shared/page-editor/useEditingGuard';
 import BannerStudio from './BannerStudio';
 import BannerFields from './BannerFields';
@@ -18,6 +17,8 @@ export default function SectionEditor({
     label,
     original,
     sections,
+    saving,
+    onSave,
     onChange,
     slide,
     setSlide,
@@ -25,10 +26,9 @@ export default function SectionEditor({
     setPreviewSlide,
     onClose,
 }) {
-    const [saving, setSaving] = useState(false);
     const [uploading, setUploading] = useState(false);
     const [error, setError] = useState('');
-    const changed = JSON.stringify(original.sections) !== JSON.stringify(sections);
+    const changed = JSON.stringify(original) !== JSON.stringify(sections);
     const busy = saving || uploading;
     const empty = item.boxes?.length === 0;
     const saveButton = useRef(null);
@@ -63,14 +63,11 @@ export default function SectionEditor({
     async function save(event) {
         event.preventDefault();
         if (busy || !changed || empty) return;
-        setSaving(true);
         setError('');
         try {
-            onClose(await saveSections(sections, original.revision));
+            await onSave();
         } catch (reason) {
             setError(reason.message);
-        } finally {
-            setSaving(false);
         }
     }
 
@@ -229,7 +226,7 @@ function ShortcutFields({ items, update }) {
                             disabled={!index}
                             onClick={() => move(index, -1)}
                         >
-                            ↑
+                            앞으로
                         </button>
                         <button
                             type="button"
@@ -237,7 +234,7 @@ function ShortcutFields({ items, update }) {
                             disabled={index === items.length - 1}
                             onClick={() => move(index, 1)}
                         >
-                            ↓
+                            뒤로
                         </button>
                     </div>
                 );

@@ -11,7 +11,11 @@ export const defaultShortcuts = [
     { to: '/info#qna', label: '질문과 답변', text: '궁금한 내용 질문하기' },
     { to: '/boards', label: '공지사항', text: '학원 소식과 일정 확인' },
 ];
-export const destinations = defaultShortcuts.map(({ to, label }) => ({ to, label }));
+export const teacherLink = { to: '/info/teacher', label: '강사 소개' };
+export const destinations = [
+    ...defaultShortcuts.map(({ to, label }) => ({ to, label })),
+    teacherLink,
+];
 
 export function shortcutDestination(to) {
     if (!destinations.some((item) => item.to === to))

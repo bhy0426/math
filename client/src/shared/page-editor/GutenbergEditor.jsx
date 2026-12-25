@@ -28,7 +28,8 @@ import { init as button } from '@wordpress/block-library/build-module/button/ind
 import { init as html } from '@wordpress/block-library/build-module/html/index.mjs';
 import { init as missing } from '@wordpress/block-library/build-module/missing/index.mjs';
 import { CONTENT_BLOCKS, previewHtml } from './content.mjs';
-import { gutenbergMediaRequest, imageUploadSettings, listPageImages } from './media';
+import { imageUploadSettings, useImageLibrary } from '../page-media';
+import { gutenbergMediaRequest } from './media';
 import ImageCrop from './ImageCrop';
 import '@wordpress/format-library';
 import '@wordpress/components/build-style/style.css';
@@ -84,25 +85,10 @@ addFilter(
 
 // 기본 사진 블록은 라이브러리 버튼의 동작을 사이트에 맡긴다.
 function ImageLibrary({ onSelect, render }) {
-    const [open, setOpen] = useState(false);
-    const [page, setPage] = useState(1);
-    const [result, setResult] = useState(null);
+    const { page, changePage, loading, images, hasNext, error } = useImageLibrary();
     const [editing, setEditing] = useState(null);
-    useEffect(() => {
-        if (!open) return;
-        const request = new AbortController();
-        listPageImages(page, request.signal).then(
-            (data) => !request.signal.aborted && setResult(data),
-            (error) => !request.signal.aborted && setResult({ error: error.message }),
-        );
-        return () => request.abort();
-    }, [open, page]);
-    function changePage(next) {
-        setResult(null);
-        setPage(next);
-    }
     function select(image) {
-        setOpen(false);
+        changePage(0);
         onSelect(image);
     }
     return (
@@ -111,13 +97,12 @@ function ImageLibrary({ onSelect, render }) {
                 open: () => {
                     changePage(1);
                     setEditing(null);
-                    setOpen(true);
                 },
             })}
-            {open && (
+            {page > 0 && (
                 <Modal
                     title={editing ? '사진 자르기·회전' : '사진 보관함'}
-                    onRequestClose={() => setOpen(false)}
+                    onRequestClose={() => changePage(0)}
                 >
                     {editing ? (
                         <ImageCrop
@@ -127,11 +112,11 @@ function ImageLibrary({ onSelect, render }) {
                         />
                     ) : (
                         <>
-                            {!result && <Spinner />}
-                            {result?.error && <p role="alert">{result.error}</p>}
-                            {result?.images?.length === 0 && <p>선택할 사진이 없습니다.</p>}
+                            {loading && <Spinner />}
+                            {error && <p role="alert">{error}</p>}
+                            {images?.length === 0 && <p>선택할 사진이 없습니다.</p>}
                             <div className="page-image-library">
-                                {result?.images?.map((image) => (
+                                {images?.map((image) => (
                                     <div key={image.id}>
                                         <Button onClick={() => select(image)}>
                                             <img
@@ -151,7 +136,7 @@ function ImageLibrary({ onSelect, render }) {
                             {page > 1 && (
                                 <Button onClick={() => changePage(page - 1)}>이전 사진</Button>
                             )}
-                            {result?.hasNext && (
+                            {hasNext && (
                                 <Button onClick={() => changePage(page + 1)}>다음 사진</Button>
                             )}
                         </>

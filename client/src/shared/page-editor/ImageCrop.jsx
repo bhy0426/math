@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@wordpress/components';
-import { uploadPageMedia } from './media';
+import { uploadPageMedia } from '../page-media';
 
 // 미리보기와 실제 업로드에 같은 좌표와 회전을 적용한다. 원본은 수정하지 않는다.
 function draw(canvas, image, edges, rotation, maxSize = Infinity) {

@@ -1,0 +1,251 @@
+.course-library .section-toolbar {
+    border: none;
+    padding-block: 0 10px;
+    margin-bottom: 14px;
+}
+.course-library .section-toolbar h3,
+.course-introduction h3 {
+    margin: 0;
+    font-size: 20px;
+    letter-spacing: -0.04em;
+}
+.course-library .section-toolbar h3 span {
+    color: var(--accent);
+    margin-left: 4px;
+}
+.course-library .search-form {
+    width: min(375px, 100%);
+    margin: 0 0 0 auto;
+}
+.course-return {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+    color: var(--ink-sub);
+    font-size: 14px;
+    font-weight: 640;
+}
+
+/* 교재 표지와 소개문을 한 묶음으로 배치한다. */
+.course-library .course-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(350px, 100%), 1fr));
+    gap: 22px;
+}
+.course-grid .course-card {
+    display: grid;
+    grid-template-columns: 38% minmax(0, 1fr);
+    gap: 0;
+    padding: 0;
+    border-radius: 0;
+    border-color: var(--light-line);
+    text-decoration: none;
+}
+.course-grid .course-card:hover {
+    border-color: var(--accent);
+    box-shadow: none;
+}
+.course-jacket {
+    display: grid;
+    place-items: center;
+    background: var(--accent-soft);
+    padding: 22px 5px 28px 0;
+}
+.course-grid li:nth-child(5n + 2) .course-jacket {
+    background: #e5f2eb;
+}
+.course-grid li:nth-child(5n + 3) .course-jacket {
+    background: #e8eef9;
+}
+.course-grid li:nth-child(5n + 4) .course-jacket {
+    background: #f6ecf6;
+}
+.course-grid li:nth-child(5n) .course-jacket {
+    background: var(--surface);
+}
+.course-jacket .book-cover {
+    width: min(74%, 116px);
+    transform: rotate(-5deg);
+}
+.course-blurb {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 18px;
+    overflow-wrap: anywhere;
+    word-break: keep-all;
+}
+.course-blurb .course-card-title {
+    font-size: 19px;
+    letter-spacing: -0.035em;
+}
+.course-blurb .course-card-description {
+    margin: 0 0 8px;
+    font-size: 14px;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}
+.course-open {
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 650;
+    white-space: nowrap;
+}
+.course-blurb .course-open {
+    margin-top: auto;
+}
+a:hover .course-open {
+    color: var(--accent);
+}
+
+/* 강좌 단위의 안내와 강의 단위의 영상 목록 */
+.course-library .course-detail-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 34px;
+}
+.course-introduction {
+    display: flex;
+    align-items: flex-start;
+    gap: clamp(20px, 4vw, 44px);
+    background: var(--accent-soft);
+    padding: clamp(20px, 3vw, 36px);
+    color: var(--ink);
+}
+.course-introduction .book-cover {
+    width: clamp(82px, 11vw, 120px);
+}
+.course-introduction p {
+    margin: 9px 0 0;
+    line-height: 1.65;
+}
+.lecture-section .lecture-list {
+    margin-top: 0;
+    border-color: var(--ink);
+}
+.lecture-section .lecture-list > li {
+    padding: 16px 0;
+    border-color: var(--light-line);
+}
+.lecture-section .lecture-list > li > a {
+    gap: clamp(14px, 2vw, 26px);
+    color: var(--ink);
+    text-decoration: none;
+}
+.lecture-caption {
+    flex: 1;
+    min-width: 0;
+}
+.lecture-caption strong {
+    display: block;
+    font-size: 18px;
+    letter-spacing: -0.035em;
+}
+.lecture-list a:hover strong {
+    color: var(--accent);
+}
+.lecture-caption span {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 14px;
+    color: var(--muted);
+}
+.lecture-caption small,
+.lecture-information small {
+    font-size: 14px;
+    font-weight: 680;
+    color: var(--accent);
+    margin-right: 12px;
+}
+.lecture-list .lecture-poster {
+    background: #195148 url('../../assets/site/graph0.svg') 185% 11% / 73% auto no-repeat;
+}
+.lecture-list li:nth-child(even) .lecture-poster {
+    background-color: #2d3348;
+    background-image: url('../../assets/site/graph1.svg');
+}
+.lecture-poster::before {
+    content: '';
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: white;
+    grid-area: 1 / 1;
+}
+.lecture-poster::after {
+    content: '';
+    grid-area: 1 / 1;
+    border: 8px solid transparent;
+    border-left: 12px solid var(--accent);
+    margin-left: 11px;
+}
+.page--lecture .lecture-information {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    margin-block: 14px;
+}
+.lecture-information h3 {
+    margin: 0;
+    font-size: clamp(19px, 2.3vw, 26px);
+    letter-spacing: -0.04em;
+}
+.lecture-information p.lecture-duration {
+    margin: 0;
+}
+.lecture-description {
+    margin: 18px 0 0;
+    padding: 14px 18px;
+    border-left: 3px solid var(--brand);
+    background: var(--surface);
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+/* 등록·수정 시 공통 입력 틀 */
+.course-editor[open] {
+    padding: 18px;
+    background: var(--surface);
+}
+.course-editor .field {
+    margin: 0 0 14px;
+}
+.course-editor .field:not(:has([type='checkbox'])) {
+    display: block;
+}
+.course-editor .field textarea {
+    resize: vertical;
+}
+.course-editor progress {
+    accent-color: var(--accent);
+}
+@media (max-width: 620px) {
+    .course-library .search-form {
+        width: 100%;
+    }
+    .course-grid .course-card {
+        grid-template-columns: 34% minmax(0, 1fr);
+    }
+    .course-blurb {
+        padding: 13px;
+    }
+    .course-blurb .course-card-title,
+    .lecture-caption strong {
+        font-size: 16px;
+    }
+    .course-introduction {
+        display: flow-root;
+    }
+    .course-introduction .book-cover {
+        float: left;
+        margin: 0 20px 12px 0;
+    }
+    .lecture-list .lecture-thumbnail {
+        width: 94px;
+    }
+    .lecture-list .course-open {
+        display: none;
+    }
+}

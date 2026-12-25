@@ -1,119 +1,27 @@
 import EditorLibrary from '../../shared/EditorLibrary';
 import { editorCommand, listenEditorSave } from '../../shared/editor-keys.mjs';
 import { useEffect, useRef, useState } from 'react';
-import { maxCustomSections, maxSideMargin } from '../../../../shared/home-sections.mjs';
+import { maxCustomSections } from '../../../../shared/home-sections.mjs';
 import useEditingGuard from '../../shared/page-editor/useEditingGuard';
-import { api } from '../../shared/api';
-import { regionName, homeRequest, restoreLayout } from './regions.mjs';
+import { regionName, restoreLayout } from './regions.mjs';
 
-// 영역 설정과 순서 변경은 같은 메인 페이지 버전을 사용한다.
-export async function saveSections(sections, revision) {
-    const result = await api('PUT', '/pages/home-sections', homeRequest(sections, revision));
-    return { sections: JSON.parse(result.content), revision: result.revision };
-}
-
-function MarginTools({ margins, grid, apply }) {
-    const [open, setOpen] = useState(false);
-    const [linked, setLinked] = useState(margins?.left === margins?.right);
-    const [initial, setInitial] = useState(0);
-    const values = margins ?? { left: initial, right: initial };
-    function toggle() {
-        if (!open) {
-            setInitial(
-                Math.min(maxSideMargin, Math.round(grid.current.getBoundingClientRect().left)),
-            );
-            setLinked(margins?.left === margins?.right);
-        }
-        setOpen(!open);
-    }
-    function field(key, label) {
-        const value = values[key];
-        return (
-            <label>
-                {label}
-                <input
-                    key={key + value}
-                    type="number"
-                    min="0"
-                    max={maxSideMargin}
-                    defaultValue={value}
-                    onKeyDown={(e) => {
-                        if (e.key === 'Escape') e.currentTarget.value = value;
-                        if (['Enter', 'Escape'].includes(e.key)) e.currentTarget.blur();
-                    }}
-                    onBlur={({ currentTarget: input }) => {
-                        if (!input.value || !input.validity.valid) input.value = value;
-                        const n = input.valueAsNumber;
-                        if (n !== value)
-                            apply(linked ? { left: n, right: n } : { ...values, [key]: n });
-                    }}
-                />{' '}
-                px
-            </label>
-        );
-    }
-    return (
-        <>
-            <button type="button" className="margin-toggle" aria-expanded={open} onClick={toggle}>
-                기본 여백
-            </button>
-            {open && (
-                <div className="margin-fields">
-                    <label>
-                        <input
-                            type="checkbox"
-                            checked={linked}
-                            onChange={(event) => {
-                                const both = event.target.checked;
-                                setLinked(both);
-                                if (both && values.left !== values.right)
-                                    apply({ left: values.left, right: values.left });
-                            }}
-                        />{' '}
-                        좌우 함께
-                    </label>
-                    {field('left', linked ? '양쪽' : '왼쪽')}
-                    {!linked && field('right', '오른쪽')}
-                    <button
-                        type="button"
-                        onClick={() => {
-                            apply(null);
-                            setOpen(false);
-                        }}
-                    >
-                        기본값 복원
-                    </button>
-                </div>
-            )}
-        </>
-    );
-}
-
-export function HomeTools({
-    sections,
-    revision,
-    changed,
+export default function HomeTools({
+    layoutState,
     add,
     addFrame,
-    layout,
     loadLayout,
     preview,
     setPreview,
     revert,
-    saved,
+    onSave,
     saving,
-    setSaving,
-    free,
-    switchLayout,
-    undo,
-    redo,
-    expand,
-    setMargins,
-    grid,
+    layoutOpen,
+    toggleLayout,
     command,
     copied,
     children,
 }) {
+    const { layout, free, margins, changed, switchLayout, undo, redo, expand } = layoutState;
     const [libraryOpen, setLibraryOpen] = useState(false);
     const [error, setError] = useState('');
     useEditingGuard(changed, saving);
@@ -150,19 +58,21 @@ export function HomeTools({
     }
 
     async function save() {
-        if (saving || !changed || grid.current?.querySelector('[data-moving]')) return;
+        if (saving || !changed || document.querySelector('[data-moving]')) return;
         setError('');
-        setSaving(true);
         try {
-            saved(await saveSections(sections, revision));
+            await onSave();
         } catch (reason) {
             setError(reason.message);
-        } finally {
-            setSaving(false);
         }
     }
     return (
-        <div className="home-tools" aria-label="메인 페이지 편집" role="group">
+        <div
+            className="home-tools"
+            aria-label="메인 페이지 편집"
+            role="group"
+            data-free={free && !preview ? '' : undefined}
+        >
             <strong>{preview ? '미리보기' : '페이지 편집'}</strong>
             <span>
                 {changed && !preview && '저장 전 · '}
@@ -184,8 +94,21 @@ export function HomeTools({
                             다시 실행
                         </button>
                     </div>
-                    <div className="home-tool-group" role="group" aria-label="배치 방식">
-                        {free && (
+                    <div
+                        className="home-tool-group layout-tools"
+                        role="group"
+                        aria-label="배치 방식"
+                    >
+                        <button
+                            type="button"
+                            className="margin-toggle"
+                            aria-expanded={layoutOpen}
+                            disabled={saving}
+                            onClick={toggleLayout}
+                        >
+                            배치 설정
+                        </button>
+                        {layoutOpen && free && (
                             <button
                                 type="button"
                                 className="range-toggle"
@@ -193,18 +116,19 @@ export function HomeTools({
                                 onClick={expand}
                                 aria-pressed={!!layout[0].position.wide}
                             >
-                                {layout[0].position.wide ? '기본 폭으로' : '좌우 여백 사용'}
+                                {layout[0].position.wide ? '기본 폭으로' : '배치 폭 확장'}
                             </button>
                         )}
-                        <MarginTools margins={sections.margins} grid={grid} apply={setMargins} />
-                        <button
-                            type="button"
-                            className={free ? 'grid-mode' : 'free-mode'}
-                            onClick={switchLayout}
-                            disabled={saving}
-                        >
-                            {free ? '자동 정렬' : '자유 배치'}
-                        </button>
+                        {layoutOpen && (
+                            <button
+                                type="button"
+                                className={free ? 'grid-mode' : 'free-mode'}
+                                onClick={switchLayout}
+                                disabled={saving}
+                            >
+                                {free ? '자동 정렬' : '자유 배치'}
+                            </button>
+                        )}
                     </div>
                     <div className="home-tool-group" role="group" aria-label="영역 관리">
                         {layout.some((r) => r.hidden) && (
@@ -277,7 +201,7 @@ export function HomeTools({
             {libraryOpen && (
                 <EditorLibrary
                     layout={layout}
-                    margins={sections.margins}
+                    margins={margins}
                     apply={applyTemplate}
                     disabledReason={(entry) =>
                         entry.boxes && !add ? '추가할 수 있는 자유 영역이 없습니다.' : ''

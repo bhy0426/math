@@ -16,8 +16,12 @@ async function getQuestion(questionId, user, options) {
         fail(403, '비공개 질문입니다.');
     return question;
 }
+function questionScope(user) {
+    return user.canManage ? {} : { [Op.or]: [{ is_private: false }, { user_id: user.id }] };
+}
+
 async function list(user, query = {}) {
-    const where = user.canManage ? {} : { [Op.or]: [{ is_private: false }, { user_id: user.id }] };
+    const where = questionScope(user);
     const options = { where, order: [['id', 'DESC']] };
     const result = await listPage(Question, 'questions', query, options, ['id', 'title']);
     // 화면에서 순서 번호를 매길 수 있도록 볼 수 있는 질문의 전체 개수를 함께 보낸다.
@@ -100,4 +104,14 @@ async function removeAnswer(questionId, user) {
     return { message: '답변 삭제 완료' };
 }
 
-module.exports = { list, create, detail, edit, remove, createAnswer, editAnswer, removeAnswer };
+module.exports = {
+    list,
+    create,
+    detail,
+    edit,
+    remove,
+    createAnswer,
+    editAnswer,
+    removeAnswer,
+    questionScope,
+};

@@ -13,7 +13,7 @@ function sizeOf(id) {
 }
 
 // 일반 배치는 콘텐츠 높이가 바뀔 수 있으므로 고정하는 순간의 실제 크기를 읽는다.
-export default function RatioSettings({ item, change }) {
+export default function RatioSettings({ item, change, box }) {
     const [size, setSize] = useState(null);
     const [draft, setDraft] = useState(null);
     const [error, setError] = useState('');
@@ -59,7 +59,14 @@ export default function RatioSettings({ item, change }) {
         const width = axis === 'width';
         change(
             dragFree(
-                { item, ...size, resize: true, edge: width ? 'e' : 's' },
+                {
+                    item,
+                    ...size,
+                    box,
+                    pageWidth: box?.width ?? size.pageWidth,
+                    resize: true,
+                    edge: width ? 'e' : 's',
+                },
                 width ? value - size.width : 0,
                 width ? 0 : value - size.height,
             ),

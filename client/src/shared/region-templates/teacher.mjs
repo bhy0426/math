@@ -325,7 +325,7 @@ export default [
             ink,
             23,
         ),
-        type('나도 질문 남기기  →', 789, 334, 343, 58, 24, blue, { ...right, ...to('/info#qna') }),
+        type('나도 질문 남기기', 789, 334, 343, 58, 24, blue, { ...right, ...to('/info#qna') }),
     ),
     template(
         'teacher',
@@ -532,7 +532,7 @@ export default [
             ink,
             regular,
         ),
-        type('상담 전 궁금한 점 남기기   →', 647, 369, 466, 44, 22, blue, {
+        type('상담 전 궁금한 점 남기기', 647, 369, 466, 44, 22, blue, {
             ...right,
             ...to('/info#qna'),
         }),
@@ -739,17 +739,7 @@ export default [
         type('한 문제 더', 40, 166, 700, 99, 70, '#5de9b6', serif),
         type('막혔던 풀이를 사진이나 글로 정리해 오세요.', 46, 270, 690, 53, 25, white, regular),
         teacher('mentor', 727, 5, 388),
-        label(
-            '질문 게시판에서 먼저 물어보기   →',
-            0,
-            339,
-            1180,
-            82,
-            '#58e9af',
-            ink,
-            28,
-            '/info#qna',
-        ),
+        label('질문 게시판에서 먼저 물어보기', 0, 339, 1180, 82, '#58e9af', ink, 28, '/info#qna'),
     ),
     template(
         'teacher',
@@ -937,7 +927,7 @@ export default [
         teacher('mentor', 823, 89, 320),
         { ...label('한지우   /   함수의 뜻', 445, 258, 347, 61, '#d1b6fc', ink, 25), rotation: -6 },
         { ...label('이도윤   /   기출 해석', 781, 335, 366, 62, '#ffe5b5', ink, 25), rotation: -6 },
-        type('함수 강좌 보기   →', 43, 330, 343, 57, 23, white, to('/courses')),
+        type('함수 강좌 보기', 43, 330, 343, 57, 23, white, to('/courses')),
     ),
     template(
         'teacher',

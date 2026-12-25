@@ -4,6 +4,7 @@ import { api } from '../../shared/api';
 import { useAuth } from '../../shared/auth';
 import { Page } from '../../shared/components';
 import YoutubePlayer from './YoutubePlayer';
+import './courses.css';
 
 // 자체 스트리밍 재생기(hls.js)는 크기가 커서 필요한 강의에서만 불러온다.
 const VideoPlayer = lazy(() => import('../streaming/VideoPlayer'));
@@ -38,13 +39,22 @@ export default function LecturePage() {
         };
     }, [courseId, lectureId, user.id, user.canManage]);
     return (
-        <Page title="강의 시청" className="page--lecture" message={error}>
-            <Link className="back-link" to={`/courses/${courseId}`}>
+        <Page title="강의 시청" slug="lecture" className="page--lecture" message={error}>
+            <Link className="course-return" to={`/courses/${courseId}`}>
                 강좌로 돌아가기
             </Link>
             {result && (
                 <>
-                    <section className="video-stage">
+                    <section className="lecture-information">
+                        <h3>
+                            {result.lecture.position && <small>{result.lecture.position}강</small>}
+                            {result.lecture.title}
+                        </h3>
+                        {duration > 0 && (
+                            <p className="lecture-duration">재생 시간 {durationText(duration)}</p>
+                        )}
+                    </section>
+                    <section className="video-stage" aria-label="강의 영상">
                         {result.format === 'youtube' ? (
                             <YoutubePlayer
                                 key={result.playbackUrl}
@@ -64,13 +74,9 @@ export default function LecturePage() {
                             </Suspense>
                         )}
                     </section>
-                    <section className="lecture-information">
-                        <h3>{result.lecture.title}</h3>
-                        {duration > 0 && (
-                            <p className="lecture-duration">{durationText(duration)}</p>
-                        )}
-                        <p>{result.lecture.description}</p>
-                    </section>
+                    {result.lecture.description && (
+                        <p className="lecture-description">{result.lecture.description}</p>
+                    )}
                 </>
             )}
         </Page>
