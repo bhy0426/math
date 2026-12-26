@@ -44,4 +44,5 @@ jobs:
                   DB_SSL=false
                   EOF
             - run: npm ci
+            - run: npm run build
             - run: npm test
