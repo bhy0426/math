@@ -92,39 +92,25 @@
     max-width: 424px;
     margin: clamp(20px, 4vw, 56px) auto;
 }
-@media (min-width: 840px) {
-    .page--form.account-panel:not(
-            :has(.page-editor, .edit-region, .page-body :is(figure, .canvas-frame))
-        ) {
-        display: grid;
-        grid-template-columns: minmax(0, 1.13fr) minmax(0, 1fr);
-        grid-template-rows: 1fr auto auto 1fr;
-        column-gap: clamp(40px, 6vw, 84px);
+@media (min-width: 981px) {
+    .page--form.account-panel {
         max-width: 940px;
-        &::before {
-            content: '';
-            grid-area: 1 / 1 / -1 / 2;
-            min-height: 432px;
-            background: var(--accent-soft) var(--desk-art) 87% center / cover;
-        }
-        > .page-intro {
-            grid-area: 2 / 2;
-        }
-        > .page-content {
-            grid-area: 3 / 2;
-        }
     }
-    .page--form.account-panel:has(
-            .page-editor,
-            .edit-region,
-            .page-body :is(figure, .canvas-frame)
-        ) {
-        max-width: none;
-        > .page-content {
-            max-width: 424px;
-            margin-inline: auto;
-        }
+    .page--form.account-panel
+        [data-region='intro']
+        .page-intro:not(
+            :has(.page-editor, .edit-region, .page-body :is(figure, .canvas-frame))
+        )::after {
+        content: '';
+        display: block;
+        margin-top: 24px;
+        aspect-ratio: 1.65;
+        background: var(--accent-soft) var(--desk-art) 87% center / cover;
     }
+}
+.page--form.account-panel [data-region='body'] .page-content {
+    max-width: 424px;
+    margin-inline: auto;
 }
 
 .page--account.account-panel {

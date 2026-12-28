@@ -2,7 +2,12 @@ const { randomUUID } = require('node:crypto');
 const { Page, PageImage, sequelize } = require('../../models');
 const { fail, parseRequiredText } = require('../../shared/helpers');
 const { renderPageHtml, validatePageContent } = require('./content');
-const { readHome, validateRegionGroups, coursePreviewLimit } = require('./home-audience');
+const {
+    readHome,
+    visibleSections,
+    validateRegionGroups,
+    coursePreviewLimit,
+} = require('./home-audience');
 const { publicCoursePreview } = require('../courses/service');
 const {
     defaultLayout,
@@ -16,6 +21,7 @@ const {
 const { isPresetImage } = require('../../../shared/banner-layout.mjs');
 const { pageGuides } = require('../../../shared/page-guides.mjs');
 const { pageActions } = require('../../../shared/page-actions.mjs');
+const { globalLayout, pageLayouts } = require('../../../shared/page-layouts.mjs');
 const {
     defaultTeacherProfile,
     validateTeacherProfile,
@@ -45,26 +51,46 @@ const settings = {
         serialize: sectionContent,
         invalid: '메인 영역 설정은 공개 상태로만 저장할 수 있습니다.',
     },
-    [librarySlug]: {
+    [librarySlug]: librarySetting(),
+};
+
+function librarySetting(schema) {
+    return {
         title: libraryTitle,
         status: 'private',
         initial: emptyLibrary,
-        serialize: libraryContent,
+        serialize: (content) => libraryContent(content, schema),
         invalid: '편집 보관함은 정해진 제목과 비공개 상태로만 저장할 수 있습니다.',
-    },
-};
+    };
+}
 
-for (const { slug, title, initial, validate } of Object.values(pageActions)) {
-    settings[slug] = {
+function layoutSetting({ title, initial, validate, access }, kind = '배치') {
+    return {
         title,
         status: 'publish',
-        access: 'manager',
+        access,
         initial,
         responseKey: 'sections',
         validate,
-        serialize: (content) => JSON.stringify(parseSettings(title, content, validate)),
-        invalid: '등록 버튼 설정의 제목과 공개 상태를 확인하세요.',
+        async serialize(content, previous) {
+            const doc = parseSettings(title, content, validate);
+            if (doc.layout) {
+                await validateRegionGroups(doc.layout, previous);
+                await validateImages(doc.layout);
+            }
+            return JSON.stringify(doc);
+        },
+        invalid: kind + ' 설정의 제목과 공개 상태를 확인하세요.',
     };
+}
+
+settings[globalLayout.slug] = layoutSetting(globalLayout);
+for (const config of Object.values(pageLayouts)) {
+    settings[config.slug] = layoutSetting(config);
+    settings[config.library.slug] = librarySetting(config.library.schema);
+}
+for (const action of Object.values(pageActions)) {
+    settings[action.slug] = layoutSetting({ ...action, access: 'manager' }, '등록 버튼');
 }
 
 const pageTitles = {
@@ -99,10 +125,9 @@ async function publicPage(slug, viewer = {}) {
             where: { slug, status: 'publish' },
             attributes: ['content', 'revision'],
         });
+        const doc = page ? setting.validate(JSON.parse(page.content)) : setting.initial;
         return {
-            [setting.responseKey]: page
-                ? setting.validate(JSON.parse(page.content))
-                : setting.initial,
+            [setting.responseKey]: doc.layout ? await visibleSections(doc, viewer) : doc,
             revision: page?.revision ?? 0,
         };
     }
@@ -230,8 +255,8 @@ async function saveIntroCopies(page, current, sections) {
     });
 }
 
-async function libraryContent(content) {
-    const library = parseSettings(libraryTitle, content, validateLibrary);
+async function libraryContent(content, schema) {
+    const library = parseSettings(libraryTitle, content, (value) => validateLibrary(value, schema));
     const regions = library.layouts.flatMap(({ layout }) => layout);
     await validateImages([...regionImages(regions), ...library.frames]);
     return JSON.stringify(library);

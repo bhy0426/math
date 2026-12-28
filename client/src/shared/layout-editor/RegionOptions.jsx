@@ -11,8 +11,6 @@ import { useResource } from '../hooks';
 import GroupPicker from '../GroupPicker';
 import './region-options.css';
 
-const basicTabs = ['표시 대상', '시맨틱 태그', '동작 효과'];
-const layoutTabs = [...basicTabs, '영역 배치'];
 const zoneLabels = {
     header: '헤더',
     left: '왼쪽 사이드',
@@ -237,13 +235,14 @@ function SettingsDialog({ item, headerScroll, tabs, initial, apply, close }) {
     const hint = audienceHints?.[item.source ?? item.id];
     const dialog = useRef(null);
     const [selected, setTab] = useState(initial);
-    const tab = selected < tabs.length ? selected : 0;
+    const tab = tabs[selected] ? selected : tabs.findIndex(Boolean);
     const [draft, setDraft] = useState(item);
     const [header, setHeader] = useState(headerScroll);
     const audience = draft.audience ?? 'all';
-    const groups = useResource(audience === 'groups' ? '/manager/groups' : null);
+    const byGroup = Boolean(tabs[0]) && audience === 'groups';
+    const groups = useResource(byGroup ? '/manager/groups' : null);
     const invalid =
-        audience === 'groups' &&
+        byGroup &&
         (!draft.groupIds?.length ||
             !groups.data ||
             draft.groupIds.some((id) => !groups.data.groups.some((g) => g.id === id)));
@@ -255,7 +254,7 @@ function SettingsDialog({ item, headerScroll, tabs, initial, apply, close }) {
     }, []);
     function submit() {
         const next = { ...draft };
-        if (audience !== 'groups') delete next.groupIds;
+        if (tabs[0] && !byGroup) delete next.groupIds;
         if (next.scroll === 'flow') delete next.gap;
         if (next.effect === 'none') delete next.duration;
         if (JSON.stringify(next) !== JSON.stringify(item) || header !== headerScroll)
@@ -272,16 +271,19 @@ function SettingsDialog({ item, headerScroll, tabs, initial, apply, close }) {
                 </button>
             </div>
             <div className="region-dialog-tabs">
-                {tabs.map((name, i) => (
-                    <button
-                        type="button"
-                        key={name}
-                        aria-pressed={tab === i}
-                        onClick={() => setTab(i)}
-                    >
-                        {name}
-                    </button>
-                ))}
+                {tabs.map(
+                    (name, i) =>
+                        name && (
+                            <button
+                                type="button"
+                                key={name}
+                                aria-pressed={tab === i}
+                                onClick={() => setTab(i)}
+                            >
+                                {name}
+                            </button>
+                        ),
+                )}
             </div>
             <div className="region-dialog-body" key={tab}>
                 {tab === 0 && (
@@ -349,6 +351,7 @@ function SettingsDialog({ item, headerScroll, tabs, initial, apply, close }) {
 }
 
 export default function RegionOptions(props) {
+    const { canRestrict } = useLayoutConfig();
     const [initial, open] = useState(null);
     const [desktop, setDesktop] = useState(() => window.innerWidth > 980);
     useEffect(() => {
@@ -357,14 +360,27 @@ export default function RegionOptions(props) {
         screen.addEventListener('change', update);
         return () => screen.removeEventListener('change', update);
     }, []);
-    const tabs = desktop && props.item.position ? layoutTabs : basicTabs;
+    const tabs = [
+        (!canRestrict || canRestrict(props.item)) && '표시 대상',
+        '시맨틱 태그',
+        '동작 효과',
+        desktop && props.item.position && '영역 배치',
+    ];
     return (
         <div className="home-tool-group region-options" role="group" aria-label="영역별 설정">
-            {tabs.map((name, i) => (
-                <button type="button" key={name} aria-haspopup="dialog" onClick={() => open(i)}>
-                    {i === 0 ? '영역 설정' : name}
-                </button>
-            ))}
+            {tabs.map(
+                (name, i) =>
+                    name && (
+                        <button
+                            type="button"
+                            key={name}
+                            aria-haspopup="dialog"
+                            onClick={() => open(i)}
+                        >
+                            {i === 0 ? '영역 설정' : name}
+                        </button>
+                    ),
+            )}
             {initial !== null && (
                 <SettingsDialog {...props} tabs={tabs} initial={initial} close={() => open(null)} />
             )}

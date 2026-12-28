@@ -68,17 +68,21 @@ function CourseList({ editing, editToggle }) {
             className="course-library"
             slug="courses"
             message={courses.error}
+            regions={{
+                toolbar: (
+                    <div className="section-toolbar">
+                        <ResultsTitle title={search ? '검색 결과' : '전체 강좌'} list={courses} />
+                        <SearchForm
+                            key={search}
+                            label="강좌 검색"
+                            value={search}
+                            onSearch={(q) => setParams(q ? { q } : {})}
+                        />
+                        <ActionSlot name="toolbar">{editToggle}</ActionSlot>
+                    </div>
+                ),
+            }}
         >
-            <div className="section-toolbar">
-                <ResultsTitle title={search ? '검색 결과' : '전체 강좌'} list={courses} />
-                <SearchForm
-                    key={search}
-                    label="강좌 검색"
-                    value={search}
-                    onSearch={(q) => setParams(q ? { q } : {})}
-                />
-                <ActionSlot name="toolbar">{editToggle}</ActionSlot>
-            </div>
             {editing && (
                 <EditRegion label="새 강좌 정보">
                     <CourseEditor />
@@ -186,15 +190,16 @@ function CourseDetail({ courseId, editing, editToggle }) {
             slug="course-detail"
             documentTitle={course.data?.course.title || '강좌 상세'}
             message={course.error || lectures.error || registered}
-        >
-            <div className="section-toolbar">
-                <Link className="course-return" to="/courses">
-                    강좌 목록
-                </Link>
-                <ActionSlot name="toolbar">{course.data && editToggle}</ActionSlot>
-            </div>
-            {course.data && (
-                <div className="course-detail-layout">
+            regions={{
+                toolbar: (
+                    <div className="section-toolbar">
+                        <Link className="course-return" to="/courses">
+                            강좌 목록
+                        </Link>
+                        <ActionSlot name="toolbar">{course.data && editToggle}</ActionSlot>
+                    </div>
+                ),
+                summary: course.data && (
                     <EditRegion
                         as="aside"
                         className="course-summary"
@@ -219,61 +224,57 @@ function CourseDetail({ courseId, editing, editToggle }) {
                             <CourseEditor course={course.data.course} onChange={course.reload} />
                         )}
                     </EditRegion>
-                    <EditRegion
-                        as="section"
-                        className="lecture-section"
-                        label={editing && '강의 영상 · 순서 · 공개 설정'}
-                    >
-                        <div className="section-toolbar">
-                            <ResultsTitle
-                                title={search ? '검색 결과' : '강의 목록'}
-                                list={lectures}
-                            />
-                            <SearchForm label="강의 영상 검색" onSearch={setSearch} />
-                        </div>
-                        <ActionSlot name="content" />
-                        <ul className="lecture-list">
-                            {lectures.data?.lectures.map((lecture) => (
-                                <li key={lecture.id}>
-                                    <Link to={`${base}/lectures/${lecture.id}`}>
-                                        <LectureThumbnail youtubeId={lecture.youtubeId} />
-                                        <span className="lecture-caption">
-                                            {lecture.position && (
-                                                <small>{lecture.position}강</small>
-                                            )}
-                                            <strong>{lecture.title}</strong>
-                                            {lecture.description && (
-                                                <span>{lecture.description}</span>
-                                            )}
-                                        </span>
-                                        <span className="course-open" aria-hidden="true">
-                                            강의 보기
-                                        </span>
-                                    </Link>
-                                    {editing && (
-                                        <LectureEditor
-                                            courseId={courseId}
-                                            lecture={lecture}
-                                            streamingEnabled={lectures.data.streamingEnabled}
-                                            onChange={lectures.reload}
-                                        />
-                                    )}
-                                </li>
-                            ))}
-                        </ul>
-                        <Pagination list={lectures} />
-                        {lectures.data?.lectures.length === 0 && (
-                            <p>{search ? '검색 결과가 없습니다.' : '표시할 강의가 없습니다.'}</p>
-                        )}
-                        {editing && lectures.data && (
-                            <LectureEditor
-                                courseId={courseId}
-                                streamingEnabled={lectures.data.streamingEnabled}
-                                onChange={lectures.reload}
-                            />
-                        )}
-                    </EditRegion>
-                </div>
+                ),
+            }}
+        >
+            {course.data && (
+                <EditRegion
+                    as="section"
+                    className="lecture-section"
+                    label={editing && '강의 영상 · 순서 · 공개 설정'}
+                >
+                    <div className="section-toolbar">
+                        <ResultsTitle title={search ? '검색 결과' : '강의 목록'} list={lectures} />
+                        <SearchForm label="강의 영상 검색" onSearch={setSearch} />
+                    </div>
+                    <ActionSlot name="content" />
+                    <ul className="lecture-list">
+                        {lectures.data?.lectures.map((lecture) => (
+                            <li key={lecture.id}>
+                                <Link to={`${base}/lectures/${lecture.id}`}>
+                                    <LectureThumbnail youtubeId={lecture.youtubeId} />
+                                    <span className="lecture-caption">
+                                        {lecture.position && <small>{lecture.position}강</small>}
+                                        <strong>{lecture.title}</strong>
+                                        {lecture.description && <span>{lecture.description}</span>}
+                                    </span>
+                                    <span className="course-open" aria-hidden="true">
+                                        강의 보기
+                                    </span>
+                                </Link>
+                                {editing && (
+                                    <LectureEditor
+                                        courseId={courseId}
+                                        lecture={lecture}
+                                        streamingEnabled={lectures.data.streamingEnabled}
+                                        onChange={lectures.reload}
+                                    />
+                                )}
+                            </li>
+                        ))}
+                    </ul>
+                    <Pagination list={lectures} />
+                    {lectures.data?.lectures.length === 0 && (
+                        <p>{search ? '검색 결과가 없습니다.' : '표시할 강의가 없습니다.'}</p>
+                    )}
+                    {editing && lectures.data && (
+                        <LectureEditor
+                            courseId={courseId}
+                            streamingEnabled={lectures.data.streamingEnabled}
+                            onChange={lectures.reload}
+                        />
+                    )}
+                </EditRegion>
             )}
         </ActionPage>
     );

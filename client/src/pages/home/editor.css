@@ -1,44 +1,9 @@
-/* 영역별 편집 표시와 저장 도구 */
-.home .section-editor button,
-.home .upload-option {
-    margin: 0;
-    border: 1px solid #bfcddd;
-    background: #fff;
-    color: #183957;
-    line-height: 1.4;
-    padding: 7px 12px;
-    font-size: 14px;
-    font-weight: 560;
-    white-space: nowrap;
-}
-.home .section-editor button:hover:not(:disabled),
-.home .upload-option:hover {
-    color: var(--accent);
-    border-color: var(--accent);
-    background: #f0f7ff;
-}
-.home .section-editor {
-    border: 1px solid #c8d5e3;
-    border-top: 3px solid var(--tool-ink);
-    background: #f6f9fc;
-    margin: 0;
-    padding: 18px 22px;
-    color: var(--ink);
-    font-size: 14px;
-}
-.home .editor-caption,
 .home .banner-order,
-.home .editor-actions,
 .home .shortcut-options > div {
     display: flex;
     align-items: center;
     gap: 8px;
     flex-wrap: wrap;
-}
-.home .editor-caption {
-    gap: 14px;
-    color: #586a7f;
-    margin-bottom: 16px;
 }
 .home .banner-order,
 .home .image-picker {
@@ -52,34 +17,6 @@
 .home .image-picker small {
     font-size: 13px;
     color: #53677d;
-}
-.home .section-editor button[aria-pressed='true'],
-.home .section-editor button[type='submit'] {
-    background: var(--tool-ink);
-    color: white;
-    border-color: var(--tool-ink);
-}
-.home .section-editor button:not(:disabled)[type='submit']:hover {
-    background: var(--tool-mark);
-    color: var(--tool-ink);
-}
-.home .section-editor button:disabled {
-    opacity: 0.45;
-}
-.home .section-editor label {
-    margin: 0;
-}
-.home .section-editor input:not([type='checkbox']),
-.home .section-editor select {
-    display: block;
-    width: 100%;
-    padding: 8px;
-    margin: 4px 0 0;
-    line-height: 1.5;
-    background: #fff;
-}
-.home .section-editor input[type='checkbox'] {
-    vertical-align: middle;
 }
 .home .list-options {
     display: grid;
@@ -100,23 +37,7 @@
 .shortcut-options label:nth-child(3) {
     flex: 2;
 }
-.home .section-editor [role='alert'] {
-    color: #ad2020;
-    margin-top: 10px;
-}
-.home .editor-actions {
-    justify-content: flex-end;
-    margin-top: 16px;
-    border-top: 1px solid #d6dfeb;
-    padding-top: 14px;
-}
-.home .editor-actions button {
-    min-width: 78px;
-}
 @media (max-width: 780px) {
-    .home .section-editor {
-        padding: 12px;
-    }
     .home .shortcut-options > div {
         display: grid;
         grid-template-columns: 20px 1fr auto auto;

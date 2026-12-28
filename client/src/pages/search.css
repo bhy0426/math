@@ -9,7 +9,7 @@
         max-width: none;
     }
 }
-.site-results > header,
+.site-results .search-heading,
 .search-group-heading,
 .search-invite,
 .search-rows a {
@@ -18,7 +18,7 @@
     justify-content: space-between;
     gap: 14px;
 }
-.site-results > header {
+.site-results .search-heading {
     padding: 28px 0 18px;
 }
 .site-results h1,
@@ -42,7 +42,7 @@
     color: var(--accent-dark);
     font-weight: 700;
 }
-.site-results > header a,
+.site-results .search-heading a,
 .search-group-heading a {
     font-size: var(--font-md);
     color: var(--muted);
@@ -156,7 +156,7 @@
     margin-top: 20px;
 }
 @media (max-width: 540px) {
-    .site-results > header {
+    .site-results .search-heading {
         padding-top: 0;
     }
     .search-kinds {

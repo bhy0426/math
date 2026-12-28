@@ -50,7 +50,6 @@ function ManagedPage({ page, user, registration, onActivate, actionLabel, disabl
     const config = useLayoutConfig();
     const { current, error, reload, saving, saveSections, review } = useLayoutDocument(user);
     const [mode, setMode] = useState(false);
-    const [open, setOpen] = useState(null);
     const [form, setForm] = useState(false);
     const [draft, setDraft] = useState(null);
     const [target, setTarget] = useState(null);
@@ -59,7 +58,7 @@ function ManagedPage({ page, user, registration, onActivate, actionLabel, disabl
         setMessage('');
         setDraft(previous);
     });
-    const editing = canEditPage(user) && mode && !open;
+    const editing = canEditPage(user) && mode;
     const base = current?.sections ?? config.initial;
     const button = (draft ?? base).button;
     const changed = JSON.stringify(button) !== JSON.stringify(base.button);
@@ -82,6 +81,7 @@ function ManagedPage({ page, user, registration, onActivate, actionLabel, disabl
         if (changed && !window.confirm('저장하지 않은 버튼 배치를 취소할까요?')) return;
         reset();
         setMode(!mode);
+        return true;
     }
 
     async function save() {
@@ -96,18 +96,10 @@ function ManagedPage({ page, user, registration, onActivate, actionLabel, disabl
         }
     }
 
-    function editContent(slug) {
-        if (slug && (saving || changed)) {
-            setMessage('먼저 버튼 배치를 저장하거나 변경을 취소해 주세요.');
-            return;
-        }
-        setOpen(slug);
-    }
-
-    const group = { mode, open, setOpen: editContent, toggle, saving, disabledReason };
     // 강좌·영상은 등록 창을 열고, 공지·답변은 기존 입력 폼으로 이동한다.
     const activate = onActivate ?? (registration && (() => setForm(true)));
     const placement = {
+        slots: config.slots,
         mode,
         editing: editing && Boolean(current),
         button,
@@ -121,32 +113,27 @@ function ManagedPage({ page, user, registration, onActivate, actionLabel, disabl
     };
     const tools = editing && (
         <ActionTools
+            back={toggle}
             {...{ button, changed, history, update, reset, save, saving, message }}
             ready={!!current}
             error={error}
             reload={reload}
         />
     );
-    // 소개 안의 Q&A처럼 본문 일부만 배치 대상인 경우 화면이 경계 위치를 정한다.
-    const renderContent = typeof page.children === 'function';
+    const controls = {
+        active: mode,
+        heading: Boolean(page.headingAction),
+        toggle,
+        disabledReason: disabledReason || (saving ? '배치를 저장하는 중입니다.' : ''),
+        panel: <LayoutConfig.Provider value={config}>{tools}</LayoutConfig.Provider>,
+        top: <ActionSlot name="top" />,
+        bottom: <ActionSlot name="bottom" />,
+        toolbar: <ActionSlot name="toolbar" />,
+    };
     return (
         <Placement.Provider value={placement}>
-            <Page
-                {...page}
-                editGroup={group}
-                before={() => (
-                    <>
-                        {tools}
-                        {!renderContent && <ActionSlot name="top" />}
-                    </>
-                )}
-            >
-                {renderContent
-                    ? page.children({ mode, open, setOpen: editContent })
-                    : page.children}
-                {!renderContent && <ActionSlot name="bottom" />}
-                {form && registration?.(() => setForm(false))}
-            </Page>
+            <Page {...page} actions={controls} />
+            {form && registration?.(() => setForm(false))}
             {review && <SaveReview review={review} />}
         </Placement.Provider>
     );
@@ -182,7 +169,6 @@ export function ActionSlot({ name, children }) {
 }
 
 function ActionPosition({ name, placement }) {
-    const config = useLayoutConfig();
     const { editing, button, target, setTarget, update, saving, register, label, dialog } =
         placement;
     const here = button?.slot === name;
@@ -196,7 +182,7 @@ function ActionPosition({ name, placement }) {
         const row = document
             .elementFromPoint(event.clientX, event.clientY)
             ?.closest('[data-action-slot]');
-        if (!row || !node.closest('article').contains(row)) return setTarget(null);
+        if (!row || !node.closest('.layout-page')?.contains(row)) return setTarget(null);
         const box = row.getBoundingClientRect();
         const slot = row.dataset.actionSlot;
         const position = Math.round(
@@ -234,7 +220,7 @@ function ActionPosition({ name, placement }) {
             data-editing={editing || undefined}
             data-target={hover || undefined}
         >
-            {editing && !here && !hover && <span>{config.slots[name]}</span>}
+            {editing && !here && !hover && <span>{placement.slots[name]}</span>}
             {here && (
                 <button
                     type="button"

@@ -6,6 +6,40 @@ describe('페이지별 배치 규칙과 저장 대상 분리', function () {
     const layout = ['guide', 'lessons'].map((id) => ({ id, width: 12, height: 0 }));
     const schema = { requiredIds: ['guide', 'lessons'] };
 
+    it('하위 페이지는 배치와 보관함에서 같은 필수 영역·표시 대상 규칙을 지킨다', async () => {
+        const { pageLayouts } = await import('../shared/page-layouts.mjs');
+        const { validateLibrary } = await import('../shared/editor-library.mjs');
+        const slugs = new Set();
+        for (const page of Object.values(pageLayouts)) {
+            const { initial, defaultLayout, library, required, validate } = page;
+            for (const slug of [page.slug, library.slug]) {
+                assert.ok(slug.length <= 40 && !slugs.has(slug), slug);
+                slugs.add(slug);
+            }
+            assert.deepEqual(validate(initial), initial);
+            assert.throws(() => validate({ layout: defaultLayout.slice(1) }));
+            assert.throws(() => validate({ layout: [...defaultLayout, defaultLayout[0]] }));
+            for (const item of defaultLayout) {
+                const change = (patch) =>
+                    defaultLayout.map((r) => (r === item ? { ...r, ...patch } : r));
+                const hidden = change({ hidden: true });
+                const check = (layout) =>
+                    validateLibrary(
+                        { layouts: [{ name: '기본', layout }], frames: [] },
+                        library.schema,
+                    );
+                assert.throws(() => validate({ layout: change({ audience: 'members' }) }));
+                if (required.includes(item.id)) {
+                    assert.throws(() => validate({ layout: hidden }));
+                    assert.throws(() => check(hidden));
+                } else {
+                    assert.deepEqual(validate({ layout: hidden }).layout, hidden);
+                    assert.deepEqual(check(hidden).layouts[0].layout, hidden);
+                }
+            }
+        }
+    });
+
     it('메인의 필수 영역을 요구하지 않고 다른 페이지의 배치는 섞이지 않는다', async () => {
         const { validateLibrary } = await import('../shared/editor-library.mjs');
         const { validateRegionLayout } = await import('../shared/region-layout.mjs');

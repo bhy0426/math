@@ -61,14 +61,14 @@ export function validateMargins(value) {
     return margins;
 }
 
-export function checkKeys(value, example) {
+export function checkKeys(value, example, label = '메인 영역') {
     if (
         !value ||
         typeof value !== 'object' ||
         Array.isArray(value) ||
         Object.keys(value).some((key) => !Object.hasOwn(example, key))
     )
-        throw new Error('메인 영역의 설정 항목을 확인하세요.');
+        throw new Error(label + '의 설정 항목을 확인하세요.');
 }
 
 export function text(value, max, optional = false) {
@@ -123,15 +123,16 @@ function validatePosition(position) {
     return { x, y, width, ...(wide && { wide: true }), ...options };
 }
 
-function regionContent(item, { requiredIds, copyData, label = '영역' }) {
+function regionContent(item, { requiredIds, copyData, validateBase, label = '영역' }) {
     if (requiredIds.includes(item?.id)) {
-        checkKeys(item, defaultKeys);
+        checkKeys(item, defaultKeys, label);
         if (Object.hasOwn(item, 'hidden') && typeof item.hidden !== 'boolean')
             throw new Error('기본 영역의 숨김 설정을 확인하세요.');
+        validateBase?.(item);
         return item.hidden ? { hidden: true } : {};
     }
     if (!customIds.has(item?.id)) throw new Error(`등록되지 않은 ${label}입니다.`);
-    checkKeys(item, customKeys);
+    checkKeys(item, customKeys, label);
     if (Object.hasOwn(item, 'source')) {
         if (!copyData || !requiredIds.includes(item.source) || Object.hasOwn(item, 'boxes'))
             throw new Error('복사본에는 원본인 기본 영역만 지정하세요.');

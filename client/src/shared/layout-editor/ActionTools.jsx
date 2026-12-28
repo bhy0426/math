@@ -4,6 +4,7 @@ import { editorCommand, listenEditorSave } from '../editor-keys.mjs';
 import useEditingGuard from '../page-editor/useEditingGuard';
 
 export default function ActionTools({
+    back,
     button,
     update,
     changed,
@@ -32,7 +33,10 @@ export default function ActionTools({
     });
     return (
         <div className="home-tools action-tools" role="group" aria-label="관리 버튼 배치">
-            <strong>페이지 편집</strong>
+            <strong>관리 버튼 배치</strong>
+            <button type="button" disabled={saving} onClick={back}>
+                영역 배치로 돌아가기
+            </button>
             {!ready ? (
                 <span role="status">
                     {error || '버튼 배치를 불러오는 중…'}{' '}

@@ -99,46 +99,64 @@ export default function SearchPage({ term }) {
     const found = kinds.filter((key) => data?.[key]?.items.length);
     return (
         <div className="site-results">
-            <header>
-                <h1>
-                    <em>‘{term}’</em> 검색 결과
-                </h1>
-                <Link to="/">메인으로</Link>
-            </header>
-            <Page title="검색 도움말" slug="search-guide" documentTitle="통합 검색" />
-            {user && (
-                <nav className="search-kinds" aria-label="검색 범위">
-                    {['all', ...kinds].map((key) => (
-                        <Link
-                            key={key}
-                            to={searchHref(term, key)}
-                            aria-current={key === type ? 'page' : undefined}
-                        >
-                            {categories[key]?.label || '전체'}
-                        </Link>
-                    ))}
-                </nav>
-            )}
-            <IntroMatches links={links} />
-            {error && <p role="alert">{error}</p>}
-            {!data && !error && <ListState loading>검색 중입니다.</ListState>}
-            {data && !links.length && !found.length && (
-                <ListState>
-                    {user
-                        ? '조건에 맞는 검색 결과가 없습니다.'
-                        : '검색어에 맞는 공개 강좌가 없습니다.'}
-                    {page > 1 && <Link to={searchHref(term, type)}> 첫 페이지로</Link>}
-                </ListState>
-            )}
-            {found.map((key) => (
-                <Results key={key} kind={key} rows={data[key]} term={term} all={all} page={page} />
-            ))}
-            {!user && !loading && (
-                <div className="search-invite">
-                    <span>로그인하면 수강 중인 강의와 공지사항, Q&amp;A까지 검색할 수 있어요.</span>
-                    <Link to={loginHref(term)}>로그인</Link>
-                </div>
-            )}
+            <Page
+                title="검색 도움말"
+                slug="search-guide"
+                documentTitle="통합 검색"
+                regions={{
+                    heading: (
+                        <header className="search-heading">
+                            <h1>
+                                <em>‘{term}’</em> 검색 결과
+                            </h1>
+                            <Link to="/">메인으로</Link>
+                        </header>
+                    ),
+                    filters: user && (
+                        <nav className="search-kinds" aria-label="검색 범위">
+                            {['all', ...kinds].map((key) => (
+                                <Link
+                                    key={key}
+                                    to={searchHref(term, key)}
+                                    aria-current={key === type ? 'page' : undefined}
+                                >
+                                    {categories[key]?.label || '전체'}
+                                </Link>
+                            ))}
+                        </nav>
+                    ),
+                }}
+            >
+                <IntroMatches links={links} />
+                {error && <p role="alert">{error}</p>}
+                {!data && !error && <ListState loading>검색 중입니다.</ListState>}
+                {data && !links.length && !found.length && (
+                    <ListState>
+                        {user
+                            ? '조건에 맞는 검색 결과가 없습니다.'
+                            : '검색어에 맞는 공개 강좌가 없습니다.'}
+                        {page > 1 && <Link to={searchHref(term, type)}> 첫 페이지로</Link>}
+                    </ListState>
+                )}
+                {found.map((key) => (
+                    <Results
+                        key={key}
+                        kind={key}
+                        rows={data[key]}
+                        term={term}
+                        all={all}
+                        page={page}
+                    />
+                ))}
+                {!user && !loading && (
+                    <div className="search-invite">
+                        <span>
+                            로그인하면 수강 중인 강의와 공지사항, Q&amp;A까지 검색할 수 있어요.
+                        </span>
+                        <Link to={loginHref(term)}>로그인</Link>
+                    </div>
+                )}
+            </Page>
         </div>
     );
 }

@@ -9,6 +9,7 @@ import {
     maxSectionHeight,
 } from '../../../../shared/region-layout.mjs';
 import RatioSettings from './RatioSettings';
+import { useRegionActions } from './RegionMenu';
 import { AdminEditButton } from '../components';
 import { CanvasFit } from '../canvas-editor/CanvasView';
 import { shifted, removeRegion, moveRegion, nextRegionId, regionSize } from './regions.mjs';
@@ -67,6 +68,7 @@ export function LayoutRegion({
 }) {
     const item = layout[index];
     const { regionName } = useLayoutConfig();
+    const { label } = useRegionActions([item]);
     const Tag = item.tag ?? 'div';
     const name = regionName(item);
 
@@ -329,9 +331,14 @@ export function LayoutRegion({
                                 </button>
                             </>
                         )}
-                        <AdminEditButton onClick={edit} aria-label={name + ' 영역 편집'}>
-                            영역 편집
-                        </AdminEditButton>
+                        {label && (
+                            <AdminEditButton
+                                onClick={edit}
+                                aria-label={label.startsWith(name) ? label : name + ' ' + label}
+                            >
+                                {label}
+                            </AdminEditButton>
+                        )}
                     </div>
                     {settings && !item.position && (
                         <RegionSettings
@@ -363,6 +370,7 @@ export function LayoutRegion({
 export function RegionSettings({ layout, index, update, change, children, sections, box }) {
     const item = layout[index];
     const { regionName, copyRegion } = useLayoutConfig();
+    const allowed = useRegionActions([item]);
     const name = regionName(item);
     function duplicate() {
         const id = nextRegionId(layout);
@@ -431,11 +439,16 @@ export function RegionSettings({ layout, index, update, change, children, sectio
                 전체 폭 · 자동 높이
             </button>
             <>
-                <button type="button" disabled={!nextRegionId(layout)} onClick={duplicate}>
+                <button
+                    type="button"
+                    disabled={!allowed.duplicate || !nextRegionId(layout)}
+                    onClick={duplicate}
+                >
                     복제
                 </button>
                 <button
                     type="button"
+                    disabled={!allowed.delete}
                     onClick={() => {
                         if (window.confirm(name + '을 지울까요? 배치를 저장해야 반영됩니다.'))
                             update(removeRegion(layout, item));

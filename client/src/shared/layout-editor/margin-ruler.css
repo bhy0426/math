@@ -91,8 +91,6 @@
     overflow-x: clip;
     height: 32px;
     position: relative;
-    left: calc(50% - 2px);
-    transform: translateX(-50%);
     background: #c4cbd4;
     box-shadow: 0 1px #8b939d;
     user-select: none;

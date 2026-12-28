@@ -1401,36 +1401,13 @@ dialog[aria-labelledby='popup-title']::backdrop {
     min-height: 164px;
     resize: vertical;
 }
-@media (min-width: 1080px) {
-    .board-layout:has(.board-detail > section) {
-        display: grid;
-        grid-template-columns: 41% minmax(0, 1fr);
-        gap: 28px;
-        align-items: start;
-    }
-    .board-layout .board-detail > section:first-child {
-        margin-top: 0;
-    }
-    /* 질문은 표와 페이지 이동이 별도 요소라 왼편으로 모아 본문 길이에 독립시킨다. */
-    .question-desk {
-        display: flow-root;
-    }
-    .question-desk > :is(.table-scroll, .pagination, .table-scroll + .list-state) {
-        float: left;
-        clear: left;
-        box-sizing: border-box;
-        width: 41%;
-    }
-    .question-desk > :is(.btn, .qna-question, .qna-answer, .qna-form, .edit-form) {
-        margin-left: calc(41% + 28px);
-    }
-    .question-desk > .btn {
-        display: flex;
-        width: fit-content;
-    }
-    .question-desk > .qna-form {
-        margin-top: 0;
-    }
+.board-layout .board-detail > section:first-child,
+.question-desk > .qna-form {
+    margin-top: 0;
+}
+.question-desk > .btn {
+    display: flex;
+    width: fit-content;
 }
 
 /* 최근 쪽지와 쪽지함의 읽음 상태는 같은 표식을 쓴다. */

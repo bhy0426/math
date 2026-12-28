@@ -1,0 +1,94 @@
+/* 영역별 편집 표시와 저장 도구 */
+.region-body .section-editor button,
+.region-body .upload-option {
+    margin: 0;
+    border: 1px solid #bfcddd;
+    background: #fff;
+    color: #183957;
+    line-height: 1.4;
+    padding: 7px 12px;
+    font-size: 14px;
+    font-weight: 560;
+    white-space: nowrap;
+}
+.region-body .section-editor button:hover:not(:disabled),
+.region-body .upload-option:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+    background: #f0f7ff;
+}
+.region-body .section-editor {
+    border: 1px solid #c8d5e3;
+    border-top: 3px solid var(--tool-ink);
+    background: #f6f9fc;
+    margin: 0;
+    padding: 18px 22px;
+    color: var(--ink);
+    font-size: 14px;
+}
+.region-body .editor-caption,
+.region-body .editor-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.region-body .editor-caption {
+    gap: 14px;
+    color: #586a7f;
+    margin-bottom: 16px;
+}
+.region-body .section-editor button[aria-pressed='true'],
+.region-body .section-editor button[type='submit'] {
+    background: var(--tool-ink);
+    color: white;
+    border-color: var(--tool-ink);
+}
+.region-body .section-editor button:not(:disabled)[type='submit']:hover {
+    background: var(--tool-mark);
+    color: var(--tool-ink);
+}
+.region-body .section-editor button:disabled {
+    opacity: 0.45;
+}
+.region-body .section-editor label {
+    margin: 0;
+}
+.region-body .section-editor input:not([type='checkbox']),
+.region-body .section-editor select {
+    display: block;
+    width: 100%;
+    padding: 8px;
+    margin: 4px 0 0;
+    line-height: 1.5;
+    background: #fff;
+}
+.region-body .section-editor input[type='checkbox'] {
+    vertical-align: middle;
+}
+.region-body .section-editor [role='alert'] {
+    color: #ad2020;
+    margin-top: 10px;
+}
+.region-body .editor-actions {
+    justify-content: flex-end;
+    margin-top: 16px;
+    border-top: 1px solid #d6dfeb;
+    padding-top: 14px;
+}
+.region-body .editor-actions button {
+    min-width: 78px;
+}
+@media (max-width: 780px) {
+    .region-body .section-editor {
+        padding: 12px;
+    }
+}
+.region-body .editor-caption > button {
+    margin-left: auto;
+}
+@media (max-width: 460px) {
+    .region-body .section-editor fieldset {
+        min-width: 0;
+    }
+}

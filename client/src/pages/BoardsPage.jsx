@@ -32,6 +32,7 @@ export default function BoardsPage() {
     useEffect(() => {
         if (!location.state?.fromNotification || !ready) return;
         const frame = requestAnimationFrame(() => {
+            if (!detailView.current) return;
             detailView.current.focus({ preventScroll: true });
             detailView.current.scrollIntoView({ block: 'start' });
         });
@@ -85,124 +86,137 @@ export default function BoardsPage() {
             headingAction={<ActionSlot name="toolbar" />}
             onActivate={writeBoard}
             disabledReason={action.busy ? '공지 저장을 마친 뒤 편집해 주세요.' : ''}
-        >
-            <ActionBody className="board-layout">
-                <div className="table-scroll">
-                    <table className="data-table">
-                        <caption className="sr-only">공지 목록</caption>
-                        <thead>
-                            <tr>
-                                <th scope="col" className="table-number">
-                                    번호
-                                </th>
-                                <th scope="col" className="table-title">
-                                    공지 제목
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {list.data?.boards.map((board, index) => (
-                                // 고정 공지 줄과 지금 열어 본 공지 줄은 배경색으로 구분한다.
-                                <tr
-                                    key={board.id}
-                                    className={board.is_pinned ? 'is-pinned' : undefined}
-                                    aria-current={
-                                        String(board.id) === selectedId ? 'true' : undefined
-                                    }
-                                >
-                                    <td className="table-number">
-                                        {list.data.pagination.startNumber - index}
-                                    </td>
-                                    <td className="table-title">
-                                        <button
-                                            type="button"
-                                            className="table-link"
-                                            onClick={() => setParams({ boardId: board.id })}
+            regions={{
+                list: (
+                    <ActionBody className="board-layout">
+                        <div className="table-scroll">
+                            <table className="data-table">
+                                <caption className="sr-only">공지 목록</caption>
+                                <thead>
+                                    <tr>
+                                        <th scope="col" className="table-number">
+                                            번호
+                                        </th>
+                                        <th scope="col" className="table-title">
+                                            공지 제목
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {list.data?.boards.map((board, index) => (
+                                        // 고정 공지 줄과 지금 열어 본 공지 줄은 배경색으로 구분한다.
+                                        <tr
+                                            key={board.id}
+                                            className={board.is_pinned ? 'is-pinned' : undefined}
+                                            aria-current={
+                                                String(board.id) === selectedId ? 'true' : undefined
+                                            }
                                         >
-                                            {board.is_pinned && <span className="badge">고정</span>}
-                                            {board.title}
-                                        </button>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                    {!list.data && !list.error && (
-                        <ListState loading>공지 목록을 불러오는 중입니다.</ListState>
-                    )}
-                    {list.data?.boards.length === 0 && (
-                        <ListState>아직 등록된 공지가 없습니다.</ListState>
-                    )}
-                    <Pagination list={list} />
-                </div>
-                <div className="board-detail" ref={detailView} tabIndex={-1}>
-                    {detail.error && (
-                        <button className="btn" onClick={() => setParams({})}>
-                            목록으로
-                        </button>
-                    )}
-                    {selected && (
-                        <section className="board-reading">
-                            <button type="button" className="btn" onClick={reset}>
-                                목록으로
-                            </button>
-                            <h3>{selected.title}</h3>
-                            <p className="content">{selected.content}</p>
-                            {user.canManage && (
-                                <SendNotification key={selected.id} board={selected} />
+                                            <td className="table-number">
+                                                {list.data.pagination.startNumber - index}
+                                            </td>
+                                            <td className="table-title">
+                                                <button
+                                                    type="button"
+                                                    className="table-link"
+                                                    onClick={() => setParams({ boardId: board.id })}
+                                                >
+                                                    {board.is_pinned && (
+                                                        <span className="badge">고정</span>
+                                                    )}
+                                                    {board.title}
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                            {!list.data && !list.error && (
+                                <ListState loading>공지 목록을 불러오는 중입니다.</ListState>
                             )}
-                        </section>
-                    )}
-                    {user.canManage && (!selectedId || selected) && (
-                        <section className="edit-region edit-form">
-                            <h3>공지 작성·수정</h3>
-                            <Form
-                                key={selectedId || `new-${draftKey}`}
-                                busy={action.busy}
-                                onSubmit={saveBoard}
-                            >
-                                <Field
-                                    ref={draftTitle}
-                                    label="제목"
-                                    name="title"
-                                    placeholder="예시) 겨울방학 특강 일정 안내"
-                                    defaultValue={selected?.title || ''}
-                                    maxLength={160}
-                                    required
-                                />
-                                <Field
-                                    label="내용"
-                                    as="textarea"
-                                    name="content"
-                                    placeholder="대상 학년, 수업 날짜와 시간, 준비물을 적어 주세요."
-                                    defaultValue={selected?.content || ''}
-                                    required
-                                />
-                                <Field
-                                    label="공지 상단 고정"
-                                    name="isPinned"
-                                    type="checkbox"
-                                    defaultChecked={Boolean(selected?.is_pinned)}
-                                />
-                                <Field
-                                    label="로그인 시 팝업 표시 (최신 설정 공지 1개)"
-                                    name="popupEnabled"
-                                    type="checkbox"
-                                    defaultChecked={Boolean(selected?.popup_enabled)}
-                                />
-                                <button className="btn btn-primary">저장</button>
-                                <button className="btn" type="button" onClick={reset}>
-                                    새 공지
+                            {list.data?.boards.length === 0 && (
+                                <ListState>아직 등록된 공지가 없습니다.</ListState>
+                            )}
+                            <Pagination list={list} />
+                        </div>
+                    </ActionBody>
+                ),
+                detail: (
+                    <div className="board-layout">
+                        {' '}
+                        <div className="board-detail" ref={detailView} tabIndex={-1}>
+                            {detail.error && (
+                                <button className="btn" onClick={() => setParams({})}>
+                                    목록으로
                                 </button>
-                                {selected && (
-                                    <DeleteButton key={selected.id} onDelete={deleteBoard} />
-                                )}
-                            </Form>
-                        </section>
-                    )}
-                </div>
-            </ActionBody>
-        </ActionPage>
+                            )}
+                            {selected && (
+                                <section className="board-reading">
+                                    <button type="button" className="btn" onClick={reset}>
+                                        목록으로
+                                    </button>
+                                    <h3>{selected.title}</h3>
+                                    <p className="content">{selected.content}</p>
+                                    {user.canManage && (
+                                        <SendNotification key={selected.id} board={selected} />
+                                    )}
+                                </section>
+                            )}
+                            {user.canManage && (!selectedId || selected) && (
+                                <section className="edit-region edit-form">
+                                    <h3>공지 작성·수정</h3>
+                                    <Form
+                                        key={selectedId || `new-${draftKey}`}
+                                        busy={action.busy}
+                                        onSubmit={saveBoard}
+                                    >
+                                        <Field
+                                            ref={draftTitle}
+                                            label="제목"
+                                            name="title"
+                                            placeholder="예시) 겨울방학 특강 일정 안내"
+                                            defaultValue={selected?.title || ''}
+                                            maxLength={160}
+                                            required
+                                        />
+                                        <Field
+                                            label="내용"
+                                            as="textarea"
+                                            name="content"
+                                            placeholder="대상 학년, 수업 날짜와 시간, 준비물을 적어 주세요."
+                                            defaultValue={selected?.content || ''}
+                                            required
+                                        />
+                                        <Field
+                                            label="공지 상단 고정"
+                                            name="isPinned"
+                                            type="checkbox"
+                                            defaultChecked={Boolean(selected?.is_pinned)}
+                                        />
+                                        <Field
+                                            label="로그인 시 팝업 표시 (최신 설정 공지 1개)"
+                                            name="popupEnabled"
+                                            type="checkbox"
+                                            defaultChecked={Boolean(selected?.popup_enabled)}
+                                        />
+                                        <button className="btn btn-primary">저장</button>
+                                        <button className="btn" type="button" onClick={reset}>
+                                            새 공지
+                                        </button>
+                                        {selected && (
+                                            <DeleteButton
+                                                key={selected.id}
+                                                onDelete={deleteBoard}
+                                            />
+                                        )}
+                                    </Form>
+                                </section>
+                            )}
+                        </div>
+                    </div>
+                ),
+            }}
+        />
     );
 }
 

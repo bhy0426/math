@@ -38,47 +38,56 @@ export default function LecturePage() {
             active = false;
         };
     }, [courseId, lectureId, user.id, user.canManage]);
-    return (
-        <Page title="강의 시청" slug="lecture" className="page--lecture" message={error}>
-            <Link className="course-return" to={`/courses/${courseId}`}>
-                강좌로 돌아가기
-            </Link>
-            {result && (
-                <>
-                    <section className="lecture-information">
-                        <h3>
-                            {result.lecture.position && <small>{result.lecture.position}강</small>}
-                            {result.lecture.title}
-                        </h3>
-                        {duration > 0 && (
-                            <p className="lecture-duration">재생 시간 {durationText(duration)}</p>
-                        )}
-                    </section>
-                    <section className="video-stage" aria-label="강의 영상">
-                        {result.format === 'youtube' ? (
-                            <YoutubePlayer
-                                key={result.playbackUrl}
-                                src={result.playbackUrl}
-                                title={result.lecture.title}
-                                onDuration={setDuration}
-                            />
-                        ) : (
-                            <Suspense fallback={<p>불러오는 중…</p>}>
-                                <VideoPlayer
-                                    key={result.playbackUrl}
-                                    src={result.playbackUrl}
-                                    format={result.format}
-                                    onError={setError}
-                                    onDuration={setDuration}
-                                />
-                            </Suspense>
-                        )}
-                    </section>
-                    {result.lecture.description && (
-                        <p className="lecture-description">{result.lecture.description}</p>
-                    )}
-                </>
+    const video = result && (
+        <>
+            <section className="lecture-information">
+                <h3>
+                    {result.lecture.position && <small>{result.lecture.position}강</small>}
+                    {result.lecture.title}
+                </h3>
+                {duration > 0 && (
+                    <p className="lecture-duration">재생 시간 {durationText(duration)}</p>
+                )}
+            </section>
+            <section className="video-stage" aria-label="강의 영상">
+                {result.format === 'youtube' ? (
+                    <YoutubePlayer
+                        key={result.playbackUrl}
+                        src={result.playbackUrl}
+                        title={result.lecture.title}
+                        onDuration={setDuration}
+                    />
+                ) : (
+                    <Suspense fallback={<p>불러오는 중…</p>}>
+                        <VideoPlayer
+                            key={result.playbackUrl}
+                            src={result.playbackUrl}
+                            format={result.format}
+                            onError={setError}
+                            onDuration={setDuration}
+                        />
+                    </Suspense>
+                )}
+            </section>
+            {result.lecture.description && (
+                <p className="lecture-description">{result.lecture.description}</p>
             )}
-        </Page>
+        </>
+    );
+    return (
+        <Page
+            title="강의 시청"
+            slug="lecture"
+            className="page--lecture"
+            message={error}
+            regions={{
+                toolbar: (
+                    <Link className="course-return" to={`/courses/${courseId}`}>
+                        강좌로 돌아가기
+                    </Link>
+                ),
+                video,
+            }}
+        />
     );
 }

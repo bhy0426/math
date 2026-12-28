@@ -69,7 +69,8 @@ function closeAudienceGaps(layout, visible) {
     }
 }
 
-async function visibleSections(sections, { userId, editor }) {
+// 일반 페이지에서는 자유 영역만 필터링한다. 메인의 기본 영역은 빈 자리와 기본 문구로 대체한다.
+async function visibleSections(sections, { userId, editor }, placeholders = []) {
     const { layout } = sections;
     if (editor || !layout?.some((r) => r.audience !== undefined)) return sections;
     const groups = await membershipIds(layout, userId);
@@ -85,7 +86,7 @@ async function visibleSections(sections, { userId, editor }) {
             continue;
         }
         // 기본 영역은 배치 형식만 유지하고 원문·이름·이미지·그룹 번호는 전송하지 않는다.
-        const base = defaultLayout.find((r) => r.id === id);
+        const base = placeholders.find((r) => r.id === id);
         if (!base) continue;
         result.layout.push({ ...base, hidden: true, ...(position && { position }) });
         if (id !== 'intro') result[id] = defaultSections[id];
@@ -102,7 +103,10 @@ async function readHome(viewer = {}) {
     if (!page) return { sections: defaultSections, revision: 0 };
     if (page.status !== 'publish') fail(404, '공개된 페이지가 없습니다.');
     const saved = validateSections(JSON.parse(page.content));
-    return { sections: await visibleSections(saved, viewer), revision: page.revision };
+    return {
+        sections: await visibleSections(saved, viewer, defaultLayout),
+        revision: page.revision,
+    };
 }
 
 function coursePreviewLimit(sections) {
@@ -119,4 +123,10 @@ async function canGuestsSearchCourses() {
     return coursePreviewLimit(sections) > 0;
 }
 
-module.exports = { readHome, validateRegionGroups, coursePreviewLimit, canGuestsSearchCourses };
+module.exports = {
+    readHome,
+    visibleSections,
+    validateRegionGroups,
+    coursePreviewLimit,
+    canGuestsSearchCourses,
+};

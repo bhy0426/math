@@ -6,6 +6,7 @@ import { usePageContent, PageContent } from './page-content';
 import { siteName } from './site-navigation';
 import { guideContent } from '../../../shared/page-guides.mjs';
 import './page-guides.css';
+import PageLayout from './layout-editor/PageLayout';
 const PageEditor = lazy(() => import('./page-editor/PageEditor'));
 
 export function canEditPage(user) {
@@ -72,28 +73,26 @@ export function EditRegion({ as: Tag = 'div', className = '', label, action, chi
 }
 
 // slug가 있는 화면은 공통 안내 콘텐츠를 사용한다. 학원 업무 화면은 children으로 받는다.
-export function Page({
+export function Page(props) {
+    if (!props.slug || props.homeEditor) return <PageIntro {...props} />;
+    return <PageLayout {...props} />;
+}
+
+export function PageIntro({
     title,
     documentTitle,
     headingAction,
     slug,
     fallback,
-    before,
-    editGroup,
     message,
     children,
     className = '',
-    // 홈에서는 다른 영역과 동일한 도구로 이 본문도 연다.
     homeEditor,
+    primaryPage = !homeEditor,
 }) {
     const { user } = useAuth();
-    const [mode, setMode] = useState(false);
-    // 소개와 Q&A처럼 한 화면에 본문이 둘이어도 저장 대상은 한 곳만 선택한다.
-    const [open, setOpen] = useState(null);
-    const group = editGroup ?? { mode, open, setOpen };
-    const primaryPage = !homeEditor && (!editGroup || Boolean(editGroup.toggle));
-    const editing = homeEditor ? homeEditor.open : Boolean(slug && group.open === slug);
-    const close = homeEditor ? homeEditor.close : () => group.setOpen(null);
+    const editing = homeEditor?.open;
+    const close = homeEditor?.close;
     const [version, setVersion] = useState(0);
     const [notice, setNotice] = useState('');
     const { page, status } = usePageContent(slug, version);
@@ -114,14 +113,11 @@ export function Page({
     }, [hash, key, status]);
     const heading = page?.title || title;
     const canEdit = Boolean(slug && canEditPage(user));
-    const showTools = canEdit && group.mode && !group.open;
     const guide = guideContent(slug);
     useEffect(() => {
         if (primaryPage) document.title = (documentTitle || heading) + ' | ' + siteName;
     }, [heading, documentTitle, primaryPage]);
     useEffect(() => {
-        setOpen(null);
-        setMode(false);
         setNotice('');
     }, [slug, canEdit]);
     const html = page?.html ?? (status === 'loading' ? '' : guide);
@@ -136,40 +132,12 @@ export function Page({
             data-page={slug}
             data-guide={guide ? '' : undefined}
         >
-            {canEdit && primaryPage && (
-                <PageEditSwitch
-                    active={group.mode}
-                    disabled={!!group.open || group.saving || !!group.disabledReason}
-                    disabledReason={group.disabledReason}
-                    onClick={group.toggle ?? (() => setMode(!mode))}
-                />
-            )}
-            {before?.(showTools)}
             <EditRegion
                 className="page-intro"
                 data-default={
                     !editing && ((!page && fallback && status !== 'loading') || guide)
                         ? ''
                         : undefined
-                }
-                label={
-                    showTools &&
-                    (slug === 'course-detail'
-                        ? '모든 강좌 공통 안내'
-                        : slug === 'lecture'
-                          ? '모든 강의 공통 안내'
-                          : '페이지 제목 · 안내 본문')
-                }
-                action={
-                    <AdminEditButton
-                        title="페이지 제목과 글·사진·자유 배치 편집"
-                        onClick={() => {
-                            setNotice('');
-                            group.setOpen(slug);
-                        }}
-                    >
-                        영역 편집
-                    </AdminEditButton>
                 }
             >
                 {editing && canEdit ? (
@@ -209,11 +177,7 @@ export function Page({
                     </>
                 )}
             </EditRegion>
-            {children && (
-                <div className="page-content">
-                    {typeof children === 'function' ? children(group) : children}
-                </div>
-            )}
+            {children && <div className="page-content">{children}</div>}
         </article>
     );
 }

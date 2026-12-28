@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../shared/auth';
 import { api } from '../shared/api';
 import { useAction, usePagedResource, useResource } from '../shared/hooks';
-import { DeleteButton, Field, Form, ListState, Page, Pagination } from '../shared/components';
+import { DeleteButton, Field, Form, ListState, PageIntro, Pagination } from '../shared/components';
 import { pageActions } from '../../../shared/page-actions.mjs';
 import ActionPage, {
     ActionBody,
@@ -142,6 +142,10 @@ export default function InfoPage() {
                 <ListState>아직 등록된 질문이 없습니다. 첫 질문을 남겨 보세요.</ListState>
             )}
             <Pagination list={list} />
+        </ActionBody>
+    );
+    const answer = user && (
+        <section className="question-desk">
             {selectedId && (
                 <button className="btn" type="button" onClick={reset}>
                     새 질문 쓰기
@@ -217,7 +221,7 @@ export default function InfoPage() {
                     </Form>
                 </section>
             )}
-        </ActionBody>
+        </section>
     );
     return (
         <ActionPage
@@ -227,20 +231,22 @@ export default function InfoPage() {
             actionLabel={selected?.answer != null ? '답변 수정' : undefined}
             onActivate={answerQuestion}
             disabledReason={action.busy ? '질문·답변 저장을 마친 뒤 편집해 주세요.' : ''}
-        >
-            {(group) => (
-                <div id="qna">
-                    <ActionSlot name="top" />
+            regions={{
+                qna: ({ active, onClose }) => (
                     <div className="academy-qna">
-                        <Page title="질문과 답변" slug="qna" editGroup={group} />
+                        <PageIntro
+                            title="질문과 답변"
+                            slug="qna"
+                            homeEditor={{ open: active, close: () => onClose() }}
+                        />
                         <ActionSlot name="toolbar" />
                         {!user && <Link to="/login">로그인하고 질문하기</Link>}
                     </div>
-                    {questions}
-                    <ActionSlot name="bottom" />
-                </div>
-            )}
-        </ActionPage>
+                ),
+                questions,
+                answer,
+            }}
+        />
     );
 }
 

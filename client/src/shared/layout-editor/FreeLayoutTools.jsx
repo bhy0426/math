@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { maxRegionTop, minRegionWidth, regionScale } from '../../../../shared/region-layout.mjs';
 import { RegionSettings } from './RegionTools';
 import { percent, place } from './free-position.mjs';
-import { LayerButtons } from './RegionMenu';
+import { LayerButtons, useRegionActions } from './RegionMenu';
 import RegionPicker from './RegionPicker';
 import RegionOptions from './RegionOptions';
 
@@ -47,6 +47,7 @@ export default function FreeLayoutTools({
     sections,
 }) {
     const [details, setDetails] = useState(false);
+    const allowed = useRegionActions(group, '선택 영역 편집');
     const index = layout.findIndex(({ id }) => id === selected);
     const item = layout[index];
     if (!item)
@@ -60,13 +61,17 @@ export default function FreeLayoutTools({
         return (
             <div className="layer-tools">
                 <strong>{group.length}개 영역 선택</strong>
-                <button type="button" onClick={() => command('copy')}>
+                <button type="button" disabled={!allowed.copy} onClick={() => command('copy')}>
                     복사
                 </button>
-                <button type="button" onClick={() => command('duplicate')}>
+                <button
+                    type="button"
+                    disabled={!allowed.duplicate}
+                    onClick={() => command('duplicate')}
+                >
                     복제
                 </button>
-                <button type="button" onClick={() => command('delete')}>
+                <button type="button" disabled={!allowed.delete} onClick={() => command('delete')}>
                     삭제
                 </button>
                 <button type="button" onClick={() => select(null)}>
@@ -114,9 +119,11 @@ export default function FreeLayoutTools({
     return (
         <div className="layer-tools">
             {picker}
-            <button type="button" onClick={() => edit(item.id)}>
-                선택 영역 편집
-            </button>
+            {allowed.label && (
+                <button type="button" onClick={() => edit(item.id)}>
+                    {allowed.label}
+                </button>
+            )}
             <button type="button" aria-expanded={details} onClick={() => setDetails(!details)}>
                 위치·크기
             </button>

@@ -11,7 +11,7 @@ export function useLayoutConfig() {
 }
 
 // 처음 측정한 좌표는 화면에만 쓴다. 편집을 여는 것만으로 저장 대상이 생기지 않는다.
-export default function useLayoutState(grid, active, base) {
+export default function useLayoutState(grid, active, base, defaults) {
     const { defaultLayout, separateCopies } = useLayoutConfig();
     const { margins: defaultMargins, headerScroll: defaultHeader } = base;
     const original = useMemo(
@@ -32,7 +32,12 @@ export default function useLayoutState(grid, active, base) {
         !!pending &&
         JSON.stringify([source, margins, headerScroll]) !==
             JSON.stringify([original, defaultMargins, defaultHeader]);
-    useLayoutEffect(() => applyPageMargins(grid.current, margins), [grid, margins]);
+    // 공통값은 렌더링에만 사용한다. 다른 영역을 옮겨 저장해도 페이지 여백으로 복제하지 않는다.
+    const displayMargins = useMemo(() => {
+        if (!defaults || margins?.left != null || layout[0]?.position?.wide) return margins;
+        return { ...defaults, ...margins };
+    }, [defaults, margins, layout]);
+    useLayoutEffect(() => applyPageMargins(grid.current, displayMargins), [grid, displayMargins]);
 
     const [page, setPage] = useState(null);
     useLayoutEffect(() => {
@@ -110,6 +115,7 @@ export default function useLayoutState(grid, active, base) {
         undo,
         redo,
         margins,
+        displayMargins,
         headerScroll,
         previewSpacing,
         expand: () => update(changeRange(grid.current, layout), withMargins(margins, 'body', null)),

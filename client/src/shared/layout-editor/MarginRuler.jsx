@@ -143,6 +143,7 @@ function HeightControls({ layout, margins, measured, slider, apply }) {
 export default function MarginRuler({ grid, layout, margins, selected, apply, preview, disabled }) {
     const { regionName } = useLayoutConfig();
     const [scope, setScope] = useState('body');
+    const [ruler, setRuler] = useState(null);
     const [bounds, setBounds] = useState(null);
     const [links, setLinks] = useState({});
     const drag = useRef(null);
@@ -157,15 +158,18 @@ export default function MarginRuler({ grid, layout, margins, selected, apply, pr
             const node = grid.current;
             if (!node) return;
             const bounds = rulerBounds(heights ? 'body' : target, node, margins, selected, layout);
+            // 사이드 메뉴가 있어도 눈금의 0은 브라우저 왼쪽 끝과 일치한다.
+            if (ruler) bounds.railLeft = -ruler.getBoundingClientRect().left;
             if (heights) bounds.bodyHeight = measurePage(node, layout, margins).body;
             setBounds(bounds);
         };
         measure();
         const observer = new ResizeObserver(measure);
         if (grid.current) observer.observe(grid.current);
+        if (ruler) observer.observe(ruler);
         observer.observe(document.documentElement);
         return () => observer.disconnect();
-    }, [target, heights, grid, selected, margins, layout]);
+    }, [target, heights, grid, selected, margins, layout, ruler]);
 
     useLayoutEffect(() => {
         function cancel() {
@@ -312,6 +316,7 @@ export default function MarginRuler({ grid, layout, margins, selected, apply, pr
     }
     return (
         <fieldset
+            ref={setRuler}
             disabled={disabled}
             aria-label="여백 눈금자"
             className="margin-ruler"
@@ -422,6 +427,7 @@ export default function MarginRuler({ grid, layout, margins, selected, apply, pr
                     className="ruler-rail"
                     style={{
                         width,
+                        left: bounds.railLeft,
                         '--start': origin + left + 'px',
                         '--end': width - origin - span + right + 'px',
                     }}

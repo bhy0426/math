@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AdminEditButton, EditRegion, Page } from '../shared/components';
+import { Page } from '../shared/components';
 import { useResource } from '../shared/hooks';
 import BookCover from '../shared/BookCover';
 import { defaultTeacherProfile } from '../../../shared/teacher-profile.mjs';
@@ -119,73 +119,63 @@ function Slogan({ slogan, highlight }) {
 
 function Introduction({ profile }) {
     return (
-        <>
-            <section className="teacher-hero" aria-labelledby="teacher-name">
-                <Portraits photos={profile.photos} />
-                <div className="teacher-copy">
-                    <div className="teacher-subject">
-                        <strong>{profile.subject}</strong> {profile.grade}
-                    </div>
-                    <h1 id="teacher-name">
-                        {profile.name} <span>선생님</span>
-                    </h1>
-                    <Slogan slogan={profile.slogan} highlight={profile.highlight} />
-                    <div className="teacher-links">
-                        <Link to="/courses">강좌 보기</Link>
-                        <Link to="/info#qna">질문하기</Link>
-                    </div>
+        <section className="teacher-hero" aria-labelledby="teacher-name">
+            <Portraits photos={profile.photos} />
+            <div className="teacher-copy">
+                <div className="teacher-subject">
+                    <strong>{profile.subject}</strong> {profile.grade}
                 </div>
-            </section>
-            <Curriculum profile={profile} />
-        </>
+                <h1 id="teacher-name">
+                    {profile.name} <span>선생님</span>
+                </h1>
+                <Slogan slogan={profile.slogan} highlight={profile.highlight} />
+                <div className="teacher-links">
+                    <Link to="/courses">강좌 보기</Link>
+                    <Link to="/info#qna">질문하기</Link>
+                </div>
+            </div>
+        </section>
     );
 }
 
 export default function TeacherPage() {
     const { data, error, reload } = useResource('/pages/teacher-profile');
-    const [editing, setEditing] = useState(false);
     const [message, setMessage] = useState('');
     const name = data?.profile.name ?? defaultTeacherProfile.name;
-
-    function saved() {
-        setEditing(false);
-        setMessage('강사 소개를 저장했습니다.');
-        reload();
-    }
 
     return (
         <Page
             slug="teacher"
             title="수업 안내"
             documentTitle={name + ' 선생님 · 강사 소개'}
-            before={(mode) => (
-                <EditRegion
-                    label={mode && '강사 사진 · 소개 문구 · 커리큘럼'}
-                    action={
-                        <AdminEditButton
-                            onClick={() => {
-                                setMessage('');
-                                setEditing(true);
-                            }}
-                        >
-                            강사 소개 편집
-                        </AdminEditButton>
-                    }
-                >
-                    {error && <p role="alert">{error}</p>}
-                    {mode && message && <p role="status">{message}</p>}
-                    {data && <Introduction key={data.revision} profile={data.profile} />}
-                    {mode && editing && (
-                        <Suspense fallback={<p role="status">강사 소개 편집기를 불러오는 중…</p>}>
-                            <TeacherProfileEditor
-                                originals={originals}
-                                onClose={() => setEditing(false)}
-                                onSaved={saved}
-                            />
-                        </Suspense>
-                    )}
-                </EditRegion>
-            )}
+            regions={{
+                profile: ({ active, onClose }) => (
+                    <>
+                        {error && <p role="alert">{error}</p>}
+                        {!active && message && <p role="status">{message}</p>}
+                        {data && <Introduction key={data.revision} profile={data.profile} />}
+                        {active && (
+                            <Suspense
+                                fallback={<p role="status">강사 소개 편집기를 불러오는 중…</p>}
+                            >
+                                <TeacherProfileEditor
+                                    originals={originals}
+                                    onClose={() => {
+                                        setMessage('');
+                                        onClose();
+                                    }}
+                                    onSaved={() => {
+                                        setMessage('강사 소개를 저장했습니다.');
+                                        reload();
+                                        onClose();
+                                    }}
+                                />
+                            </Suspense>
+                        )}
+                    </>
+                ),
+                curriculum: data && <Curriculum key={data.revision} profile={data.profile} />,
+            }}
         />
     );
 }

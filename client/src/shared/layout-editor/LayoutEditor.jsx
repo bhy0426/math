@@ -1,7 +1,11 @@
-import { useEffect, lazy, Suspense, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, lazy, Suspense, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { regionOptions } from '../../../../shared/region-options.mjs';
 import { useAuth } from '../auth';
+import { globalLayout } from '../../../../shared/page-layouts.mjs';
+import { useResource } from '../hooks';
+import { layoutPath } from './layout-document.mjs';
+import SiteMargins from './SiteMargins';
 import { CanvasPagePath } from '../canvas-editor/CanvasView';
 import { PageEditSwitch, canEditPage } from '../components';
 import LayoutTools from './LayoutTools';
@@ -21,7 +25,7 @@ import './regions.css';
 const RegionTemplates = lazy(() => import('../region-templates/RegionTemplates'));
 
 // 페이지가 바뀌면 편집 이력, 클립보드와 충돌 상태도 함께 비운다.
-export default function LayoutEditor({ config, region: RegionBody }) {
+export default function LayoutEditor({ config, region: RegionBody, actions, message }) {
     const { user } = useAuth();
     // 배치 보관함이 누락된 페이지가 메인의 배치를 읽거나 덮어쓰지 않게 한다.
     if (!config.library?.slug || !config.library.schema)
@@ -33,15 +37,25 @@ export default function LayoutEditor({ config, region: RegionBody }) {
                     key={config.slug + ':' + (user?.id ?? 'guest')}
                     user={user}
                     RegionBody={RegionBody}
+                    actions={actions}
+                    message={message}
                 />
             </CanvasPagePath.Provider>
         </LayoutConfig.Provider>
     );
 }
 
-function Workspace({ user, RegionBody }) {
-    const { name, initial, defaultLayout, separateCopies, regionName, prepareEdit, library } =
-        useLayoutConfig();
+function Workspace({ user, RegionBody, actions, message }) {
+    const {
+        name,
+        initial,
+        defaultLayout,
+        separateCopies,
+        regionName,
+        prepareEdit,
+        library,
+        useFallback,
+    } = useLayoutConfig();
     const { current, error, reload, saving, saveSections, review } = useLayoutDocument(user);
     const { hash, key } = useLocation();
     const grid = useRef(null);
@@ -61,10 +75,38 @@ function Workspace({ user, RegionBody }) {
     const [regionPreview, setRegionPreview] = useState(null);
     const [notice, setNotice] = useState('');
 
-    const editing = canEditPage(user) && mode;
+    const site = useResource(layoutPath(globalLayout));
+    const [editingSite, setEditingSite] = useState(false);
+    const placingButtons = Boolean(actions?.active);
+    // 버튼 배치 중에는 슬롯으로 이어지는 요소만 활성화하고 기존 폼 값과 포커스 순서를 보존한다.
+    useLayoutEffect(() => {
+        if (!placingButtons || !grid.current) return;
+        const locked = [];
+        function freeze(parent) {
+            for (const child of parent.children) {
+                if (child.inert || child.hasAttribute('data-action-slot')) continue;
+                if (child.querySelector('[data-action-slot]')) freeze(child);
+                else {
+                    child.inert = true;
+                    locked.push(child);
+                }
+            }
+        }
+        freeze(grid.current);
+        return () =>
+            locked.forEach((node) => {
+                node.inert = false;
+            });
+    }, [placingButtons, current]);
+    const editing = canEditPage(user) && mode && !placingButtons;
     const area = editing ? draft?.area : null;
     const base = current?.sections ?? initial;
-    const layoutState = useLayoutState(grid, editing && !!current, base);
+    const layoutState = useLayoutState(
+        grid,
+        editing && !!current,
+        base,
+        site.data?.sections.margins,
+    );
     const {
         layout,
         page,
@@ -74,12 +116,13 @@ function Workspace({ user, RegionBody }) {
         undo,
         redo,
         margins,
+        displayMargins,
         headerScroll,
         previewSpacing,
     } = layoutState;
     useRegionMotion(grid, layout, headerScroll, !!current && (!editing || preview));
     const sections = area ? draft.sections : layoutState.sections;
-    const showingTools = editing && current && !area && !preview && !saving;
+    const showingTools = editing && current && !area && !preview && !saving && !editingSite;
     const nextId = nextRegionId(layout);
     // 화면에 그릴 영역 목록. 그리는 순서는 visualOrder가 정한다(좁은 화면에서 쌓이는 순서).
     // 편집 도구를 쓰는 중(넓은 화면 전용)에는 목록 순서 그대로 그린다.
@@ -105,7 +148,7 @@ function Workspace({ user, RegionBody }) {
         document.addEventListener('pointerdown', outside, true);
         return () => document.removeEventListener('pointerdown', outside, true);
     }, [showingTools]);
-    const actions = useRegionMenu({
+    const menu = useRegionMenu({
         grid,
         page,
         layout,
@@ -151,8 +194,9 @@ function Workspace({ user, RegionBody }) {
         return true;
     }
     function toggle() {
+        if (placingButtons && !actions.toggle()) return;
         if (mode && !revert()) return;
-        actions.reset();
+        menu.reset();
         select(null);
         setLayoutOpen(false);
         setPreview(false);
@@ -209,7 +253,7 @@ function Workspace({ user, RegionBody }) {
         start(nextId, { ...sections, layout: [...layout, added] });
     }
     function close(result) {
-        actions.close();
+        menu.close();
         if (result) {
             if (area) select(area);
             clear();
@@ -233,7 +277,7 @@ function Workspace({ user, RegionBody }) {
         if (result) close(result);
     }
 
-    if (!current)
+    if (!current && (!error || !useFallback))
         return error ? (
             <p role="alert">
                 {name} 설정을 불러오지 못했습니다. <button onClick={reload}>다시 시도</button>
@@ -245,9 +289,27 @@ function Workspace({ user, RegionBody }) {
         <>
             {editing && review && <SaveReview review={review} />}
             {canEditPage(user) && (
-                <PageEditSwitch active={mode} disabled={saving || !!area} onClick={toggle} />
+                <PageEditSwitch
+                    active={mode}
+                    disabled={
+                        saving || !!area || !!actions?.disabledReason || editingSite || !current
+                    }
+                    disabledReason={actions?.disabledReason}
+                    onClick={toggle}
+                />
             )}
-            {editing && error && (
+            {placingButtons && actions.panel}
+            {editingSite && site.data && (
+                <SiteMargins
+                    document={site.data}
+                    refresh={site.reload}
+                    onClose={(message = '') => {
+                        setEditingSite(false);
+                        setNotice(message);
+                    }}
+                />
+            )}
+            {error && (
                 <p role="alert">
                     {name} 설정을 불러오지 못했습니다. <button onClick={reload}>다시 시도</button>
                 </p>
@@ -266,8 +328,37 @@ function Workspace({ user, RegionBody }) {
                     saving={saving}
                     layoutOpen={layoutOpen}
                     toggleLayout={() => setLayoutOpen((open) => !open)}
-                    command={actions.command}
-                    copied={actions.copied}
+                    command={menu.command}
+                    copied={menu.copied}
+                    extra={
+                        !preview && (
+                            <>
+                                {actions?.toggle && (
+                                    <button
+                                        type="button"
+                                        disabled={saving || changed || editingSite}
+                                        title={
+                                            changed
+                                                ? '현재 배치를 먼저 저장하거나 취소하세요.'
+                                                : undefined
+                                        }
+                                        onClick={actions.toggle}
+                                    >
+                                        관리 버튼 배치
+                                    </button>
+                                )}
+                                {layoutOpen && (
+                                    <button
+                                        type="button"
+                                        disabled={saving || changed || !site.data}
+                                        onClick={() => setEditingSite(true)}
+                                    >
+                                        사이트 공통 여백
+                                    </button>
+                                )}
+                            </>
+                        )
+                    }
                 >
                     {showingTools && (
                         <FreeLayoutTools
@@ -275,7 +366,7 @@ function Workspace({ user, RegionBody }) {
                             layout={layout}
                             selected={focused}
                             group={group}
-                            command={actions.command}
+                            command={menu.command}
                             sections={sections}
                             select={select}
                             update={update}
@@ -300,7 +391,7 @@ function Workspace({ user, RegionBody }) {
                     {notice}
                 </p>
             )}
-            {showingTools && actions.menu}
+            {showingTools && menu.menu}
             {showingTools && templateTarget && (
                 <Suspense fallback={<p role="status">영역 템플릿을 불러오는 중…</p>}>
                     <RegionTemplates
@@ -318,12 +409,23 @@ function Workspace({ user, RegionBody }) {
                     />
                 </Suspense>
             )}
+            {message && displayed.some((item) => item.id === 'intro' && item.hidden) && (
+                <p role="status">{message}</p>
+            )}
+            {actions?.top}
+            {actions &&
+                displayed.some(
+                    (item) =>
+                        item.hidden &&
+                        ((item.id === 'intro' && actions.heading) || item.id === 'qna'),
+                ) &&
+                actions.toolbar}
             <div
-                onContextMenu={showingTools ? actions.open : undefined}
+                onContextMenu={showingTools ? menu.open : undefined}
                 ref={grid}
                 style={{
-                    '--margin-left': (margins?.left ?? 0) + 'px',
-                    '--margin-right': (margins?.right ?? 0) + 'px',
+                    '--margin-left': (displayMargins?.left ?? 0) + 'px',
+                    '--margin-right': (displayMargins?.right ?? 0) + 'px',
                     '--head-room': (page?.header ?? 0) + 'px',
                     '--foot-room': (page?.footer ?? 0) + 'px',
                     '--body-min': (margins?.bodyHeight ?? 0) + 'px',
@@ -333,7 +435,7 @@ function Workspace({ user, RegionBody }) {
                     (showingTools ? ' arranging' : '') +
                     (free && !area ? ' free-grid' : '') +
                     (!area && layout[0].position?.wide ? ' wide-grid' : '') +
-                    (!area && margins?.left != null ? ' custom-margins' : '')
+                    (!area && displayMargins?.left != null ? ' custom-margins' : '')
                 }
                 onClickCapture={(event) => {
                     if (
@@ -384,9 +486,10 @@ function Workspace({ user, RegionBody }) {
                         >
                             <RegionBody
                                 item={item}
-                                current={current}
+                                current={current ?? { sections: base }}
                                 sections={sections}
                                 editing={editing}
+                                placingButtons={placingButtons}
                                 preview={preview}
                                 active={active}
                                 opened={opened}
@@ -402,6 +505,7 @@ function Workspace({ user, RegionBody }) {
                     );
                 })}
             </div>
+            {actions?.bottom}
         </>
     );
 }

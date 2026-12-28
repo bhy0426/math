@@ -13,6 +13,21 @@ import {
 import { pastePosition, place } from './free-position.mjs';
 import { zoneBox, localPoint, commonShift, movementLimits } from './zones.mjs';
 
+// 선택에 제한된 영역이 섞이면 전체 작업을 막아 일부만 바뀌지 않게 한다.
+export function useRegionActions(items, fallback = '영역 편집') {
+    const { canCopy, canDelete, canEdit, editLabel } = useLayoutConfig();
+    const copy = !canCopy || items.every(canCopy);
+    const remove = !canDelete || items.every(canDelete);
+    const item = items.length === 1 ? items[0] : null;
+    return {
+        copy,
+        duplicate: copy,
+        cut: copy && remove,
+        delete: remove,
+        label: item && (!canEdit || canEdit(item)) ? (editLabel?.(item) ?? fallback) : null,
+    };
+}
+
 // 상단과 우클릭 메뉴가 같은 레이어 순서를 사용한다.
 export function LayerButtons({ layout, index, update, menu }) {
     return layerTargets(layout, index).map(([label, target]) => (
@@ -100,6 +115,7 @@ export default function useRegionMenu({
     const item = layout[index];
     const next = nextRegionId(layout);
     const multiple = group.length > 1;
+    const allowed = useRegionActions(group);
 
     function open(event) {
         if (event.target.closest('.region-settings')) return;
@@ -200,7 +216,7 @@ export default function useRegionMenu({
         if (action === 'undo') return undo?.();
         if (action === 'redo') return redo?.();
         if (action === 'paste') return paste(clipboard, point?.position);
-        if ((point && !item) || !group.length) return;
+        if ((point && !item) || !group.length || !allowed[action]) return;
         if (action === 'copy') copy(snapshot(group));
         if (action === 'duplicate') paste(snapshot(group));
         if (action === 'delete' || action === 'cut') remove(group, action === 'cut');
@@ -226,24 +242,34 @@ export default function useRegionMenu({
                 <>
                     {!multiple && (
                         <>
-                            {button('영역 편집', () => edit(item.id))}
-                            <hr />
+                            {allowed.label && (
+                                <>
+                                    {button(allowed.label, () => edit(item.id))}
+                                    <hr />
+                                </>
+                            )}
                             <LayerButtons layout={layout} index={index} update={update} menu />
                         </>
                     )}
                     <hr />
-                    {button('복사', () => command('copy'), 'Ctrl+C')}
+                    {button('복사', allowed.copy && (() => command('copy')), 'Ctrl+C')}
                     {button(
                         '잘라내기',
-                        next || item.boxes || item.source ? () => command('cut') : null,
+                        allowed.cut && (next || item.boxes || item.source)
+                            ? () => command('cut')
+                            : null,
                         'Ctrl+X',
                     )}
-                    {button('복제', next && (() => command('duplicate')), 'Ctrl+D')}
+                    {button(
+                        '복제',
+                        allowed.duplicate && next && (() => command('duplicate')),
+                        'Ctrl+D',
+                    )}
                 </>
             )}
             {button('붙여넣기', next && clipboard && (() => command('paste')), 'Ctrl+V')}
             {!item && button('새 영역 추가', next && (() => add(point.position)))}
-            {item && button('삭제', () => command('delete'), 'Del', true)}
+            {item && button('삭제', allowed.delete && (() => command('delete')), 'Del', true)}
             <hr />
             {button('되돌리기', undo, 'Ctrl+Z')}
             {button('다시 실행', redo, 'Ctrl+Shift+Z')}

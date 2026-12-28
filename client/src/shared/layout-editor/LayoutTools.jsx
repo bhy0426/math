@@ -21,6 +21,7 @@ export default function LayoutTools({
     toggleLayout,
     command,
     copied,
+    extra,
     children,
 }) {
     const { layout, free, margins, changed, switchLayout, undo, redo, expand } = layoutState;
@@ -134,6 +135,7 @@ export default function LayoutTools({
                         )}
                     </div>
                     <div className="home-tool-group" role="group" aria-label="영역 관리">
+                        {extra}
                         {layout.some((r) => r.hidden) && (
                             <select
                                 className="region-restore"

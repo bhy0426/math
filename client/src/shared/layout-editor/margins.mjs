@@ -27,10 +27,16 @@ export function sitePart(grid, name) {
 
 export function applyPageMargins(grid, margins) {
     if (!grid || !margins) return;
+    const sidebar = grid.closest('.site-main.has-sidebar');
     const parts = ['header', 'footer'].filter((name) => margins[name]);
     function resize() {
         const width = document.documentElement.clientWidth;
         grid.style.setProperty('--page-width', width + 'px');
+        if (sidebar && margins.left != null) {
+            const max = limitFor('body', width);
+            for (const edge of ['left', 'right'])
+                sidebar.style.setProperty('--page-' + edge, Math.min(max, margins[edge]) + 'px');
+        }
         for (const name of parts) {
             const max = limitFor(name, width);
             const node = sitePart(grid, name);
@@ -50,6 +56,8 @@ export function applyPageMargins(grid, margins) {
     return () => {
         observer.disconnect();
         grid.style.removeProperty('--page-width');
+        sidebar?.style.removeProperty('--page-left');
+        sidebar?.style.removeProperty('--page-right');
         for (const name of parts) {
             const node = sitePart(grid, name);
             if (!node) continue;
@@ -84,7 +92,7 @@ export function rulerBounds(target, grid, margins, item, layout = []) {
     const pair = target === 'body' ? margins : margins?.[target];
     const body = target === 'body';
     const normal =
-        body && !grid.classList.contains('wide-grid')
+        body && !grid.closest('.has-sidebar') && !grid.classList.contains('wide-grid')
             ? box
             : grid.closest('.site-main').getBoundingClientRect();
     const leftMin = body ? sideMin(layout, 'left') : 0;

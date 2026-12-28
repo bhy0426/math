@@ -1,0 +1,126 @@
+.layout-page {
+    min-width: 0;
+}
+.layout-page .home-grid:not(.free-grid) {
+    row-gap: 20px;
+}
+.layout-page .home-grid:not(.free-grid) > .home-region:not(:first-child) {
+    margin-top: 0;
+}
+.layout-page .region-body .page-intro,
+.layout-page .region-body .academy-qna {
+    margin-bottom: 0;
+}
+.layout-page
+    .home-grid:not(.arranging)
+    > .home-region:has(> .region-body > .page-layout > .page-content:empty),
+.layout-page[data-layout='boards']
+    .home-grid:not(.arranging)
+    > [data-region='detail']:has(.board-detail:empty) {
+    display: none;
+}
+.layout-page[data-layout='boards']
+    .home-grid:not(.arranging, .free-grid):has(.board-detail:empty)
+    > [data-region='list'] {
+    grid-column: 1/-1;
+}
+.layout-placeholder {
+    margin: 0;
+    padding: 22px;
+    color: #505b70;
+    background: #f1f4fb;
+}
+@media (min-width: 981px) {
+    /* 사이드 메뉴도 본문 여백 안에 둔다. 영역이 메뉴 위를 덮지 않게 한다. */
+    .site-main.has-sidebar:has(.home-grid.custom-margins) {
+        width: auto;
+        margin-inline: var(--page-left, 20px) var(--page-right, 20px);
+    }
+    .site-main.has-sidebar:has(.home-grid.wide-grid:not(.custom-margins)) {
+        width: auto;
+        margin-inline: 28px;
+    }
+    .site-main.has-sidebar .layout-page .home-grid:is(.wide-grid, .custom-margins) {
+        width: auto;
+        margin-inline: 0;
+    }
+    .layout-page.account-panel:has(.custom-margins, .wide-grid) {
+        max-width: none;
+    }
+    .layout-page
+        .home-grid.free-grid.arranging
+        .home-region:not(:hover, [data-selected], :focus-within)
+        .region-tools {
+        opacity: 0;
+        pointer-events: none;
+    }
+}
+.guest-form-preview {
+    border: 0;
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+}
+dialog.site-margins {
+    padding: 0;
+    width: min(460px, 94vw);
+    border: 0;
+    color: #1f2634;
+    background: #fff;
+    font:
+        14px/1.6 system-ui,
+        sans-serif;
+    box-shadow: 0 20px 80px #13223844;
+    &::backdrop {
+        background: #08142c66;
+    }
+    h2 {
+        color: white;
+        background: #212a3b;
+        font-size: 17px;
+        margin: 0;
+        padding: 14px 22px;
+    }
+    p {
+        margin: 18px 22px 0;
+    }
+    fieldset {
+        border: none;
+        padding: 0 22px 22px;
+        margin: 0;
+    }
+    label {
+        font-size: 14px;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+    }
+    input[type='checkbox'] {
+        width: 16px;
+        height: 16px;
+        min-height: 0;
+    }
+    .margin-fields {
+        display: flex;
+        gap: 16px;
+    }
+    .margin-fields label {
+        display: block;
+        min-width: 0;
+    }
+    .margin-fields input {
+        display: block;
+        width: 100%;
+        margin-top: 6px;
+        padding: 8px;
+    }
+    footer {
+        display: flex;
+        gap: 10px;
+        justify-content: flex-end;
+        margin-top: 18px;
+    }
+    [role='alert'] {
+        color: #ab1b2c;
+    }
+}
