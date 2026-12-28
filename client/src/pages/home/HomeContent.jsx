@@ -3,23 +3,9 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../../shared/auth';
 import { siteName } from '../../shared/site-navigation';
 import { Page } from '../../shared/components';
-import CanvasView from '../../shared/canvas-editor/CanvasView';
-import { teacherLink } from '../../../../shared/banner-links.mjs';
-import teacherIcon from '../../assets/site/ding-mark.png';
-import school from '../../assets/site/school.svg';
-import play from '../../assets/site/play.svg';
-import question from '../../assets/site/qna.svg';
-import news from '../../assets/site/news.svg';
+import { shortcutIcon } from '../../shared/canvas-editor/CanvasView';
 import Banner from './Banner';
 import { CourseList, BoardList } from './HomeLists';
-
-const icons = {
-    '/info': school,
-    [teacherLink.to]: teacherIcon,
-    '/courses': play,
-    '/info#qna': question,
-    '/boards': news,
-};
 
 function Shortcuts({ links, nested }) {
     const Wrapper = nested ? 'div' : 'nav';
@@ -27,7 +13,7 @@ function Shortcuts({ links, nested }) {
         <Wrapper className="home-shortcuts" aria-label={nested ? undefined : '바로가기'}>
             {links.map(({ to, label, text }) => (
                 <Link key={to} to={to}>
-                    <img src={icons[to]} alt="" />
+                    <img src={shortcutIcon(to)} alt="" />
                     <span>
                         <b>{label}</b>
                         <small>{text}</small>
@@ -46,6 +32,7 @@ export default function HomeContent({
     preview,
     coursePreview,
     active,
+    replace,
     previewSlide,
     setPreviewSlide,
     onClose,
@@ -53,7 +40,6 @@ export default function HomeContent({
     const { user } = useAuth();
     const [introVersion, bumpIntro] = useState(0);
     const source = item.source ?? item.id;
-    if (item.boxes) return <CanvasView boxes={item.boxes} preview={editing} />;
     const fields = item.data ?? sections;
     switch (source) {
         case 'banners': {
@@ -71,10 +57,13 @@ export default function HomeContent({
             );
         }
         case 'shortcuts':
-            return <Shortcuts links={fields.shortcuts} nested={item.tag === 'nav'} />;
+            return replace ? null : (
+                <Shortcuts links={fields.shortcuts} nested={item.tag === 'nav'} />
+            );
         case 'courses':
             return (
                 <CourseList
+                    hideTitle={replace}
                     canManage={user?.canManage}
                     sections={fields}
                     guest={!user}
@@ -82,7 +71,7 @@ export default function HomeContent({
                 />
             );
         case 'boards':
-            return <BoardList sections={fields} guest={!user} />;
+            return <BoardList hideTitle={replace} sections={fields} guest={!user} />;
         case 'intro':
             return (
                 <Page
@@ -92,6 +81,7 @@ export default function HomeContent({
                     className="home-intro"
                     homeEditor={{
                         open: active,
+                        replace,
                         close: () => {
                             bumpIntro((n) => n + 1);
                             onClose();

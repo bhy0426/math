@@ -22,6 +22,7 @@ const regionKeys = {
     ratio: undefined,
     frame: undefined,
     position: undefined,
+    canvas: undefined,
 };
 const defaultKeys = { ...regionKeys, hidden: false };
 const customKeys = { ...regionKeys, boxes: undefined, source: undefined, data: undefined };
@@ -123,6 +124,23 @@ function validatePosition(position) {
     return { x, y, width, ...(wide && { wide: true }), ...options };
 }
 
+// 강좌·공지 목록은 제목만 교체한다. 로그인 폼 등 기능 영역은 원래 내용을 항상 유지한다.
+const replaceable = new Set(['shortcuts', 'intro', 'courses', 'boards', 'qna', 'profile']);
+export function canReplaceContent(item) {
+    return !item?.boxes && replaceable.has(item?.source ?? item?.id);
+}
+
+function validateRegionCanvas(item) {
+    checkKeys(item.canvas, { placement: '', boxes: [] }, '영역 내 상자');
+    const { placement, boxes } = item.canvas;
+    if (placement === 'replace') {
+        if (!canReplaceContent(item)) throw new Error('이 영역의 기본 내용은 교체할 수 없습니다.');
+    } else if (!['above', 'below', 'left', 'right'].includes(placement)) {
+        throw new Error('영역 안의 상자 배치 위치를 확인하세요.');
+    }
+    return { placement, boxes: validateCanvasBoxes(boxes) };
+}
+
 function regionContent(item, { requiredIds, copyData, validateBase, label = '영역' }) {
     if (requiredIds.includes(item?.id)) {
         checkKeys(item, defaultKeys, label);
@@ -139,7 +157,8 @@ function regionContent(item, { requiredIds, copyData, validateBase, label = '영
         if (!Object.hasOwn(item, 'data')) return { source: item.source };
         return { source: item.source, data: copyData(item.source, item.data) };
     }
-    if (Object.hasOwn(item, 'data')) throw new Error('자유 영역에는 상자만 추가할 수 있습니다.');
+    if (Object.hasOwn(item, 'data') || Object.hasOwn(item, 'canvas'))
+        throw new Error('자유 영역에는 상자만 추가할 수 있습니다.');
     return { boxes: validateCanvasBoxes(item.boxes) };
 }
 
@@ -174,6 +193,7 @@ function validateRegion(item, schema) {
     if (!Number.isInteger(width) || width < minSectionWidth || width > 12)
         throw new Error(`영역 너비는 ${minSectionWidth}~12칸으로 설정하세요.`);
     const region = { id, width, ...regionHeight(item) };
+    if (Object.hasOwn(item, 'canvas')) region.canvas = validateRegionCanvas(item);
     if (Object.hasOwn(item, 'label')) region.label = text(item.label, regionLabelLimit);
     if (Object.hasOwn(item, 'position')) region.position = validatePosition(item.position);
     if (Object.hasOwn(item, 'frame')) {

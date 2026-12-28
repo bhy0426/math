@@ -1,4 +1,4 @@
-import { bannerDestination, validatePhoto } from './banner-links.mjs';
+import { bannerDestination, teacherLink, validatePhoto } from './banner-links.mjs';
 
 // 편집기와 서버 모두 원본 배너 픽셀을 기준으로 위치와 크기를 계산한다.
 export const canvasWidth = 1180;
@@ -156,6 +156,14 @@ function validateLink(link) {
 }
 
 // 템플릿에 넣을 수 있는 로컬 그림과 단색 면만 허용한다. 외부 주소나 SVG 원문은 받지 않는다.
+export const shortcutImages = {
+    '/info': 'shortcut-school',
+    [teacherLink.to]: 'shortcut-teacher',
+    '/courses': 'shortcut-play',
+    '/info#qna': 'shortcut-question',
+    '/boards': 'shortcut-news',
+};
+
 const presetImages = new Set([
     'textbooks',
     'questions',
@@ -191,6 +199,7 @@ const presetImages = new Set([
     'professor',
     'ridge',
     'safety',
+    ...Object.values(shortcutImages),
     'slate',
     'slope',
     'solids',

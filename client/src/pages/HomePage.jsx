@@ -1,5 +1,6 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, useEffect, useState } from 'react';
 import { siteName } from '../shared/site-navigation';
+import RegionSurface from '../shared/layout-editor/RegionSurface';
 import LayoutEditor from '../shared/layout-editor/LayoutEditor';
 import { homeConfig } from './home/home-config.mjs';
 import HomeContent from './home/HomeContent';
@@ -15,31 +16,24 @@ export default function HomePage() {
 }
 
 // 배너의 슬라이드와 안내 본문은 메인에서만 다룬다.
-function HomeRegionBody({
-    item,
-    current,
-    editing,
-    preview,
-    active,
-    opened,
-    regionPreview,
-    setRegionPreview,
-    onClose,
-    ...editor
-}) {
+function HomeRegionBody(props) {
+    const { item, current, editing, preview, sections, regionPreview, setRegionPreview } = props;
     const [slide, setSlide] = useState(0);
     const source = item.source ?? item.id;
-    const { sections } = editor;
-    function close(result) {
-        setSlide(0);
-        onClose(result);
-    }
     return (
-        <div
-            className={source === 'intro' ? 'region-body' : 'region-body home'}
-            data-frame={item.frame}
+        <RegionSurface
+            {...props}
+            className={source === 'intro' ? '' : 'home'}
+            editor={SectionEditor}
+            slide={slide % (item.data?.banners ?? sections.banners).length}
+            setSlide={setSlide}
+            originalLabel={source === 'intro' ? '기존 본문 편집' : null}
+            onClose={(result) => {
+                setSlide(0);
+                props.onClose(result);
+            }}
         >
-            {!(opened && (item.boxes || source === 'banners')) && (
+            {({ active, replace, onClose }) => (
                 <HomeContent
                     item={item}
                     sections={sections}
@@ -47,27 +41,12 @@ function HomeRegionBody({
                     preview={preview}
                     coursePreview={current.coursePreview}
                     active={active}
+                    replace={replace}
                     previewSlide={regionPreview}
                     setPreviewSlide={setRegionPreview}
-                    onClose={close}
+                    onClose={onClose}
                 />
             )}
-            {active && source !== 'intro' && (
-                <Suspense fallback={<p role="status">편집 도구를 불러오는 중…</p>}>
-                    <SectionEditor
-                        {...editor}
-                        area={source}
-                        label={homeConfig.regionName(item)}
-                        item={item}
-                        original={current.sections}
-                        slide={slide % (item.data?.banners ?? sections.banners).length}
-                        setSlide={setSlide}
-                        previewSlide={regionPreview}
-                        setPreviewSlide={setRegionPreview}
-                        onClose={close}
-                    />
-                </Suspense>
-            )}
-        </div>
+        </RegionSurface>
     );
 }

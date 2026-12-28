@@ -15,7 +15,7 @@ import { zoneBox, localPoint, commonShift, movementLimits } from './zones.mjs';
 
 // 선택에 제한된 영역이 섞이면 전체 작업을 막아 일부만 바뀌지 않게 한다.
 export function useRegionActions(items, fallback = '영역 편집') {
-    const { canCopy, canDelete, canEdit, editLabel } = useLayoutConfig();
+    const { canCopy, canDelete } = useLayoutConfig();
     const copy = !canCopy || items.every(canCopy);
     const remove = !canDelete || items.every(canDelete);
     const item = items.length === 1 ? items[0] : null;
@@ -24,7 +24,7 @@ export function useRegionActions(items, fallback = '영역 편집') {
         duplicate: copy,
         cut: copy && remove,
         delete: remove,
-        label: item && (!canEdit || canEdit(item)) ? (editLabel?.(item) ?? fallback) : null,
+        label: item ? fallback : null,
     };
 }
 

@@ -232,12 +232,12 @@ export default function InfoPage() {
             onActivate={answerQuestion}
             disabledReason={action.busy ? '질문·답변 저장을 마친 뒤 편집해 주세요.' : ''}
             regions={{
-                qna: ({ active, onClose }) => (
+                qna: ({ active, onClose, replace }) => (
                     <div className="academy-qna">
                         <PageIntro
                             title="질문과 답변"
                             slug="qna"
-                            homeEditor={{ open: active, close: () => onClose() }}
+                            homeEditor={{ open: active, replace, close: () => onClose() }}
                         />
                         <ActionSlot name="toolbar" />
                         {!user && <Link to="/login">로그인하고 질문하기</Link>}

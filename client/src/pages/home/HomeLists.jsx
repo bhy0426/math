@@ -4,14 +4,14 @@ import { useResource } from '../../shared/hooks';
 import BookCover from '../../shared/BookCover';
 
 // 비회원에게는 메인 응답에 포함된 공개 소개만 표시한다. 강좌 API 권한은 그대로 유지한다.
-export function CourseList({ canManage, sections, guest, preview }) {
+export function CourseList({ canManage, sections, guest, preview, hideTitle }) {
     const { limit, title } = sections.courses;
     const courses = useResource(guest ? null : '/courses?limit=' + limit);
     const items = guest ? (preview ?? []).slice(0, limit) : courses.data?.courses;
     return (
         <>
-            {' '}
             <ListHeading
+                hideTitle={hideTitle}
                 title={
                     (guest || canManage) && title === defaultSections.courses.title
                         ? guest
@@ -49,12 +49,12 @@ export function CourseList({ canManage, sections, guest, preview }) {
     );
 }
 
-export function BoardList({ sections, guest }) {
+export function BoardList({ sections, guest, hideTitle }) {
     const boards = useResource(guest ? null : '/boards?limit=' + sections.boards.limit);
     if (guest)
         return (
             <>
-                <ListHeading title={sections.boards.title} />
+                <ListHeading hideTitle={hideTitle} title={sections.boards.title} />
                 <Link className="notice-invite" to="/login">
                     <strong>수업 소식과 일정</strong>
                     <span>로그인하고 공지 보기</span>
@@ -63,8 +63,7 @@ export function BoardList({ sections, guest }) {
         );
     return (
         <>
-            {' '}
-            <ListHeading title={sections.boards.title} to="/boards" />
+            <ListHeading hideTitle={hideTitle} title={sections.boards.title} to="/boards" />
             <div className="home-notices">
                 {boards.data?.boards.map((board) => (
                     <Link key={board.id} to={`/boards?boardId=${board.id}`}>
@@ -82,11 +81,11 @@ export function BoardList({ sections, guest }) {
     );
 }
 
-function ListHeading({ title, to, guest }) {
+function ListHeading({ title, to, guest, hideTitle }) {
     const label = guest ? '로그인' : '전체보기';
     return (
         <div className="home-list-heading">
-            <h2>{title}</h2>
+            <h2 className={hideTitle ? 'region-heading-accessible' : undefined}>{title}</h2>
             {to && (
                 <Link to={to} aria-label={title + ' ' + label}>
                     {label}

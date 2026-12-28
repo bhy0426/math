@@ -70,9 +70,17 @@ function closeAudienceGaps(layout, visible) {
 }
 
 // 일반 페이지에서는 자유 영역만 필터링한다. 메인의 기본 영역은 빈 자리와 기본 문구로 대체한다.
-async function visibleSections(sections, { userId, editor }, placeholders = []) {
+async function visibleSections(
+    sections,
+    { userId, editor, canManage },
+    { placeholders = [], managerRegions = [] } = {},
+) {
     const { layout } = sections;
-    if (editor || !layout?.some((r) => r.audience !== undefined)) return sections;
+    if (editor || !layout) return sections;
+    // 숨김 영역과 관리자만 쓰는 기능에 붙인 글·사진은 같은 표시 권한을 따른다.
+    const hideCanvas = (r) => r.hidden || (!canManage && managerRegions.includes(r.id));
+    if (!layout.some((r) => r.audience !== undefined || (r.canvas && hideCanvas(r))))
+        return sections;
     const groups = await membershipIds(layout, userId);
     const allowed = new Set(layout.filter((r) => canSee(r, userId, groups)).map((r) => r.id));
     const result = { ...sections, layout: [] };
@@ -82,6 +90,7 @@ async function visibleSections(sections, { userId, editor }, placeholders = []) 
         if (source && !region.data && !allowed.has(source)) continue;
         if (allowed.has(id)) {
             const { groupIds, audience, ...visible } = region;
+            if (hideCanvas(visible)) delete visible.canvas;
             result.layout.push(visible);
             continue;
         }
@@ -104,7 +113,7 @@ async function readHome(viewer = {}) {
     if (page.status !== 'publish') fail(404, '공개된 페이지가 없습니다.');
     const saved = validateSections(JSON.parse(page.content));
     return {
-        sections: await visibleSections(saved, viewer, defaultLayout),
+        sections: await visibleSections(saved, viewer, { placeholders: defaultLayout }),
         revision: page.revision,
     };
 }

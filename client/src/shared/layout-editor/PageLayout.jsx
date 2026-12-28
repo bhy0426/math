@@ -1,17 +1,16 @@
-import { createContext, lazy, Suspense, useContext, useEffect, useMemo } from 'react';
+import { createContext, useContext, useEffect, useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 import { pageLayouts } from '../../../../shared/page-layouts.mjs';
 import { PageIntro } from '../components';
 import { siteName } from '../site-navigation';
-import CanvasView from '../canvas-editor/CanvasView';
+import RegionSurface from './RegionSurface';
 import LayoutEditor from './LayoutEditor';
 import { useLayoutConfig } from './useLayoutState';
 import './page-layout.css';
 
 const Content = createContext(null);
-const RegionEditor = lazy(() => import('./RegionEditor'));
 
-// 배치 문서에는 영역의 이름과 좌표만 둔다. 폼·목록·동작과 권한은 각 화면이 담당한다.
+// 배치 문서에는 영역 설정과 꾸미기용 상자만 둔다. 폼·목록·동작과 권한은 각 화면이 담당한다.
 function configFor(slug, pathname) {
     const config = pageLayouts[slug];
     const { names, required } = config;
@@ -36,19 +35,8 @@ function configFor(slug, pathname) {
         canCopy: isFree,
         canDelete: (item) => !required.includes(item.id),
         canRestrict: isFree,
-        canEdit: (item) => isFree(item) || ['intro', 'qna', 'profile'].includes(item.id),
-        editLabel: (item) => (item.id === 'profile' ? '강사 소개 편집' : '영역 편집'),
         separateCopies: (layout) => layout,
         copyRegion: (item, id) => structuredClone({ ...item, id }),
-        prepareEdit(id, layout, changed) {
-            if (changed && Object.hasOwn(names, id)) {
-                window.alert(
-                    '안내와 프로필은 별도로 저장됩니다. 먼저 배치를 저장하거나 취소해 주세요.',
-                );
-                return 'cancel';
-            }
-            return 'edit';
-        },
     };
 }
 
@@ -88,48 +76,39 @@ export default function PageLayout({
 }
 
 function PageRegion(props) {
-    const { item, editing, active, opened, onClose, current, regionPreview, setRegionPreview } =
-        props;
+    const { item, editing } = props;
     const { intro, parts } = useContext(Content);
     const { regionName } = useLayoutConfig();
     const content = parts[item.id];
-    if (item.boxes)
-        return (
-            <div className="region-body" data-frame={item.frame}>
-                {!opened && <CanvasView boxes={item.boxes} preview={editing} />}
-                {active && (
-                    <Suspense fallback={<p role="status">편집 도구를 불러오는 중…</p>}>
-                        <RegionEditor
-                            {...props}
-                            original={current.sections}
-                            label={regionName(item)}
-                            previewSlide={regionPreview}
-                            setPreviewSlide={setRegionPreview}
-                        />
-                    </Suspense>
-                )}
-            </div>
-        );
+    const original = ['intro', 'qna'].includes(item.id)
+        ? '기존 본문 편집'
+        : item.id === 'profile'
+          ? '강사 정보 편집'
+          : null;
     return (
-        <div className="region-body" data-frame={item.frame} inert={editing && !active}>
-            {item.id === 'intro' ? (
-                <PageIntro
-                    {...intro}
-                    primaryPage
-                    homeEditor={{ open: active, close: () => onClose() }}
-                />
-            ) : (
-                <div className="page-layout">
-                    <div className="page-content">
-                        {typeof content === 'function' ? content(props) : content}
-                        {editing && !content && (
-                            <p className="layout-placeholder">
-                                {regionName(item)} · 표시할 내용이 있을 때 보입니다.
-                            </p>
-                        )}
+        <RegionSurface {...props} originalLabel={original}>
+            {({ active, replace, onClose }) =>
+                item.id === 'intro' ? (
+                    <PageIntro
+                        {...intro}
+                        primaryPage
+                        homeEditor={{ open: active, replace, close: () => onClose() }}
+                    />
+                ) : (
+                    <div className="page-layout">
+                        <div className="page-content">
+                            {typeof content === 'function'
+                                ? content({ ...props, active, replace, onClose })
+                                : content}
+                            {editing && !content && (
+                                <p className="layout-placeholder">
+                                    {regionName(item)} · 표시할 내용이 있을 때 보입니다.
+                                </p>
+                            )}
+                        </div>
                     </div>
-                </div>
-            )}
-        </div>
+                )
+            }
+        </RegionSurface>
     );
 }

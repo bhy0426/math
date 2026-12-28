@@ -1133,6 +1133,89 @@ describe('페이지 영역 크기 조절 정렬선', function () {
 });
 
 describe('공통 영역 배치와 메인 전용 저장 규칙', function () {
+    const icon = {
+        kind: 'image',
+        image: 'shortcut-school',
+        alt: '학원 소개',
+        x: 10,
+        y: 20,
+        width: 54,
+        height: 54,
+    };
+    const canvas = { placement: 'replace', boxes: [icon] };
+
+    it('모든 화면에서 글·사진을 네 방향에 배치하고 안내 영역만 교체한다', async () => {
+        const { pageLayouts } = await import('../shared/page-layouts.mjs');
+        const { validateLibrary } = await import('../shared/editor-library.mjs');
+        const { canReplaceContent } = await import('../shared/region-layout.mjs');
+        const { textBox } = await import('../client/src/shared/canvas-editor/presets.mjs');
+        const boxes = [icon, textBox('안내 문구', 100, 20, 240, 72, 26)];
+        for (const page of Object.values(pageLayouts)) {
+            for (const placement of ['above', 'below', 'left', 'right']) {
+                const layout = page.defaultLayout.map((item) => ({
+                    ...item,
+                    canvas: { placement, boxes },
+                }));
+                assert.deepEqual(page.validate({ layout }).layout, layout);
+            }
+            for (const item of page.defaultLayout) {
+                const allowed = ['intro', 'qna', 'profile'].includes(item.id);
+                assert.equal(canReplaceContent(item), allowed);
+                const layout = page.defaultLayout.map((r) => (r === item ? { ...r, canvas } : r));
+                const archive = { frames: [], layouts: [{ name: '안내', layout }] };
+                if (allowed) {
+                    assert.deepEqual(page.validate({ layout }).layout, layout);
+                    assert.deepEqual(validateLibrary(archive, page.library.schema), archive);
+                } else {
+                    assert.throws(() => page.validate({ layout }), /교체/);
+                    assert.throws(() => validateLibrary(archive, page.library.schema), /교체/);
+                }
+            }
+        }
+    });
+
+    it('메인 사본의 상자와 링크를 독립적으로 보존하고 배너 교체·자유 영역 중첩은 막는다', async () => {
+        const { defaultLayout, validateLayout } = await import('../shared/home-sections.mjs');
+        const { canReplaceContent } = await import('../shared/region-layout.mjs');
+        const icons = ['school', 'teacher', 'play', 'question', 'news'].map((name) => ({
+            ...icon,
+            image: 'shortcut-' + name,
+            link: { to: '/courses', newTab: false },
+        }));
+        const copy = { id: 'custom-1', width: 12, height: 0 };
+        for (const { id } of defaultLayout) {
+            const source = { ...copy, source: id, canvas: { ...canvas, boxes: icons } };
+            const layout = defaultLayout.map((r) => (r.id === id ? { ...r, canvas } : r));
+            assert.equal(canReplaceContent(source), id !== 'banners');
+            if (id === 'banners') {
+                assert.throws(() => validateLayout(layout), /교체/);
+                assert.throws(() => validateLayout([...defaultLayout, source]), /교체/);
+            } else {
+                assert.deepEqual(validateLayout([...layout, source]), [...layout, source]);
+            }
+        }
+        assert.throws(() =>
+            validateLayout([
+                ...defaultLayout,
+                { ...copy, boxes: icons, canvas: { ...canvas, placement: 'above' } },
+            ]),
+        );
+        for (const invalid of [
+            null,
+            {},
+            { ...canvas, html: '임의 내용' },
+            { ...canvas, placement: 'inside' },
+            { ...canvas, boxes: [] },
+            { ...canvas, boxes: Array(17).fill(icon) },
+            { ...canvas, boxes: [{ ...icon, image: 'shortcut-private' }] },
+            { ...canvas, boxes: [{ ...icon, link: { to: '/manager', newTab: false } }] },
+        ]) {
+            assert.throws(() =>
+                validateLayout([...defaultLayout, { ...copy, source: 'intro', canvas: invalid }]),
+            );
+        }
+    });
+
     it('다른 페이지는 자체 필수 영역을 쓰고 좌표와 너비는 같은 기준으로 검사한다', async () => {
         const { validateRegionLayout } = await import('../shared/region-layout.mjs');
         const schema = { requiredIds: ['profile', 'history'] };

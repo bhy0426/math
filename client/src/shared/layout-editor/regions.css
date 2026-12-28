@@ -373,7 +373,7 @@
         position: absolute;
         left: 8px;
         top: 5px;
-        z-index: 5;
+        z-index: 8;
         max-width: calc(100% - 16px);
         margin: 0;
         color: white;
@@ -717,16 +717,12 @@
     .home-region[data-sizing='ratio']:not(.opened) > .region-body {
         aspect-ratio: var(--ratio);
     }
-    .home-region[data-sizing]:not(.opened)
-        > .region-body
-        > .canvas-frame {
+    .home-region[data-sizing]:not(.opened) > .region-body > .canvas-frame {
         width: 100%;
         height: 100%;
         min-height: 0;
     }
-    .home-region[data-sizing]:not(.opened)
-        .region-body > .canvas-frame
-        .canvas-surface {
+    .home-region[data-sizing]:not(.opened) .region-body > .canvas-frame .canvas-surface {
         left: 50%;
         top: 50%;
         transform-origin: center;

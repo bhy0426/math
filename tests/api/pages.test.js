@@ -15,10 +15,15 @@ const {
     Role,
     User,
 } = require('../../src/models');
-const { defaultSections, defaultLayout } = require('../../shared/home-sections.mjs');
+const {
+    defaultSections,
+    defaultLayout,
+    sectionsSlug,
+    sectionsTitle,
+} = require('../../shared/home-sections.mjs');
 const { pageActions } = require('../../shared/page-actions.mjs');
 const { pageLayouts, globalLayout } = require('../../shared/page-layouts.mjs');
-const { libraryTitle } = require('../../shared/editor-library.mjs');
+const { librarySlug, libraryTitle } = require('../../shared/editor-library.mjs');
 const { base, client, login, freshData, classroomFixture } = require('./context');
 
 // 1x1 PNG 이미지
@@ -100,8 +105,26 @@ describe('Pages API (/api/pages)', () => {
     });
 
     describe('사이트 여백과 페이지별 배치', () => {
-        const { info, login: signIn } = pageLayouts;
-        const slugs = [globalLayout.slug, info.slug, info.library.slug, signIn.slug];
+        const { info, login: signIn, inbox } = pageLayouts;
+        const home = { slug: sectionsSlug, title: sectionsTitle };
+        const slugs = [
+            globalLayout.slug,
+            info.slug,
+            info.library.slug,
+            signIn.slug,
+            inbox.slug,
+            sectionsSlug,
+            librarySlug,
+        ];
+        const icon = {
+            kind: 'image',
+            image: 'shortcut-teacher',
+            alt: '강사 소개',
+            x: 20,
+            y: 10,
+            width: 70,
+            height: 70,
+        };
         afterEach(() => Page.destroy({ where: { slug: slugs } }));
 
         function save({ slug, title }, doc, revision = 0, status = 'publish') {
@@ -112,6 +135,107 @@ describe('Pages API (/api/pages)', () => {
                 status,
             });
         }
+
+        it('기본 영역의 상자는 원래 기능을 유지하며 숨김·관리자 전용이면 공개하지 않는다', async () => {
+            const canvas = { placement: 'below', boxes: [icon] };
+            const layout = inbox.defaultLayout.map((r) => ({
+                ...r,
+                canvas,
+                ...(r.id === 'intro' && { hidden: true }),
+            }));
+            const url = '/pages/' + inbox.slug;
+            assert.equal((await save(inbox, { layout })).status, 200);
+            assert.equal((await guest('GET', url)).status, 401);
+            assert.deepEqual((await admin('GET', url)).json.sections.layout, layout);
+            const visible = (await student('GET', url)).json.sections.layout;
+            assert.deepEqual(
+                visible.filter((r) => r.canvas).map((r) => r.id),
+                ['body'],
+            );
+            assert.deepEqual(visible.find((r) => r.id === 'body').canvas, canvas);
+            const invalid = layout.map((r) => ({
+                ...r,
+                canvas: { ...canvas, placement: 'replace' },
+            }));
+            assert.equal((await save(inbox, { layout: invalid }, 1)).status, 400);
+            assert.equal((await save(inbox, inbox.initial, 1)).status, 200);
+            assert.deepEqual((await student('GET', url)).json.sections, inbox.initial);
+        });
+
+        it('메인 원본과 사본의 사진은 한 번만 조회하고 지정 그룹만 볼 수 있다', async () => {
+            const group = await Group.create({ name: '원본과 사본 공개반' });
+            const hook = 'region-canvas-images';
+            try {
+                const photo = await uploadPicture();
+                const canvas = { placement: 'replace', boxes: [{ ...icon, image: photo.url }] };
+                const settings = { canvas, audience: 'groups', groupIds: [group.id] };
+                const layout = defaultLayout.map((r) =>
+                    r.id === 'courses' ? { ...r, ...settings } : r,
+                );
+                layout.push({
+                    id: 'custom-1',
+                    width: 6,
+                    height: 0,
+                    source: 'courses',
+                    data: { courses: defaultSections.courses },
+                    ...settings,
+                });
+                let queries = 0;
+                PageImage.addHook('beforeFind', hook, () => {
+                    queries++;
+                });
+                const saved = await save(home, { ...defaultSections, layout });
+                assert.equal(saved.status, 200, saved.json?.message);
+                assert.equal(queries, 1);
+                const url = '/pages/' + home.slug;
+                for (const reader of [guest, student]) {
+                    const response = await reader('GET', url);
+                    assert.equal(response.status, 200);
+                    assert.equal(JSON.stringify(response.json).includes(photo.url), false);
+                }
+                await GroupMember.create({ group_id: group.id, user_id: studentId });
+                const visible = (await student('GET', url)).json.sections.layout;
+                assert.deepEqual(
+                    visible.filter((r) => r.canvas).map((r) => r.canvas),
+                    [canvas, canvas],
+                );
+                assert.doesNotMatch(JSON.stringify(visible), /groupIds|audience/);
+            } finally {
+                PageImage.removeHook('beforeFind', hook);
+                await group.destroy();
+            }
+        });
+
+        it('메인 배너 사본·하위 화면·각 보관함이 모두 미등록 사진을 거부한다', async () => {
+            const image = '/api/pages/media/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.png';
+            const canvas = { placement: 'right', boxes: [{ ...icon, image }] };
+            const { banners, autoPlay } = defaultSections;
+            const copy = {
+                id: 'custom-1',
+                source: 'banners',
+                data: { banners, autoPlay },
+                width: 12,
+                height: 0,
+                canvas,
+            };
+            for (const [page, slug, doc] of [
+                [home, librarySlug, { ...defaultSections, layout: [...defaultLayout, copy] }],
+                [
+                    info,
+                    info.library.slug,
+                    { layout: info.defaultLayout.map((r) => ({ ...r, canvas })) },
+                ],
+            ]) {
+                const archive = { layouts: [{ name: '검증', layout: doc.layout }], frames: [] };
+                for (const response of [
+                    await save(page, doc),
+                    await save({ slug, title: libraryTitle }, archive, 0, 'private'),
+                ]) {
+                    assert.equal(response.status, 400);
+                    assert.match(response.json.message, /사진 보관함에 없는/);
+                }
+            }
+        });
 
         it('공통 여백에는 본문 좌우 값 또는 null만 저장하고 페이지의 여백과 버전은 유지한다', async () => {
             const url = '/pages/site-layout';

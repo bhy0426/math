@@ -149,11 +149,18 @@ export default function TeacherPage() {
             title="수업 안내"
             documentTitle={name + ' 선생님 · 강사 소개'}
             regions={{
-                profile: ({ active, onClose }) => (
+                profile: ({ active, replace, onClose }) => (
                     <>
                         {error && <p role="alert">{error}</p>}
                         {!active && message && <p role="status">{message}</p>}
-                        {data && <Introduction key={data.revision} profile={data.profile} />}
+                        {data &&
+                            (replace ? (
+                                <div className="teacher-gallery">
+                                    <Portraits key={data.revision} photos={data.profile.photos} />
+                                </div>
+                            ) : (
+                                <Introduction key={data.revision} profile={data.profile} />
+                            ))}
                         {active && (
                             <Suspense
                                 fallback={<p role="status">강사 소개 편집기를 불러오는 중…</p>}

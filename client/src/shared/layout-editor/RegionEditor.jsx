@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { canReplaceContent } from '../../../../shared/region-layout.mjs';
 import { useLayoutConfig } from './useLayoutState';
 import CanvasStudio from '../canvas-editor/CanvasStudio';
 import { listenEditorSave } from '../editor-keys.mjs';
@@ -12,6 +13,9 @@ export default function RegionEditor({
     renderStudio,
     renderOptions,
     previewNote,
+    preset,
+    originalLabel,
+    onOriginal,
     item,
     layoutChanged,
     label,
@@ -31,6 +35,15 @@ export default function RegionEditor({
     const changed = JSON.stringify(original) !== JSON.stringify(sections);
     const busy = saving || uploading;
     const empty = item.boxes?.length === 0;
+    const source = item.source ?? item.id;
+    const canvas = item.canvas ?? preset;
+    const seeded = !item.canvas && Boolean(preset?.boxes.length);
+    const list = source === 'courses' || source === 'boards';
+    const replaceLabel = list
+        ? '목록 제목 대신'
+        : source === 'profile'
+          ? '강사 소개 문구 대신'
+          : '기존 내용 대신';
     const saveButton = useRef(null);
     useEffect(() => listenEditorSave(saveButton), []);
     useEditingGuard(changed, busy);
@@ -38,6 +51,12 @@ export default function RegionEditor({
         onChange(replaceRegion(sections, next, defaultLayout));
     }
 
+    // 빈 캔버스는 문서에 넣지 않는다. 상자를 모두 지우면 원래 화면을 다시 사용한다.
+    function setCanvas(boxes, placement = canvas.placement) {
+        const { canvas: previous, ...base } = item;
+        const next = boxes.length ? { ...base, canvas: { placement, boxes } } : base;
+        onChange(replaceRegion(sections, next, defaultLayout), { placement, boxes: [] });
+    }
     function startPreview() {
         try {
             validate(sections);
@@ -79,12 +98,15 @@ export default function RegionEditor({
 
     return (
         <>
-            {item.boxes && (
+            {(item.boxes || canvas) && (
                 <CanvasStudio
-                    boxes={item.boxes}
+                    title={canvas ? label : undefined}
+                    boxes={item.boxes ?? canvas.boxes}
                     busy={busy}
                     setUploading={setUploading}
-                    onChange={(boxes) => changeRegion({ ...item, boxes })}
+                    onChange={(boxes) =>
+                        canvas ? setCanvas(boxes) : changeRegion({ ...item, boxes })
+                    }
                 />
             )}
             {renderStudio?.({ busy, setUploading })}
@@ -99,14 +121,93 @@ export default function RegionEditor({
                                 ? '선택한 그룹에 표시됩니다.'
                                 : item.audience === 'members'
                                   ? '로그인 회원에게 표시됩니다.'
-                                  : '모든 방문자에게 표시됩니다.'}
+                                  : '페이지 접근 권한을 따릅니다.'}
                         </span>
                         <button type="button" disabled={empty} onClick={startPreview}>
                             미리보기
                         </button>
                     </div>
+                    {canvas && (
+                        <div className="region-canvas-settings">
+                            <label>
+                                상자 배치
+                                <select
+                                    value={canvas.placement}
+                                    onChange={(e) => setCanvas(canvas.boxes, e.target.value)}
+                                >
+                                    {canReplaceContent(item) && (
+                                        <option value="replace">{replaceLabel}</option>
+                                    )}
+                                    <option value="above">기존 내용 위</option>
+                                    <option value="below">기존 내용 아래</option>
+                                    <option value="left">기존 내용 왼쪽</option>
+                                    <option value="right">기존 내용 오른쪽</option>
+                                </select>
+                            </label>
+                            {seeded && (
+                                <button type="button" onClick={() => setCanvas(canvas.boxes)}>
+                                    원본을 상자로 적용
+                                </button>
+                            )}
+                            {!!canvas.boxes.length && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        if (
+                                            seeded ||
+                                            window.confirm(
+                                                '이 영역의 상자를 모두 비우고 기존 내용을 표시할까요? 저장 전에는 취소할 수 있습니다.',
+                                            )
+                                        )
+                                            setCanvas([], 'above');
+                                    }}
+                                >
+                                    {seeded ? '빈 상자로 시작' : '기존 내용 복원'}
+                                </button>
+                            )}
+                            {originalLabel && (
+                                <button
+                                    type="button"
+                                    disabled={changed}
+                                    title={
+                                        changed
+                                            ? '먼저 변경 사항을 저장하거나 취소해 주세요.'
+                                            : undefined
+                                    }
+                                    onClick={onOriginal}
+                                >
+                                    {originalLabel}
+                                </button>
+                            )}
+                            <span>
+                                {seeded
+                                    ? source === 'profile'
+                                        ? '사진 넘기기는 유지됩니다. 사진은 강사 정보 편집에서 변경하세요.'
+                                        : '상자를 수정하거나 적용한 뒤 저장하세요. 원본은 보관됩니다.'
+                                    : canvas.placement === 'replace'
+                                      ? list
+                                          ? '실제 목록과 링크는 유지됩니다.'
+                                          : '기존 내용은 보관되며 복원할 수 있습니다.'
+                                      : '미리보기에서 기존 내용과 함께 확인하세요.'}
+                            </span>
+                        </div>
+                    )}
                     <FrameOptions item={item} change={changeRegion} />
-                    {renderOptions?.({ setUploading })}
+                    {canvas && renderOptions ? (
+                        <details className="region-source-options">
+                            <summary>{list ? '목록 제목·표시 개수' : '기존 바로가기 설정'}</summary>
+                            {item.canvas?.placement === 'replace' && (
+                                <p>
+                                    {list
+                                        ? '표시 개수는 바로 반영됩니다. 원래 제목은 기존 내용을 복원하면 보입니다.'
+                                        : '아래 설정은 기존 내용을 복원하면 보입니다. 지금 보이는 바로가기는 위의 상자에서 수정하세요.'}
+                                </p>
+                            )}
+                            {renderOptions({ setUploading })}
+                        </details>
+                    ) : (
+                        renderOptions?.({ setUploading })
+                    )}
                     {empty && (
                         <p role="status">
                             글이나 사진을 하나 이상 추가하면 미리 보고 저장할 수 있습니다.

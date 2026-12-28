@@ -1,4 +1,5 @@
 import { defaultLayout, listLimits, textLimits } from '../../../../shared/home-sections.mjs';
+import { regionPreset } from '../../shared/canvas-editor/region-presets.mjs';
 import BannerStudio from './BannerStudio';
 import BannerFields from './BannerFields';
 import RegionEditor from '../../shared/layout-editor/RegionEditor';
@@ -8,12 +9,15 @@ import './editor.css';
 // 배너·바로가기·목록의 입력 항목만 메인에서 결정한다.
 export default function SectionEditor({ area, slide, setSlide, ...editor }) {
     const { item, sections, onChange, previewSlide } = editor;
-    if (item.boxes) return <RegionEditor {...editor} />;
+    if (item.boxes || area === 'intro') return <RegionEditor {...editor} />;
     const fields = item.data ?? sections;
     const value = fields[area];
     function setFields(next) {
-        if (item.data) onChange(replaceRegion(sections, { ...item, data: next }, defaultLayout));
-        else onChange(next);
+        const updated = item.data ? { ...item, data: next } : item;
+        const document = item.data ? replaceRegion(sections, updated, defaultLayout) : next;
+        // 기본 설정을 바꾸는 동안에도 불러온 제목·바로가기 상자가 이전 값으로 남지 않게 한다.
+        const seed = editor.preset?.boxes.length ? regionPreset(updated, document) : editor.preset;
+        onChange(document, seed);
     }
     function update(next) {
         setFields({ ...fields, [area]: next });

@@ -64,11 +64,12 @@ function librarySetting(schema) {
     };
 }
 
-function layoutSetting({ title, initial, validate, access }, kind = '배치') {
+function layoutSetting({ title, initial, validate, access, managerRegions }, kind = '배치') {
     return {
         title,
         status: 'publish',
         access,
+        managerRegions,
         initial,
         responseKey: 'sections',
         validate,
@@ -76,7 +77,7 @@ function layoutSetting({ title, initial, validate, access }, kind = '배치') {
             const doc = parseSettings(title, content, validate);
             if (doc.layout) {
                 await validateRegionGroups(doc.layout, previous);
-                await validateImages(doc.layout);
+                await validateImages(regionImages(doc.layout));
             }
             return JSON.stringify(doc);
         },
@@ -127,7 +128,7 @@ async function publicPage(slug, viewer = {}) {
         });
         const doc = page ? setting.validate(JSON.parse(page.content)) : setting.initial;
         return {
-            [setting.responseKey]: doc.layout ? await visibleSections(doc, viewer) : doc,
+            [setting.responseKey]: doc.layout ? await visibleSections(doc, viewer, setting) : doc,
             revision: page?.revision ?? 0,
         };
     }
@@ -224,7 +225,11 @@ async function sectionContent(content, previous) {
 }
 
 function regionImages(regions) {
-    return regions.flatMap((region) => region.data?.banners ?? [region]);
+    const areas = regions.flatMap((region) => region.data?.banners ?? [region]);
+    for (const region of regions) {
+        if (region.canvas) areas.push(region.canvas);
+    }
+    return areas;
 }
 
 // 안내 본문은 원문과 정제한 HTML, 게시 상태까지 따로 보관한다.

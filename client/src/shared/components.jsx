@@ -92,6 +92,7 @@ export function PageIntro({
 }) {
     const { user } = useAuth();
     const editing = homeEditor?.open;
+    const replaced = homeEditor?.replace && !editing;
     const close = homeEditor?.close;
     const [version, setVersion] = useState(0);
     const [notice, setNotice] = useState('');
@@ -168,12 +169,16 @@ export function PageIntro({
                 ) : (
                     <>
                         <div className="page-heading">
-                            <h2>{slug === 'course-detail' ? title : heading}</h2>
+                            {(!replaced || slug === 'course-detail') && (
+                                <h2>{slug === 'course-detail' ? title : heading}</h2>
+                            )}
                             {headingAction}
                         </div>
-                        {slug === 'course-detail' && page?.title && <strong>{page.title}</strong>}
+                        {!replaced && slug === 'course-detail' && page?.title && (
+                            <strong>{page.title}</strong>
+                        )}
                         <p role="status">{message || notice}</p>
-                        {content}
+                        {!replaced && content}
                     </>
                 )}
             </EditRegion>

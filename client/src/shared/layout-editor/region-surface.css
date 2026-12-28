@@ -1,0 +1,133 @@
+/* 기존 문서는 그대로 흘려 보내고 상자 배치가 있을 때만 별도 칸을 만든다. */
+.region-native:not([hidden]) {
+    display: contents;
+}
+.region-body[data-composition] {
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+.region-body[data-composition] > .region-native:not([hidden]) {
+    display: block;
+    min-width: 0;
+}
+.region-art {
+    min-width: 0;
+    overflow: hidden;
+}
+.region-body[data-composition='below'] > .region-art,
+.region-body[data-composition='right'] > .region-art {
+    order: 1;
+}
+.region-body[data-composition]:not([data-composition='replace']) {
+    gap: 18px;
+}
+.region-body:is([data-composition='left'], [data-composition='right']) {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+}
+.region-body:is([data-composition='left'], [data-composition='right'])
+    > :is(.region-native, .region-art) {
+    flex: 1 1 362px;
+    max-width: 100%;
+}
+.region-body[data-composition='replace']
+    .page-intro:not(:has(.action-slot, [role='status']:not(:empty), .admin-edit)):not(
+        [data-page='course-detail'] *
+    ) {
+    display: none;
+}
+.region-heading-accessible {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+}
+.region-body .region-canvas-settings {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 0 14px;
+    margin-bottom: 12px;
+    border-block: 1px solid #ccd7e2;
+    color: #263d5c;
+}
+.region-body .region-canvas-settings label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    white-space: nowrap;
+    font-weight: 600;
+}
+.region-body .region-canvas-settings select {
+    min-width: 148px;
+    width: auto;
+    font: inherit;
+    border: 1px solid #aebfd3;
+    color: #1f3652;
+    margin: 0 4px 0 0;
+    padding: 7px 9px;
+}
+.region-canvas-settings span {
+    font-size: 13px;
+    color: #455873;
+}
+.region-body .region-source-options {
+    margin-top: 14px;
+}
+.region-body .region-source-options summary {
+    cursor: pointer;
+    font-weight: 650;
+    padding-block: 4px 10px;
+}
+.region-body .section-editor .editor-caption {
+    margin-bottom: 10px;
+}
+.region-body .section-editor .editor-caption .admin-caption {
+    line-height: 1.5;
+}
+.region-body .section-editor fieldset {
+    min-inline-size: 0;
+}
+.region-body .section-editor {
+    letter-spacing: normal;
+}
+.region-body .canvas-studio {
+    min-width: 0;
+}
+.region-body .region-source-options[open] {
+    border-top: 1px solid #d6dfeb;
+    padding-top: 8px;
+}
+@media (max-width: 620px) {
+    .region-body .region-canvas-settings label {
+        width: 100%;
+    }
+    .region-body .region-canvas-settings select {
+        flex: 1;
+    }
+}
+
+.region-body:has(> .region-native[data-reference]) {
+    display: flex;
+    flex-direction: column;
+}
+.region-body > .region-native[data-reference] {
+    display: block;
+    order: 1;
+    min-width: 0;
+    pointer-events: none;
+}
+.region-reference-title {
+    padding: 9px 12px;
+    margin: 0 0 12px;
+    color: #40566b;
+    background: #f2f5f8;
+    border-bottom: 1px solid #ccd7e2;
+    font-size: 13px;
+}

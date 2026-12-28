@@ -24,6 +24,7 @@ export default function CanvasStudio({
     setUploading,
     defaultTarget,
     stageClass = 'canvas-stage',
+    title,
     renderFrame,
 }) {
     // 템플릿을 열면 바닥의 배경 대신 첫 문구를 바로 편집할 수 있게 한다.
@@ -251,7 +252,7 @@ export default function CanvasStudio({
         },
     };
     const canvas = <CanvasView boxes={boxes} controls={controls} defaultTarget={defaultTarget} />;
-    const label = renderFrame ? '배너' : '자유 배치';
+    const label = title || (renderFrame ? '배너' : '자유 배치');
     return (
         <div className="canvas-studio" contentEditable={false} inert={busy} onKeyDown={keyDown}>
             <CanvasToolbar

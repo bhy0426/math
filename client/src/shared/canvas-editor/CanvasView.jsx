@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { canvasTarget } from '../../../../shared/banner-links.mjs';
 import {
     appearanceDefaults,
+    boxBounds,
     canvasWidth,
     canvasHeight,
     maxTextLength,
@@ -10,6 +11,7 @@ import {
     imageFit,
     isPresetImage,
     panelColor,
+    shortcutImages,
 } from '../../../../shared/banner-layout.mjs';
 
 import { resizeHandle, rotationHandle } from './geometry.mjs';
@@ -17,7 +19,23 @@ import textbooks from '../../assets/site/textbooks.webp';
 import questions from '../../assets/site/questions.webp';
 import './canvas-view.css';
 
-const photos = { textbooks, questions };
+import school from '../../assets/site/school.svg';
+import teacher from '../../assets/site/ding-mark.png';
+import play from '../../assets/site/play.svg';
+import question from '../../assets/site/qna.svg';
+import news from '../../assets/site/news.svg';
+const photos = {
+    textbooks,
+    questions,
+    'shortcut-school': school,
+    'shortcut-teacher': teacher,
+    'shortcut-play': play,
+    'shortcut-question': question,
+    'shortcut-news': news,
+};
+export function shortcutIcon(to) {
+    return photos[shortcutImages[to]];
+}
 const art = import.meta.glob('../../assets/templates/*.svg', {
     eager: true,
     query: '?url&no-inline',
@@ -40,13 +58,14 @@ export default function CanvasView({
     boxes,
     controls,
     preview = false,
+    compact = false,
     background,
     pause,
     defaultTarget = background?.to,
 }) {
     const frame = useRef(null);
     const [scale, setScale] = useState(1);
-    const constrained = useContext(CanvasFit) === 'contain' && !controls;
+    const constrained = useContext(CanvasFit) === 'contain' && !controls && !compact;
     useLayoutEffect(() => {
         const element = frame.current;
         const fit = () => {
@@ -63,9 +82,20 @@ export default function CanvasView({
         observer.observe(element);
         return () => observer.disconnect();
     }, [constrained]);
+    // 목록 제목과 바로가기는 상자 아래의 빈 공간을 접어 원래 목록과 다음 영역을 가리지 않는다.
+    const height = compact
+        ? Math.min(
+              canvasHeight,
+              Math.max(48, ...boxes.map(boxBounds).map((b) => Math.ceil(b.y + b.height) + 8)),
+          )
+        : canvasHeight;
     const guides = controls?.guides;
     return (
-        <div className={background ? 'canvas-frame canvas-links' : 'canvas-frame'} ref={frame}>
+        <div
+            className={background ? 'canvas-frame canvas-links' : 'canvas-frame'}
+            ref={frame}
+            style={compact ? { aspectRatio: canvasWidth + ' / ' + height } : undefined}
+        >
             <div
                 className="canvas-surface"
                 style={{

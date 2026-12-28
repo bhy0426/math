@@ -54,6 +54,7 @@ const definitions = {
     inbox: {
         regions: [intro, ['compose', '쪽지 보내기'], ['body', '받은 쪽지']],
         required: ['body'],
+        managerRegions: ['compose'],
     },
     profile: {
         regions: [intro, ['body', '회원 정보', 6], ['social', '소셜 계정 연결', 6]],
@@ -75,7 +76,10 @@ const definitions = {
     },
 };
 
-function defineLayout(page, { regions, required = [], access = pageGuides[page].access }) {
+function defineLayout(
+    page,
+    { regions, required = [], access = pageGuides[page].access, managerRegions = [] },
+) {
     const title = pageGuides[page].title + ' 배치';
     const names = Object.fromEntries(regions);
     const defaultLayout = regions.map(([id, , width = 12]) => ({ id, width, height: 0 }));
@@ -95,6 +99,7 @@ function defineLayout(page, { regions, required = [], access = pageGuides[page].
         access,
         names,
         required,
+        managerRegions,
         defaultLayout,
         initial: { layout: defaultLayout },
         library: { slug: page + '-library', schema },

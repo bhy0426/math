@@ -17,6 +17,7 @@ import useLayoutState, { LayoutConfig, useLayoutConfig } from './useLayoutState'
 import useRegionMotion from './useRegionMotion';
 import { newPosition, place, visualOrder } from './free-position.mjs';
 import FreeLayoutTools from './FreeLayoutTools';
+import { regionPreset } from '../canvas-editor/region-presets.mjs';
 import { LayoutRegion } from './RegionTools';
 import { localPoint } from './zones.mjs';
 import { nextRegionId } from './regions.mjs';
@@ -218,7 +219,14 @@ function Workspace({ user, RegionBody, actions, message }) {
             }
         }
         setNotice('');
-        setDraft({ area: id, sections: content });
+        // 기존 내용은 첫 화면의 편집용 초안이다. 객체를 바꾸기 전에는 원본을 덮어쓰지 않는다.
+        const item = (content.layout ?? defaultLayout).find((r) => r.id === id);
+        const node = grid.current?.querySelector('[data-region="' + id + '"]');
+        const preset =
+            item && !item.boxes && source !== 'banners' && !item.canvas
+                ? regionPreset(item, content, node)
+                : null;
+        setDraft({ area: id, sections: content, preset });
         requestAnimationFrame(() =>
             grid.current
                 ?.querySelector('[data-region="' + id + '"]')
@@ -498,7 +506,10 @@ function Workspace({ user, RegionBody, actions, message }) {
                                 onSave={save}
                                 saving={saving}
                                 layoutChanged={changed}
-                                onChange={(next) => setDraft({ area, sections: next })}
+                                preset={active ? draft.preset : null}
+                                onChange={(next, preset = draft.preset) =>
+                                    setDraft({ area, sections: next, preset })
+                                }
                                 onClose={close}
                             />
                         </LayoutRegion>

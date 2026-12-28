@@ -642,22 +642,18 @@ a.banner-link:hover .banner-copy[data-image^='ding-'] .banner-button {
         .region-tools {
         top: max(-36px, calc(0px - var(--top)));
     }
-    .home-region[data-sizing]:not(.opened)
-        > .region-body
-        > :is(.banner-carousel, .home-shortcuts) {
+    .home-region[data-sizing]:not(.opened) > .region-body :is(.banner-carousel, .home-shortcuts) {
         width: 100%;
         height: 100%;
         min-height: 0;
     }
-    .home-region[data-sizing]:not(.opened)
-        .free-banner .canvas-frame
-        .canvas-surface {
+    .home-region[data-sizing]:not(.opened) .free-banner .canvas-frame .canvas-surface {
         left: 50%;
         top: 50%;
         transform-origin: center;
         translate: -50% -50%;
     }
-    .home-region[data-sizing]:not(.opened) > .region-body:has(> .notice-invite) {
+    .home-region[data-sizing]:not(.opened) > .region-body:has(.notice-invite) {
         display: grid;
         grid-template-rows: auto 1fr;
     }

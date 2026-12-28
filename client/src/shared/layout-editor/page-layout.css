@@ -13,14 +13,18 @@
 }
 .layout-page
     .home-grid:not(.arranging)
-    > .home-region:has(> .region-body > .page-layout > .page-content:empty),
+    > .home-region:not(.opened):has(
+        > .region-body:not([data-composition]) > .region-native > .page-layout > .page-content:empty
+    ),
 .layout-page[data-layout='boards']
     .home-grid:not(.arranging)
-    > [data-region='detail']:has(.board-detail:empty) {
+    > [data-region='detail']:not(.opened):has(.board-detail:empty):not(:has(.region-art)) {
     display: none;
 }
 .layout-page[data-layout='boards']
-    .home-grid:not(.arranging, .free-grid):has(.board-detail:empty)
+    .home-grid:not(.arranging, .free-grid):has(.board-detail:empty):not(
+        :has([data-region='detail'] .region-art)
+    )
     > [data-region='list'] {
     grid-column: 1/-1;
 }
