@@ -15,7 +15,7 @@ const {
 } = require('../../../shared/home-sections.mjs');
 const { isPresetImage } = require('../../../shared/banner-layout.mjs');
 const { pageGuides } = require('../../../shared/page-guides.mjs');
-const { courseActions } = require('../../../shared/course-actions.mjs');
+const { pageActions } = require('../../../shared/page-actions.mjs');
 const {
     defaultTeacherProfile,
     validateTeacherProfile,
@@ -54,7 +54,7 @@ const settings = {
     },
 };
 
-for (const { slug, title, initial, validate } of Object.values(courseActions)) {
+for (const { slug, title, initial, validate } of Object.values(pageActions)) {
     settings[slug] = {
         title,
         status: 'publish',

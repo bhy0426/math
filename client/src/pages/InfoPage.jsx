@@ -1,29 +1,19 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../shared/auth';
 import { api } from '../shared/api';
 import { useAction, usePagedResource, useResource } from '../shared/hooks';
 import { DeleteButton, Field, Form, ListState, Page, Pagination } from '../shared/components';
+import { pageActions } from '../../../shared/page-actions.mjs';
+import ActionPage, {
+    ActionBody,
+    ActionSlot,
+    focusActionField,
+} from '../shared/layout-editor/ActionPage';
 import orderNumber from '../shared/orderNumber';
 
 export default function InfoPage() {
     const { user } = useAuth();
-    return (
-        <Page title="학원 소개" slug="info">
-            {(group) => (
-                <>
-                    <div id="qna" className="academy-qna">
-                        <Page title="질문과 답변" slug="qna" editGroup={group} />
-                        {!user && <Link to="/login">로그인하고 질문하기</Link>}
-                    </div>
-                    {user && <Questions user={user} />}
-                </>
-            )}
-        </Page>
-    );
-}
-
-function Questions({ user }) {
     const [params] = useSearchParams();
     const navigate = useNavigate();
     const id = Number(params.get('questionId'));
@@ -32,16 +22,37 @@ function Questions({ user }) {
     // 본인 질문에서 '질문 수정'을 눌렀을 때만 true. 다른 질문을 고르면 다시 읽기 화면이 된다.
     const [editing, setEditing] = useState(false);
     const questionPath = selectedId ? '/info/qna/' + selectedId : '/info/qna';
-    const list = usePagedResource('/info/qna');
-    const detail = useResource(selectedId ? questionPath : null);
+    const list = usePagedResource(user ? '/info/qna' : null, user?.id);
+    const detail = useResource(user && selectedId ? questionPath : null, user?.id);
     const selected = detail.data?.question;
-    const isOwner = selected?.user_id === user.id;
+    const isOwner = selected?.user_id === user?.id;
     const action = useAction();
+    const desk = useRef(null);
+    const answerField = useRef(null);
+    const [choosing, setChoosing] = useState(false);
+
+    // 질문을 자동으로 고르지 않는다. 실제로 연 질문의 답변 폼만 사용한다.
+    function answerQuestion() {
+        if (selected) {
+            focusActionField(answerField.current);
+            return;
+        }
+        setChoosing(true);
+        const first = desk.current.querySelector('.table-link');
+        focusActionField(first ?? desk.current.querySelector('[role="status"]'));
+    }
+    useEffect(() => {
+        if (!choosing || !selected) return;
+        focusActionField(answerField.current);
+        setChoosing(false);
+    }, [choosing, selected]);
+
     function select(id) {
         navigate({ search: id ? '?questionId=' + id : '', hash: '#qna' }, { replace: true });
         setEditing(false);
     }
     function reset() {
+        setChoosing(false);
         select(null);
         setDraftKey((value) => value + 1);
         list.reload();
@@ -54,6 +65,7 @@ function Questions({ user }) {
         };
     }
     function createQuestion(form) {
+        setChoosing(false);
         return action.run(() => api('POST', questionPath, readForm(form)), reset);
     }
     // 수정한 뒤에는 같은 질문의 읽기 화면으로 돌아간다.
@@ -78,9 +90,15 @@ function Questions({ user }) {
     function deleteAnswer() {
         return action.run(() => api('DELETE', questionPath + '/answer'), detail.reload);
     }
-    return (
-        <section className="question-desk">
-            <p role="status">{action.message || list.error || detail.error}</p>
+    const selectionHint =
+        list.data?.questions.length === 0
+            ? '현재 답변할 질문이 없습니다.'
+            : '목록에서 답변할 질문을 선택하세요.';
+    const questions = user && (
+        <ActionBody as="section" className="question-desk" ref={desk}>
+            <p role="status" tabIndex={-1}>
+                {list.error || detail.error || (choosing ? selectionHint : action.message)}
+            </p>
             <div className="table-scroll">
                 <table className="data-table">
                     <caption className="sr-only">질문 목록</caption>
@@ -184,6 +202,7 @@ function Questions({ user }) {
                         onSubmit={saveAnswer}
                     >
                         <Field
+                            ref={answerField}
                             label="답변"
                             as="textarea"
                             name="answer"
@@ -198,7 +217,30 @@ function Questions({ user }) {
                     </Form>
                 </section>
             )}
-        </section>
+        </ActionBody>
+    );
+    return (
+        <ActionPage
+            title="학원 소개"
+            slug="info"
+            action={pageActions.qna}
+            actionLabel={selected?.answer != null ? '답변 수정' : undefined}
+            onActivate={answerQuestion}
+            disabledReason={action.busy ? '질문·답변 저장을 마친 뒤 편집해 주세요.' : ''}
+        >
+            {(group) => (
+                <div id="qna">
+                    <ActionSlot name="top" />
+                    <div className="academy-qna">
+                        <Page title="질문과 답변" slug="qna" editGroup={group} />
+                        <ActionSlot name="toolbar" />
+                        {!user && <Link to="/login">로그인하고 질문하기</Link>}
+                    </div>
+                    {questions}
+                    <ActionSlot name="bottom" />
+                </div>
+            )}
+        </ActionPage>
     );
 }
 

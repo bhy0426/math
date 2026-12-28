@@ -1,4 +1,4 @@
-import { courseActions } from '../../../../shared/course-actions.mjs';
+import { pageActions } from '../../../../shared/page-actions.mjs';
 import ActionPage, { ActionSlot } from '../../shared/layout-editor/ActionPage';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
@@ -62,7 +62,7 @@ function CourseList({ editing, editToggle }) {
     return (
         <ActionPage
             disabledReason={editing ? '강좌 관리를 먼저 종료해 주세요.' : ''}
-            action={courseActions.courses}
+            action={pageActions.courses}
             registration={(close) => <CourseEditor onClose={close} />}
             title="강좌 목록"
             className="course-library"
@@ -164,7 +164,7 @@ function CourseDetail({ courseId, editing, editToggle }) {
     return (
         <ActionPage
             disabledReason={editing ? '강좌 관리를 먼저 종료해 주세요.' : ''}
-            action={courseActions['course-detail']}
+            action={pageActions['course-detail']}
             registration={
                 lectures.data
                     ? (close) => (

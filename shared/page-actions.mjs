@@ -15,7 +15,7 @@ function exactFields(value, keys) {
     );
 }
 
-// 실제 등록 동작은 강좌 화면이 맡는다. 편집기로는 지정된 버튼의 표시와 위치만 바꾼다.
+// 등록 동작은 각 화면이 맡는다. 편집기로는 지정된 버튼의 표시와 위치만 바꾼다.
 function action(slug, title, id, label) {
     function validate(doc) {
         if (!exactFields(doc, ['button'])) throw new Error('등록 버튼 설정을 확인하세요.');
@@ -33,7 +33,7 @@ function action(slug, title, id, label) {
     return { slug, title, id, label, slots: actionSlots, initial, validate };
 }
 
-export const courseActions = {
+export const pageActions = {
     courses: action('courses-actions', '강좌 목록 관리 버튼', 'create-course', '강좌 등록'),
     'course-detail': action(
         'course-detail-actions',
@@ -41,4 +41,6 @@ export const courseActions = {
         'create-lecture',
         '영상 등록',
     ),
+    boards: action('boards-actions', '공지사항 관리 버튼', 'create-board', '공지 작성'),
+    qna: action('qna-actions', '질문과 답변 관리 버튼', 'create-answer', '답변 등록'),
 };

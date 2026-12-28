@@ -5,7 +5,7 @@ const path = require('node:path');
 const { describe, it, before, afterEach } = require('mocha');
 const { Board, Course, LectureAccess, Page, PageImage, Question } = require('../../src/models');
 const { defaultSections, defaultLayout } = require('../../shared/home-sections.mjs');
-const { courseActions } = require('../../shared/course-actions.mjs');
+const { pageActions } = require('../../shared/page-actions.mjs');
 const { base, client, login, freshData, classroomFixture } = require('./context');
 
 // 1x1 PNG 이미지
@@ -86,11 +86,11 @@ describe('Pages API (/api/pages)', () => {
         assert.deepEqual(response.json, { title: '학원 소개', html: '<p>학원 소개입니다.</p>' });
     });
 
-    describe('강좌 목록과 상세 화면의 등록 버튼', () => {
-        const actions = Object.values(courseActions);
+    describe('페이지별 관리 버튼', () => {
+        const actions = Object.values(pageActions);
         afterEach(() => Page.destroy({ where: { slug: actions.map((a) => a.slug) } }));
 
-        for (const { slug, title, initial, id } of actions) {
+        for (const [page, { slug, title, initial, id }] of Object.entries(pageActions)) {
             const url = '/pages/' + slug;
             const request = (button, revision = 0) => ({
                 title,
@@ -100,6 +100,9 @@ describe('Pages API (/api/pages)', () => {
             });
 
             it(title + '은 원장이 위치를 바꾸고 숨기거나 복원할 수 있다', async () => {
+                const guide = '/pages/' + page + '/edit';
+                const guideBefore = await admin('GET', guide);
+                assert.equal(guideBefore.status, 200);
                 const first = await admin('GET', url);
                 assert.deepEqual(first.json, { sections: initial, revision: 0 });
                 const edit = await admin('GET', url + '/edit');
@@ -119,6 +122,7 @@ describe('Pages API (/api/pages)', () => {
                     sections: initial,
                     revision: 3,
                 });
+                assert.deepEqual((await admin('GET', guide)).json, guideBefore.json);
             });
 
             it(title + '은 저장 후에도 비회원과 학생에게 공개되지 않는다', async () => {
@@ -141,9 +145,8 @@ describe('Pages API (/api/pages)', () => {
             });
 
             it(title + '에 다른 버튼·임의 동작·잘못된 위치는 저장할 수 없다', async () => {
-                const other = actions.find((a) => a.id !== id);
                 for (const change of [
-                    { id: other.id },
+                    ...actions.filter((a) => a.id !== id).map((a) => ({ id: a.id })),
                     { url: '/courses' },
                     { action: 'delete' },
                     { slot: 'side' },

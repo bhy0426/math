@@ -29,6 +29,9 @@
     min-width: 4ch;
     font-variant-numeric: tabular-nums;
 }
+.page-heading:has(> .action-slot) {
+    flex-wrap: wrap;
+}
 .action-slot {
     position: relative;
     margin: 0 0 16px;
@@ -36,6 +39,11 @@
 .action-slot[data-action-slot='toolbar'] {
     flex: 0 0 auto;
     margin: 0;
+}
+.academy-qna > .action-slot[data-editing] {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 14px;
 }
 .action-slot .action-button {
     display: flex;

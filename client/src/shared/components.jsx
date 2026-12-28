@@ -75,6 +75,7 @@ export function EditRegion({ as: Tag = 'div', className = '', label, action, chi
 export function Page({
     title,
     documentTitle,
+    headingAction,
     slug,
     fallback,
     before,
@@ -200,6 +201,7 @@ export function Page({
                     <>
                         <div className="page-heading">
                             <h2>{slug === 'course-detail' ? title : heading}</h2>
+                            {headingAction}
                         </div>
                         {slug === 'course-detail' && page?.title && <strong>{page.title}</strong>}
                         <p role="status">{message || notice}</p>

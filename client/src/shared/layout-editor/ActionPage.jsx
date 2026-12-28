@@ -12,7 +12,14 @@ import './action-page.css';
 const Placement = createContext(null);
 
 // 동작은 화면이 전달하고 문서에는 허용된 버튼의 표시 여부와 위치만 저장한다.
-export default function ActionPage({ action, registration, disabledReason, ...page }) {
+export default function ActionPage({
+    action,
+    registration,
+    onActivate,
+    actionLabel,
+    disabledReason,
+    ...page
+}) {
     const { user } = useAuth();
     if (!user?.canManage) return <Page {...page} />;
     const config = {
@@ -32,12 +39,14 @@ export default function ActionPage({ action, registration, disabledReason, ...pa
                 page={page}
                 user={user}
                 registration={registration}
+                onActivate={onActivate}
+                actionLabel={actionLabel}
             />
         </LayoutConfig.Provider>
     );
 }
 
-function ManagedPage({ page, user, registration, disabledReason }) {
+function ManagedPage({ page, user, registration, onActivate, actionLabel, disabledReason }) {
     const config = useLayoutConfig();
     const { current, error, reload, saving, saveSections, review } = useLayoutDocument(user);
     const [mode, setMode] = useState(false);
@@ -96,6 +105,8 @@ function ManagedPage({ page, user, registration, disabledReason }) {
     }
 
     const group = { mode, open, setOpen: editContent, toggle, saving, disabledReason };
+    // 강좌·영상은 등록 창을 열고, 공지·답변은 기존 입력 폼으로 이동한다.
+    const activate = onActivate ?? (registration && (() => setForm(true)));
     const placement = {
         mode,
         editing: editing && Boolean(current),
@@ -104,7 +115,9 @@ function ManagedPage({ page, user, registration, disabledReason }) {
         target,
         setTarget,
         saving,
-        register: !mode && !disabledReason && current && registration ? () => setForm(true) : null,
+        register: !mode && !disabledReason && current ? activate : null,
+        dialog: Boolean(registration),
+        label: !mode && actionLabel ? actionLabel : config.label,
     };
     const tools = editing && (
         <ActionTools
@@ -114,6 +127,8 @@ function ManagedPage({ page, user, registration, disabledReason }) {
             reload={reload}
         />
     );
+    // 소개 안의 Q&A처럼 본문 일부만 배치 대상인 경우 화면이 경계 위치를 정한다.
+    const renderContent = typeof page.children === 'function';
     return (
         <Placement.Provider value={placement}>
             <Page
@@ -122,16 +137,36 @@ function ManagedPage({ page, user, registration, disabledReason }) {
                 before={() => (
                     <>
                         {tools}
-                        <ActionSlot name="top" />
+                        {!renderContent && <ActionSlot name="top" />}
                     </>
                 )}
             >
-                {page.children}
-                <ActionSlot name="bottom" />
+                {renderContent
+                    ? page.children({ mode, open, setOpen: editContent })
+                    : page.children}
+                {!renderContent && <ActionSlot name="bottom" />}
                 {form && registration?.(() => setForm(false))}
             </Page>
             {review && <SaveReview review={review} />}
         </Placement.Provider>
+    );
+}
+
+// 긴 목록 아래에 있는 입력칸도 화면 끝에 걸리지 않게 보여 준다.
+export function focusActionField(field) {
+    if (!field) return;
+    field.focus({ preventScroll: true });
+    field.scrollIntoView({ block: 'center', inline: 'nearest' });
+}
+
+// 배치를 바꾸는 동안 업무 폼은 값을 유지하고 클릭·키보드 입력만 막는다.
+export function ActionBody({ as: Tag = 'div', ...props }) {
+    const placement = useContext(Placement);
+    return (
+        <>
+            <ActionSlot name="content" />
+            <Tag {...props} inert={placement?.mode} />
+        </>
     );
 }
 
@@ -148,7 +183,8 @@ export function ActionSlot({ name, children }) {
 
 function ActionPosition({ name, placement }) {
     const config = useLayoutConfig();
-    const { editing, button, target, setTarget, update, saving, register } = placement;
+    const { editing, button, target, setTarget, update, saving, register, label, dialog } =
+        placement;
     const here = button?.slot === name;
     if (!editing && (!here || !register)) return null;
     const hover = target?.slot === name;
@@ -190,7 +226,7 @@ function ActionPosition({ name, placement }) {
               },
               title: '다른 위치로 끌거나 상단 도구에서 위치를 선택하세요.',
           }
-        : { onClick: register, 'aria-haspopup': 'dialog' };
+        : { onClick: register, 'aria-haspopup': dialog ? 'dialog' : undefined };
     return (
         <div
             className="action-slot"
@@ -207,12 +243,12 @@ function ActionPosition({ name, placement }) {
                     disabled={saving}
                     {...drag}
                 >
-                    {config.label}
+                    {label}
                 </button>
             )}
             {hover && !here && (
                 <span className="admin-caption action-button" style={style}>
-                    {config.label}
+                    {label}
                 </span>
             )}
         </div>

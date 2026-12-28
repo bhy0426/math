@@ -3,8 +3,14 @@ import { useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../shared/auth';
 import { api } from '../shared/api';
 import { useAction, useResource } from '../shared/hooks';
+import { pageActions } from '../../../shared/page-actions.mjs';
+import ActionPage, {
+    ActionBody,
+    ActionSlot,
+    focusActionField,
+} from '../shared/layout-editor/ActionPage';
 import useBoardList from './boards/useBoardList';
-import { DeleteButton, Field, Form, ListState, Page, Pagination } from '../shared/components';
+import { DeleteButton, Field, Form, ListState, Pagination } from '../shared/components';
 
 export default function BoardsPage() {
     const { user } = useAuth();
@@ -32,6 +38,20 @@ export default function BoardsPage() {
         return () => cancelAnimationFrame(frame);
     }, [location, ready]);
 
+    // 새 공지를 작성 중이면 입력값과 중복 등록 방지 키를 유지한다.
+    const draftTitle = useRef(null);
+    const [startDraft, setStartDraft] = useState(false);
+    useEffect(() => {
+        if (!startDraft || selectedId) return;
+        focusActionField(draftTitle.current);
+        setStartDraft(false);
+    }, [startDraft, selectedId]);
+
+    function writeBoard() {
+        if (selectedId) reset();
+        setStartDraft(true);
+    }
+
     function reset() {
         draftSubmission.current = null;
         setParams({}, { replace: true });
@@ -57,8 +77,16 @@ export default function BoardsPage() {
         return action.run(() => api('DELETE', boardPath), reset);
     }
     return (
-        <Page title="공지사항" slug="boards" message={action.message || list.error || detail.error}>
-            <div className="board-layout">
+        <ActionPage
+            title="공지사항"
+            slug="boards"
+            message={action.message || list.error || detail.error}
+            action={pageActions.boards}
+            headingAction={<ActionSlot name="toolbar" />}
+            onActivate={writeBoard}
+            disabledReason={action.busy ? '공지 저장을 마친 뒤 편집해 주세요.' : ''}
+        >
+            <ActionBody className="board-layout">
                 <div className="table-scroll">
                     <table className="data-table">
                         <caption className="sr-only">공지 목록</caption>
@@ -134,6 +162,7 @@ export default function BoardsPage() {
                                 onSubmit={saveBoard}
                             >
                                 <Field
+                                    ref={draftTitle}
                                     label="제목"
                                     name="title"
                                     placeholder="예시) 겨울방학 특강 일정 안내"
@@ -172,8 +201,8 @@ export default function BoardsPage() {
                         </section>
                     )}
                 </div>
-            </div>
-        </Page>
+            </ActionBody>
+        </ActionPage>
     );
 }
 
