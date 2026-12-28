@@ -1,3 +1,5 @@
+import { courseActions } from '../../../../shared/course-actions.mjs';
+import ActionPage, { ActionSlot } from '../../shared/layout-editor/ActionPage';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../shared/auth';
@@ -7,7 +9,6 @@ import {
     Field,
     Form,
     ListState,
-    Page,
     Pagination,
 } from '../../shared/components';
 import { usePagedResource, useResource } from '../../shared/hooks';
@@ -59,7 +60,15 @@ function CourseList({ editing, editToggle }) {
     const search = params.get('q') || '';
     const courses = usePagedResource('/courses?q=' + encodeURIComponent(search));
     return (
-        <Page title="강좌 목록" className="course-library" slug="courses" message={courses.error}>
+        <ActionPage
+            disabledReason={editing ? '강좌 관리를 먼저 종료해 주세요.' : ''}
+            action={courseActions.courses}
+            registration={(close) => <CourseEditor onClose={close} />}
+            title="강좌 목록"
+            className="course-library"
+            slug="courses"
+            message={courses.error}
+        >
             <div className="section-toolbar">
                 <ResultsTitle title={search ? '검색 결과' : '전체 강좌'} list={courses} />
                 <SearchForm
@@ -68,7 +77,7 @@ function CourseList({ editing, editToggle }) {
                     value={search}
                     onSearch={(q) => setParams(q ? { q } : {})}
                 />
-                {editToggle}
+                <ActionSlot name="toolbar">{editToggle}</ActionSlot>
             </div>
             {editing && (
                 <EditRegion label="새 강좌 정보">
@@ -79,6 +88,7 @@ function CourseList({ editing, editToggle }) {
                 <ListState loading>강좌 목록을 불러오는 중입니다.</ListState>
             )}
             {/* 강좌는 카드로 보여 준다. 카드 전체가 강좌 상세로 가는 링크다. */}
+            <ActionSlot name="content" />
             <ul className="course-grid" aria-label="강좌 목록">
                 {courses.data?.courses.map((course, index) => (
                     <li key={course.id}>
@@ -120,7 +130,7 @@ function CourseList({ editing, editToggle }) {
                         : '아직 볼 수 있는 강좌가 없습니다.'}
                 </ListState>
             )}
-        </Page>
+        </ActionPage>
     );
 }
 
@@ -135,6 +145,7 @@ function ResultsTitle({ title, list }) {
 function CourseDetail({ courseId, editing, editToggle }) {
     const { state } = useLocation();
     const [search, setSearch] = useState('');
+    const [registered, setRegistered] = useState('');
     const base = `/courses/${courseId}`;
     const course = useResource(base);
     const lectures = usePagedResource(
@@ -151,18 +162,36 @@ function CourseDetail({ courseId, editing, editToggle }) {
     }, [processing, lectures.reload]);
 
     return (
-        <Page
+        <ActionPage
+            disabledReason={editing ? '강좌 관리를 먼저 종료해 주세요.' : ''}
+            action={courseActions['course-detail']}
+            registration={
+                lectures.data
+                    ? (close) => (
+                          <LectureEditor
+                              courseId={courseId}
+                              streamingEnabled={lectures.data.streamingEnabled}
+                              onClose={close}
+                              onChange={(result) => {
+                                  setRegistered(result.message);
+                                  close();
+                                  lectures.reload();
+                              }}
+                          />
+                      )
+                    : null
+            }
             className="course-library"
             title={course.data?.course.title || '강좌 상세'}
             slug="course-detail"
             documentTitle={course.data?.course.title || '강좌 상세'}
-            message={course.error || lectures.error}
+            message={course.error || lectures.error || registered}
         >
             <div className="section-toolbar">
                 <Link className="course-return" to="/courses">
                     강좌 목록
                 </Link>
-                {course.data && editToggle}
+                <ActionSlot name="toolbar">{course.data && editToggle}</ActionSlot>
             </div>
             {course.data && (
                 <div className="course-detail-layout">
@@ -202,6 +231,7 @@ function CourseDetail({ courseId, editing, editToggle }) {
                             />
                             <SearchForm label="강의 영상 검색" onSearch={setSearch} />
                         </div>
+                        <ActionSlot name="content" />
                         <ul className="lecture-list">
                             {lectures.data?.lectures.map((lecture) => (
                                 <li key={lecture.id}>
@@ -245,6 +275,6 @@ function CourseDetail({ courseId, editing, editToggle }) {
                     </EditRegion>
                 </div>
             )}
-        </Page>
+        </ActionPage>
     );
 }

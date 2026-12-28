@@ -5,6 +5,7 @@ const path = require('node:path');
 const { describe, it, before, afterEach } = require('mocha');
 const { Board, Course, LectureAccess, Page, PageImage, Question } = require('../../src/models');
 const { defaultSections, defaultLayout } = require('../../shared/home-sections.mjs');
+const { courseActions } = require('../../shared/course-actions.mjs');
 const { base, client, login, freshData, classroomFixture } = require('./context');
 
 // 1x1 PNG 이미지
@@ -83,6 +84,94 @@ describe('Pages API (/api/pages)', () => {
         const response = await guest('GET', '/pages/info');
         assert.equal(response.status, 200);
         assert.deepEqual(response.json, { title: '학원 소개', html: '<p>학원 소개입니다.</p>' });
+    });
+
+    describe('강좌 목록과 상세 화면의 등록 버튼', () => {
+        const actions = Object.values(courseActions);
+        afterEach(() => Page.destroy({ where: { slug: actions.map((a) => a.slug) } }));
+
+        for (const { slug, title, initial, id } of actions) {
+            const url = '/pages/' + slug;
+            const request = (button, revision = 0) => ({
+                title,
+                status: 'publish',
+                content: JSON.stringify({ button }),
+                revision,
+            });
+
+            it(title + '은 원장이 위치를 바꾸고 숨기거나 복원할 수 있다', async () => {
+                const first = await admin('GET', url);
+                assert.deepEqual(first.json, { sections: initial, revision: 0 });
+                const edit = await admin('GET', url + '/edit');
+                assert.deepEqual(JSON.parse(edit.json.content), initial);
+                const moved = { id, slot: 'content', x: 0 };
+                const saved = await admin('PUT', url, request(moved));
+                assert.equal(saved.status, 200, saved.json?.message);
+                assert.deepEqual((await admin('GET', url)).json, {
+                    sections: { button: moved },
+                    revision: 1,
+                });
+                assert.equal((await admin('PUT', url, request(null))).status, 409);
+                assert.equal((await admin('PUT', url, request(null, 1))).status, 200);
+                assert.deepEqual((await admin('GET', url)).json.sections, { button: null });
+                assert.equal((await admin('PUT', url, request(initial.button, 2))).status, 200);
+                assert.deepEqual((await admin('GET', url)).json, {
+                    sections: initial,
+                    revision: 3,
+                });
+            });
+
+            it(title + '은 저장 후에도 비회원과 학생에게 공개되지 않는다', async () => {
+                assert.equal((await admin('PUT', url, request(initial.button))).status, 200);
+                for (const [reader, status] of [
+                    [guest, 401],
+                    [student, 403],
+                ]) {
+                    assert.equal((await reader('GET', url)).status, status);
+                    assert.equal((await reader('GET', url + '/edit')).status, status);
+                    assert.equal((await reader('PUT', url, request(null, 1))).status, status);
+                    const result = await reader(
+                        'GET',
+                        '/pages/search?q=' + encodeURIComponent(title),
+                    );
+                    assert.equal(result.status, 200);
+                    for (const group of Object.values(result.json))
+                        assert.deepEqual(group.items, []);
+                }
+            });
+
+            it(title + '에 다른 버튼·임의 동작·잘못된 위치는 저장할 수 없다', async () => {
+                const other = actions.find((a) => a.id !== id);
+                for (const change of [
+                    { id: other.id },
+                    { url: '/courses' },
+                    { action: 'delete' },
+                    { slot: 'side' },
+                    { x: -1 },
+                    { x: 101 },
+                    { x: 0.5 },
+                    { x: '1' },
+                ]) {
+                    const result = await admin(
+                        'PUT',
+                        url,
+                        request({ ...initial.button, ...change }),
+                    );
+                    assert.equal(result.status, 400);
+                }
+                for (const change of [
+                    { status: 'draft' },
+                    { title: '다른 제목' },
+                    { content: JSON.stringify({ button: null, url: '/courses' }) },
+                ]) {
+                    assert.equal(
+                        (await admin('PUT', url, { ...request(null), ...change })).status,
+                        400,
+                    );
+                }
+                assert.equal((await admin('GET', url)).json.revision, 0);
+            });
+        }
     });
 
     it('POST /pages/media — 사진 올리기, 이미지가 아니면 415', async () => {

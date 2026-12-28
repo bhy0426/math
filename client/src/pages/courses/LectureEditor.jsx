@@ -1,3 +1,4 @@
+import EditorPanel from './EditorPanel';
 import { useState } from 'react';
 import { api } from '../../shared/api';
 import { DeleteButton, Field, Form } from '../../shared/components';
@@ -14,7 +15,7 @@ const videoStatusText = {
 };
 
 // streamingEnabled: 서버에서 자체 스트리밍을 켠 경우에만 true. 영상 파일 입력칸을 함께 보여 준다.
-export default function LectureEditor({ courseId, lecture, streamingEnabled, onChange }) {
+export default function LectureEditor({ courseId, lecture, streamingEnabled, onChange, onClose }) {
     const action = useAction();
     const [progress, setProgress] = useState(null); // 영상 조각 업로드 진행률(%)
     const base = `/courses/${courseId}/lectures`;
@@ -41,7 +42,7 @@ export default function LectureEditor({ courseId, lecture, streamingEnabled, onC
             );
             if (!lecture) element.reset();
             else if (streamingEnabled) element.elements.video.value = '';
-            onChange();
+            onChange(result);
             return result;
         });
     }
@@ -63,8 +64,12 @@ export default function LectureEditor({ courseId, lecture, streamingEnabled, onC
     }
 
     return (
-        <details className="course-editor">
-            <summary>{lecture ? '영상 수정' : '영상 추가'}</summary>
+        <EditorPanel
+            title="영상 등록"
+            label={lecture ? '영상 수정' : '영상 추가'}
+            busy={action.busy}
+            onClose={onClose}
+        >
             {lecture && (
                 <p>
                     {videoStatusText[lecture.videoStatus]} ·{' '}
@@ -136,6 +141,6 @@ export default function LectureEditor({ courseId, lecture, streamingEnabled, onC
                 </p>
             )}
             {action.message && <p role="status">{action.message}</p>}
-        </details>
+        </EditorPanel>
     );
 }

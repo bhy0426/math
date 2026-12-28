@@ -205,7 +205,7 @@ a:hover .course-open {
 }
 
 /* 등록·수정 시 공통 입력 틀 */
-.course-editor[open] {
+details.course-editor[open] {
     padding: 18px;
     background: var(--surface);
 }
@@ -248,4 +248,40 @@ a:hover .course-open {
     .lecture-list .course-open {
         display: none;
     }
+}
+
+.course-return + .action-slot {
+    margin-left: auto;
+}
+.course-register {
+    width: min(540px, calc(100% - 32px));
+    box-sizing: border-box;
+    max-height: 90dvh;
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--tool-ink);
+    padding: 0 24px 24px;
+    color: var(--ink);
+}
+.course-register::backdrop {
+    background-color: rgb(22 28 38 / 42%);
+}
+.course-register > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: var(--tool-ink);
+    color: white;
+    padding: 12px 24px;
+    margin: 0 -24px 20px;
+    border-left: 4px solid var(--tool-mark);
+}
+.course-register h2 {
+    font-size: 18px;
+    color: inherit;
+    margin: 0;
+}
+.course-register .field :is(input:not([type=checkbox], [type=number]),textarea) {
+    width: 100%;
 }

@@ -1,9 +1,10 @@
+import EditorPanel from './EditorPanel';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../../shared/api';
 import { DeleteButton, Field, Form } from '../../shared/components';
 import { useAction } from '../../shared/hooks';
 
-export default function CourseEditor({ course, onChange }) {
+export default function CourseEditor({ course, onChange, onClose }) {
     const action = useAction();
     const navigate = useNavigate();
     const path = course ? `/courses/${course.id}` : '/courses';
@@ -30,8 +31,12 @@ export default function CourseEditor({ course, onChange }) {
     }
 
     return (
-        <details className="course-editor">
-            <summary>{course ? '강좌 수정' : '강좌 추가'}</summary>
+        <EditorPanel
+            title="강좌 등록"
+            label={course ? '강좌 수정' : '강좌 추가'}
+            busy={action.busy}
+            onClose={onClose}
+        >
             <Form onSubmit={save} busy={action.busy}>
                 <Field
                     label="강좌명"
@@ -63,6 +68,6 @@ export default function CourseEditor({ course, onChange }) {
                 )}
             </Form>
             {action.message && <p role="status">{action.message}</p>}
-        </details>
+        </EditorPanel>
     );
 }

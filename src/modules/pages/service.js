@@ -15,6 +15,7 @@ const {
 } = require('../../../shared/home-sections.mjs');
 const { isPresetImage } = require('../../../shared/banner-layout.mjs');
 const { pageGuides } = require('../../../shared/page-guides.mjs');
+const { courseActions } = require('../../../shared/course-actions.mjs');
 const {
     defaultTeacherProfile,
     validateTeacherProfile,
@@ -32,6 +33,8 @@ const settings = {
         title: '강사 소개',
         status: 'publish',
         initial: defaultTeacherProfile,
+        responseKey: 'profile',
+        validate: validateTeacherProfile,
         serialize: teacherContent,
         invalid: '강사 소개의 제목과 공개 상태를 확인하세요.',
     },
@@ -50,6 +53,19 @@ const settings = {
         invalid: '편집 보관함은 정해진 제목과 비공개 상태로만 저장할 수 있습니다.',
     },
 };
+
+for (const { slug, title, initial, validate } of Object.values(courseActions)) {
+    settings[slug] = {
+        title,
+        status: 'publish',
+        access: 'manager',
+        initial,
+        responseKey: 'sections',
+        validate,
+        serialize: (content) => JSON.stringify(parseSettings(title, content, validate)),
+        invalid: '등록 버튼 설정의 제목과 공개 상태를 확인하세요.',
+    };
+}
 
 const pageTitles = {
     home: 'MathSite',
@@ -73,19 +89,20 @@ async function requirePageSlug(slug, viewer = { editor: true }) {
 
 async function publicPage(slug, viewer = {}) {
     await requirePageSlug(slug, viewer);
-    if (settings[slug]?.status === 'private') fail(404, '공개된 페이지가 없습니다.');
-    const access = pageGuides[slug]?.access;
+    const setting = settings[slug];
+    if (setting?.status === 'private') fail(404, '공개된 페이지가 없습니다.');
+    const access = setting?.access ?? pageGuides[slug]?.access;
     if (access && !viewer.userId) fail(401, '로그인이 필요합니다.');
     if (access === 'manager' && !viewer.canManage) fail(403, '관리자 전용 안내입니다.');
-    if (slug === 'teacher-profile') {
+    if (setting?.responseKey) {
         const page = await Page.findOne({
             where: { slug, status: 'publish' },
             attributes: ['content', 'revision'],
         });
         return {
-            profile: page
-                ? validateTeacherProfile(JSON.parse(page.content))
-                : defaultTeacherProfile,
+            [setting.responseKey]: page
+                ? setting.validate(JSON.parse(page.content))
+                : setting.initial,
             revision: page?.revision ?? 0,
         };
     }

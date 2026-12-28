@@ -9,7 +9,7 @@ React + Express + Sequelize + MySQL로 만드는 학원 사이트. 관리자가 
 DB 모델은 `src/models/` 안에서 테이블마다 파일 하나로 나뉜다. [회원 모델](src/models/user/user.js)의 `init`에서 열을, `associate`에서 다른 모델과의 관계를 읽는다. [모델 진입점](src/models/index.js)은 기존 DB 연결을 받아 전체 모델을 등록한 다음 관계를 연결한다. 테이블 이름은 각 모델 파일의 `tableName`에서 확인한다.
 
 1. 수정할 기능을 고른다. 화면은 `client/src`, 서버는 `src`에 있다.
-2. [강좌 페이지](client/src/pages/courses/CoursesPage.jsx)에서 학생과 원장님이 같은 강좌를 여는 흐름을 본다. 원장님이 편집 모드를 켜면 강좌와 영상 편집 도구가 나타난다.
+2. [강좌 페이지](client/src/pages/courses/CoursesPage.jsx)에서 학생과 원장님이 같은 강좌를 여는 흐름을 본다. 관리자는 목록의 **강좌 등록**, 상세의 **영상 등록**에서 바로 등록한다. **강좌 관리**에서는 기존처럼 등록·수정·삭제한다.
 3. [관리자 화면](client/src/pages/manager/ManagerPage.jsx)에서 회원 관리, 회원 그룹, 가입·로그인 설정 탭을 연결한다.
 4. 해당 요청의 서버 코드는 `src/modules`의 기능별 `routes.js`에서, Mocha 테스트는 `tests/`에서 찾는다.
 
@@ -60,8 +60,14 @@ DB 모델은 `src/models/` 안에서 테이블마다 파일 하나로 나뉜다.
 
 - [공통 배치 편집기](client/src/shared/layout-editor/LayoutEditor.jsx)는 선택·이동·크기·정렬·편집 이력과 저장 충돌 처리를 맡는다. [저장 문서](client/src/shared/layout-editor/useLayoutDocument.js)는 페이지의 `slug`와 버전으로 구분한다.
 - [메인 설정](client/src/pages/home/home-config.mjs)은 영역 이름, 복사 규칙, 저장할 항목과 보관함을 지정한다. [메인 화면](client/src/pages/HomePage.jsx)이 각 영역에 들어갈 실제 기능과 콘텐츠를 연결한다.
-- [영역 검증](shared/region-layout.mjs)은 페이지별 필수 영역과 사본 규칙을 받는다. 현재 배치 편집을 켠 곳은 메인뿐이다. 다른 페이지를 연결할 때는 서버에서 해당 문서와 보관함의 저장 규칙을 먼저 등록한다. 메인의 `home-sections`와 `editor-library`를 다른 페이지의 배치 저장소로 쓰지 않는다.
+- [영역 검증](shared/region-layout.mjs)은 페이지별 필수 영역과 사본 규칙을 받는다. 메인은 자유 배치를 사용한다. 강좌 화면은 목록 길이에 맞춰 관리 버튼을 배치한다. 다른 페이지를 연결할 때는 서버에서 해당 문서와 보관함의 저장 규칙을 먼저 등록한다. 메인의 `home-sections`와 `editor-library`를 다른 페이지의 배치 저장소로 쓰지 않는다.
 - 영상 등록과 글쓰기 같은 관리 작업은 각 기능이 처리한다. 배치 데이터에 실행 코드나 API 주소를 넣지 않는다. 영역을 숨겨도 서버 권한이나 원본 글은 바뀌지 않는다.
+
+### 강좌 등록 버튼 배치
+
+- 관리자는 강좌 목록에서 강좌를, 강좌 상세에서 해당 강좌의 영상을 등록한다. 두 진입 방식에서 같은 입력 폼과 등록 API를 쓴다. **강좌 관리**를 종료한 뒤 **페이지 편집**을 열면 원장이 버튼을 배치할 수 있다.
+- [관리 버튼 편집기](client/src/shared/layout-editor/ActionPage.jsx)는 메인과 같은 문서 저장·버전 충돌 처리와 실행 취소 도구를 쓴다. 제목 위, 관리 메뉴, 목록 위, 목록 아래로 끌거나 버튼 위치를 고르고 **배치 저장**을 누른다. 관리 메뉴는 자동 정렬이며 그 밖의 줄은 가로 위치를 조절할 수 있다.
+- [버튼 설정](shared/course-actions.mjs)은 목록용 `courses-actions`와 모든 강좌 상세에 공통인 `course-detail-actions`로 나눈다. 관리 권한이 있어야 읽을 수 있다. 기존 안내 본문과 별도 문서로 저장한다. 버튼을 삭제하면 바로 등록 버튼만 숨기며 언제든 다시 추가할 수 있다.
 
 ## 실행
 

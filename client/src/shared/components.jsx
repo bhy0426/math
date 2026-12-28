@@ -15,14 +15,16 @@ export function canEditPage(user) {
 // 편집 가능한 페이지만 헤더에 진입 버튼을 보낸다. 페이지를 떠나면 모드도 사라진다.
 export const EditSlot = createContext(null);
 
-export function PageEditSwitch({ active, disabled, onClick }) {
+export function PageEditSwitch({ active, disabled, disabledReason, onClick }) {
     const slot = useContext(EditSlot);
     if (!slot) return null;
     return createPortal(
         <AdminEditButton
             aria-pressed={active}
             disabled={disabled}
-            title={disabled ? '열려 있는 영역 편집을 먼저 마쳐 주세요.' : undefined}
+            title={
+                disabled ? disabledReason || '열려 있는 영역 편집을 먼저 마쳐 주세요.' : undefined
+            }
             onClick={onClick}
         >
             {active ? '페이지 편집 종료' : '페이지 편집'}
@@ -88,6 +90,7 @@ export function Page({
     // 소개와 Q&A처럼 한 화면에 본문이 둘이어도 저장 대상은 한 곳만 선택한다.
     const [open, setOpen] = useState(null);
     const group = editGroup ?? { mode, open, setOpen };
+    const primaryPage = !homeEditor && (!editGroup || Boolean(editGroup.toggle));
     const editing = homeEditor ? homeEditor.open : Boolean(slug && group.open === slug);
     const close = homeEditor ? homeEditor.close : () => group.setOpen(null);
     const [version, setVersion] = useState(0);
@@ -113,9 +116,8 @@ export function Page({
     const showTools = canEdit && group.mode && !group.open;
     const guide = guideContent(slug);
     useEffect(() => {
-        if (!homeEditor && !editGroup)
-            document.title = (documentTitle || heading) + ' | ' + siteName;
-    }, [heading, documentTitle, homeEditor, editGroup]);
+        if (primaryPage) document.title = (documentTitle || heading) + ' | ' + siteName;
+    }, [heading, documentTitle, primaryPage]);
     useEffect(() => {
         setOpen(null);
         setMode(false);
@@ -133,8 +135,13 @@ export function Page({
             data-page={slug}
             data-guide={guide ? '' : undefined}
         >
-            {canEdit && !homeEditor && !editGroup && (
-                <PageEditSwitch active={mode} disabled={!!open} onClick={() => setMode(!mode)} />
+            {canEdit && primaryPage && (
+                <PageEditSwitch
+                    active={group.mode}
+                    disabled={!!group.open || group.saving || !!group.disabledReason}
+                    disabledReason={group.disabledReason}
+                    onClick={group.toggle ?? (() => setMode(!mode))}
+                />
             )}
             {before?.(showTools)}
             <EditRegion
