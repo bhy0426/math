@@ -1,28 +1,10 @@
 import {
-    defaultLayout,
-    defaultSections,
     maxCustomSections,
     maxRegionTop,
     regionScale,
     minSectionWidth,
     maxSectionHeight,
-    validateSections,
-} from '../../../../shared/home-sections.mjs';
-
-const names = {
-    banners: '배너',
-    shortcuts: '바로가기',
-    courses: '강좌 목록',
-    boards: '공지 목록',
-    intro: '학원 안내',
-};
-
-// 이름은 편집 도구의 표시용이다. 실제 콘텐츠와 연결되는 id, source는 그대로 둔다.
-export function regionName({ id, source, label }) {
-    if (label) return label;
-    if (source) return names[source] + ' 사본 ' + id.slice('custom-'.length);
-    return names[id] ?? '자유 영역 ' + id.slice('custom-'.length);
-}
+} from '../../../../shared/region-layout.mjs';
 
 export function nextRegionId(layout) {
     for (let n = 1; n <= maxCustomSections; n++) {
@@ -32,7 +14,7 @@ export function nextRegionId(layout) {
     return null;
 }
 
-export function replaceRegion(sections, region) {
+export function replaceRegion(sections, region, defaultLayout) {
     const layout = sections.layout ?? defaultLayout;
     return { ...sections, layout: layout.map((item) => (item.id === region.id ? region : item)) };
 }
@@ -51,33 +33,10 @@ export function regionSize(width, height) {
     };
 }
 
-export function homeRequest(sections, revision) {
-    return {
-        title: '메인 영역',
-        content: JSON.stringify(validateSections(sections)),
-        revision,
-        status: 'publish',
-    };
-}
-
-// 원본 데이터는 그대로 두고 메인에서만 숨긴다. 추가한 사본과 자유 영역은 배치에서 뺀다.
+// 원본 데이터는 그대로 두고 페이지에서만 숨긴다. 추가한 사본과 자유 영역은 배치에서 뺀다.
 export function removeRegion(layout, item) {
     if (item.boxes || item.source) return layout.filter(({ id }) => id !== item.id);
     return replaceRegion({ layout }, { ...item, hidden: true }).layout;
-}
-
-// 기본 영역의 설정만 복제한다. 강좌·공지 글은 계속 권한을 확인하는 목록 API에서 받는다.
-export function copyRegion(item, id, sections = defaultSections) {
-    const copy = structuredClone({ ...item, id });
-    if (item.boxes) return copy;
-    const source = item.source ?? item.id;
-    copy.source = source;
-    if (source === 'intro') copy.data = { from: item.data?.page ?? item.data?.from ?? 'home' };
-    else if (!copy.data) {
-        copy.data = { [source]: structuredClone(sections[source]) };
-        if (source === 'banners') copy.data.autoPlay = sections.autoPlay;
-    }
-    return copy;
 }
 
 // 기본 영역은 배치만 불러오고 내용은 현재 것을 쓴다. 예전 배치가 현재의 공개 제한을 풀지 않게 한다.
@@ -91,13 +50,6 @@ export function restoreLayout(saved, current) {
         if (source.groupIds) item.groupIds = [...source.groupIds];
         return item;
     });
-}
-
-// 예전 공유형 사본도 원본이 바뀌기 전에 그 시점의 값을 복사한다.
-export function separateCopies(layout, sections) {
-    return layout.map((item) =>
-        item.source && !item.data ? copyRegion(item, item.id, sections) : item,
-    );
 }
 
 // 여러 영역을 이동할 때 공통으로 움직일 수 있는 거리만 사용한다.

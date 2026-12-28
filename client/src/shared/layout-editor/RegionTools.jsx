@@ -1,3 +1,4 @@
+import { useLayoutConfig } from './useLayoutState';
 import { zoneBox, bandItem, commonShift, movementLimits } from './zones.mjs';
 import { createPortal } from 'react-dom';
 import { dragFree, regionStyle, place, alignmentTargets, alignRegion } from './free-position.mjs';
@@ -6,19 +7,11 @@ import {
     regionScale,
     minSectionWidth,
     maxSectionHeight,
-} from '../../../../shared/home-sections.mjs';
+} from '../../../../shared/region-layout.mjs';
 import RatioSettings from './RatioSettings';
-import { AdminEditButton } from '../../shared/components';
-import { CanvasFit } from '../../shared/canvas-editor/CanvasView';
-import {
-    copyRegion,
-    shifted,
-    removeRegion,
-    moveRegion,
-    nextRegionId,
-    regionName,
-    regionSize,
-} from './regions.mjs';
+import { AdminEditButton } from '../components';
+import { CanvasFit } from '../canvas-editor/CanvasView';
+import { shifted, removeRegion, moveRegion, nextRegionId, regionSize } from './regions.mjs';
 
 const frames = { '': '기본', line: '가는 선', paper: '종이', accent: '강조선' };
 
@@ -56,7 +49,7 @@ function resizeEdges(pos) {
 }
 
 // 영역의 본문과 테두리는 같은 드래그 상태를 공유한다. 버튼과 내부 편집 도구는 제외한다.
-export function HomeRegion({
+export function LayoutRegion({
     layout,
     page,
     index,
@@ -73,6 +66,7 @@ export function HomeRegion({
     animate,
 }) {
     const item = layout[index];
+    const { regionName } = useLayoutConfig();
     const Tag = item.tag ?? 'div';
     const name = regionName(item);
 
@@ -368,6 +362,7 @@ export function HomeRegion({
 
 export function RegionSettings({ layout, index, update, change, children, sections, box }) {
     const item = layout[index];
+    const { regionName, copyRegion } = useLayoutConfig();
     const name = regionName(item);
     function duplicate() {
         const id = nextRegionId(layout);

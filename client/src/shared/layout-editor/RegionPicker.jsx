@@ -1,9 +1,10 @@
+import { useLayoutConfig } from './useLayoutState';
 import { useRef, useState } from 'react';
-import { textLimits } from '../../../../shared/home-sections.mjs';
-import { regionName } from './regions.mjs';
+import { regionLabelLimit } from '../../../../shared/region-layout.mjs';
 
 // 번호는 현재 보이는 순서로 계산한다. 선택과 저장에는 항상 변하지 않는 ID를 쓴다.
 export default function RegionPicker({ layout, item, select, change }) {
+    const { regionName } = useLayoutConfig();
     const [mode, setMode] = useState('closed');
     const trigger = useRef(null);
     const options = useRef(null);
@@ -63,7 +64,7 @@ export default function RegionPicker({ layout, item, select, change }) {
                         aria-label="영역 이름"
                         data-commit-on-save=""
                         defaultValue={name}
-                        maxLength={textLimits.regionLabel}
+                        maxLength={regionLabelLimit}
                         placeholder="기본 이름 사용"
                         onFocus={(event) => event.target.select()}
                         onInput={(event) => {

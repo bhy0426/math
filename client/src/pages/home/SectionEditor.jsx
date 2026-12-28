@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { listLimits, textLimits, validateSections } from '../../../../shared/home-sections.mjs';
+import {
+    defaultLayout,
+    listLimits,
+    textLimits,
+    validateSections,
+} from '../../../../shared/home-sections.mjs';
 import CanvasStudio from '../../shared/canvas-editor/CanvasStudio';
 import { listenEditorSave } from '../../shared/editor-keys.mjs';
-import { FrameOptions } from './RegionTools';
-import { replaceRegion } from './regions.mjs';
+import { FrameOptions } from '../../shared/layout-editor/RegionTools';
+import { replaceRegion } from '../../shared/layout-editor/regions.mjs';
 import useEditingGuard from '../../shared/page-editor/useEditingGuard';
 import BannerStudio from './BannerStudio';
 import BannerFields from './BannerFields';
@@ -44,7 +49,7 @@ export default function SectionEditor({
         setFields({ ...fields, [area]: next });
     }
     function changeRegion(next) {
-        onChange(replaceRegion(sections, next));
+        onChange(replaceRegion(sections, next, defaultLayout));
     }
 
     function startPreview() {

@@ -1,20 +1,27 @@
-import { useState } from 'react';
-import { destinations, homeAnchors } from '../../../../shared/banner-links.mjs';
+import { useContext, useState } from 'react';
+import { destinations, homeAnchors, pageAnchors } from '../../../../shared/banner-links.mjs';
+import { CanvasPagePath } from './CanvasView';
 
 export default function LinkFields({ item, update, forBox = false, allowInherit = false }) {
     const prefix = forBox ? '상자 ' : '';
     const to = item?.to;
-    // 주소를 직접 입력하는 도중 /courses 다음에 강좌 번호를 쓸 수 있도록 입력 방식을 유지한다.
-    const [direct, setDirect] = useState(false);
+    const pathname = useContext(CanvasPagePath);
+    const local = pathname === '/' ? [] : pageAnchors(pathname);
+    const options = { menu: destinations, section: homeAnchors, local };
+    // /info#qna처럼 메뉴와 현재 페이지 위치가 같아도 선택한 입력 방식을 유지한다.
+    const [method, setMethod] = useState();
     function currentType() {
         if (allowInherit && item === undefined) return 'inherit';
         if (!item || to === null) return 'none';
         if (homeAnchors.some((entry) => entry.to === to)) return 'section';
-        if (!direct && destinations.some((entry) => entry.to === to)) return 'menu';
+        if (method === 'url') return 'url';
+        if (!item.newTab && method !== 'menu' && local.some((entry) => entry.to === to))
+            return 'local';
+        if (destinations.some((entry) => entry.to === to)) return 'menu';
         return 'url';
     }
     const type = currentType();
-    const section = type === 'section';
+    const section = type === 'section' || type === 'local';
     const active = type !== 'inherit' && type !== 'none';
     function linkHint() {
         if (type === 'inherit') return '배너 기본 링크 설정을 그대로 따릅니다.';
@@ -27,15 +34,17 @@ export default function LinkFields({ item, update, forBox = false, allowInherit 
             return forBox
                 ? '이 상자에만 적용됩니다.'
                 : '배경과 기본 설정을 따르는 상자에 적용됩니다.';
+        if (type === 'local') return '현재 탭에서 이 페이지의 선택한 위치로 이동합니다.';
         if (['#courses', '#boards'].includes(to))
             return '비회원에게는 해당 위치에 로그인 안내가 보입니다.';
         return '현재 탭에서 메인 화면의 선택한 위치로 이동합니다.';
     }
     function changeType(next) {
-        setDirect(next === 'url');
+        setMethod(next);
         if (next === 'inherit') return update(undefined);
         if (next === 'none') return update(forBox ? null : { to: null, newTab: false });
-        if (next === 'section') return update({ to: homeAnchors[0].to, newTab: false });
+        if (next === 'section' || next === 'local')
+            return update({ to: options[next][0].to, newTab: false });
         update({ to: next === 'menu' ? destinations[0].to : '', newTab: item?.newTab ?? false });
     }
     return (
@@ -47,8 +56,9 @@ export default function LinkFields({ item, update, forBox = false, allowInherit 
                         {allowInherit && <option value="inherit">배너와 동일</option>}
                         <option value="none">연결 안 함</option>
                         <option value="menu">사이트 메뉴</option>
+                        {local.length > 0 && <option value="local">이 페이지 안에서 이동</option>}
                         <option value="section">
-                            {forBox && !allowInherit
+                            {pathname !== '/' || (forBox && !allowInherit)
                                 ? '메인 화면의 특정 위치'
                                 : '이 페이지 안에서 이동'}
                         </option>
@@ -63,7 +73,7 @@ export default function LinkFields({ item, update, forBox = false, allowInherit 
                             required
                             placeholder="https:// 또는 /courses/1"
                             onChange={(e) => {
-                                setDirect(true);
+                                setMethod('url');
                                 update({ to: e.target.value.trim(), newTab: item.newTab });
                             }}
                         />
@@ -79,7 +89,7 @@ export default function LinkFields({ item, update, forBox = false, allowInherit 
                                     update({ to: e.target.value, newTab: item.newTab })
                                 }
                             >
-                                {(section ? homeAnchors : destinations).map((entry) => (
+                                {options[type].map((entry) => (
                                     <option key={entry.to} value={entry.to}>
                                         {entry.label}
                                     </option>

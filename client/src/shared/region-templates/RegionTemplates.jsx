@@ -143,14 +143,14 @@ function matchesQuery(entry, query) {
 }
 
 // 페이지 데이터와 좌표는 호출한 쪽에서 처리한다. 선택 창은 상자 묶음만 돌려준다.
-export default function RegionTemplates({ regions = [], onSelect, onClose }) {
+export default function RegionTemplates({ archive, regions = [], onSelect, onClose }) {
     const modal = useRef(null);
     const list = useRef(null);
     const lastTile = useRef(null);
     const [tab, setTab] = useState('all');
     const [query, setQuery] = useState('');
     const [detail, setDetail] = useState(null);
-    const { library, message, reload } = useLibrary();
+    const { library, message, reload } = useLibrary(archive);
     const archived = archivedRegions(library?.layouts);
     const tabs = {
         all: '전체 템플릿',

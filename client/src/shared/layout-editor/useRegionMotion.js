@@ -1,4 +1,5 @@
 import { useLayoutEffect } from 'react';
+import { sitePart } from './margins.mjs';
 import './region-motion.css';
 
 // 편집 중에는 원래 좌표를 유지한다. 미리보기와 실제 화면에서만 같은 효과를 사용한다.
@@ -6,7 +7,7 @@ export default function useRegionMotion(grid, layout, headerScroll, enabled) {
     useLayoutEffect(() => {
         const root = grid.current;
         if (!enabled || !root) return;
-        const header = document.querySelector('.site-header');
+        const header = sitePart(root, 'header');
         const pinned = header && headerScroll && headerScroll !== 'flow';
         const host = root.parentElement;
         const regions = Array.from(root.children);

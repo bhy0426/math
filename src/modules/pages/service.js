@@ -2,12 +2,14 @@ const { randomUUID } = require('node:crypto');
 const { Page, PageImage, sequelize } = require('../../models');
 const { fail, parseRequiredText } = require('../../shared/helpers');
 const { renderPageHtml, validatePageContent } = require('./content');
-const { visibleSections, validateRegionGroups, coursePreviewLimit } = require('./home-audience');
+const { readHome, validateRegionGroups, coursePreviewLimit } = require('./home-audience');
 const { publicCoursePreview } = require('../courses/service');
 const {
     defaultLayout,
     defaultSections,
     isIntroCopy,
+    sectionsSlug,
+    sectionsTitle,
     validateLayout,
     validateSections,
 } = require('../../../shared/home-sections.mjs');
@@ -25,8 +27,6 @@ const {
 } = require('../../../shared/editor-library.mjs');
 
 // 본문과 구분해 저장하는 설정은 제목과 공개 상태를 서버가 정한다.
-const sectionsSlug = 'home-sections';
-const sectionsTitle = '메인 영역';
 const settings = {
     'teacher-profile': {
         title: '강사 소개',
@@ -55,16 +55,6 @@ const pageTitles = {
     home: 'MathSite',
     ...Object.fromEntries(Object.entries(pageGuides).map(([slug, guide]) => [slug, guide.title])),
 };
-
-async function readHome(viewer) {
-    const page = await Page.findByPk(sectionsSlug, {
-        attributes: ['content', 'status', 'revision'],
-    });
-    if (!page) return { sections: defaultSections, revision: 0 };
-    if (page.status !== 'publish') fail(404, '공개된 페이지가 없습니다.');
-    const saved = validateSections(JSON.parse(page.content));
-    return { sections: await visibleSections(saved, viewer), revision: page.revision };
-}
 
 // 학원 안내는 홈에서 따로 불러오므로 본문 주소로 요청해도 같은 표시 조건을 적용한다.
 async function requirePageSlug(slug, viewer = { editor: true }) {

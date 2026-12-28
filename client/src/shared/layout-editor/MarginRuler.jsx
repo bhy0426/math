@@ -1,8 +1,8 @@
+import { useLayoutConfig } from './useLayoutState';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { maxRegionTop, maxSectionHeight } from '../../../../shared/home-sections.mjs';
+import { maxRegionTop, maxSectionHeight } from '../../../../shared/region-layout.mjs';
 import { bandHeight, measurePage } from './zones.mjs';
-import { regionName } from './regions.mjs';
-import { rulerBounds, regionInsets, withMargins } from './margins.mjs';
+import { sitePart, rulerBounds, regionInsets, withMargins } from './margins.mjs';
 import './margin-ruler.css';
 
 const targets = {
@@ -141,6 +141,7 @@ function HeightControls({ layout, margins, measured, slider, apply }) {
 }
 
 export default function MarginRuler({ grid, layout, margins, selected, apply, preview, disabled }) {
+    const { regionName } = useLayoutConfig();
     const [scope, setScope] = useState('body');
     const [bounds, setBounds] = useState(null);
     const [links, setLinks] = useState({});
@@ -336,10 +337,9 @@ export default function MarginRuler({ grid, layout, margins, selected, apply, pr
                             onClick={() => {
                                 setScope(name);
                                 if (name === 'header' || name === 'footer') {
-                                    grid.current
-                                        .closest('.site-home')
-                                        .querySelector('.site-' + name)
-                                        .scrollIntoView({ block: 'nearest' });
+                                    sitePart(grid.current, name)?.scrollIntoView({
+                                        block: 'nearest',
+                                    });
                                 }
                             }}
                         >

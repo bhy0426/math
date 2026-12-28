@@ -45,7 +45,14 @@ export const defaultLayout = [
     { id: 'boards', width: 5, height: 0 },
     { id: 'intro', width: 12, height: 0 },
 ];
-const homeLayout = { requiredIds: defaultLayout.map(({ id }) => id), copyData, checkCopies };
+export const sectionsSlug = 'home-sections';
+export const sectionsTitle = '메인 영역';
+export const homeLayout = {
+    label: sectionsTitle,
+    requiredIds: defaultLayout.map(({ id }) => id),
+    copyData,
+    checkCopies,
+};
 
 export const listLimits = { courses: 4, boards: 6 };
 export const textLimits = {

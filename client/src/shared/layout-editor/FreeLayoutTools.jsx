@@ -1,6 +1,6 @@
 import { zoneBox, updatePlacement, lastTop } from './zones.mjs';
 import { useState } from 'react';
-import { maxRegionTop, minRegionWidth, regionScale } from '../../../../shared/home-sections.mjs';
+import { maxRegionTop, minRegionWidth, regionScale } from '../../../../shared/region-layout.mjs';
 import { RegionSettings } from './RegionTools';
 import { percent, place } from './free-position.mjs';
 import { LayerButtons } from './RegionMenu';

@@ -1,6 +1,11 @@
-const { Group, GroupMember } = require('../../models');
+const { Group, GroupMember, Page } = require('../../models');
 const { fail } = require('../../shared/helpers');
-const { defaultSections, defaultLayout } = require('../../../shared/home-sections.mjs');
+const {
+    defaultSections,
+    defaultLayout,
+    sectionsSlug,
+    validateSections,
+} = require('../../../shared/home-sections.mjs');
 
 // 그룹 삭제 후에도 기존 설정은 비공개로 남긴다. 새로 선택한 그룹만 존재 여부를 확인한다.
 async function validateRegionGroups(layout, previous) {
@@ -33,6 +38,37 @@ function canSee({ audience = 'all', groupIds }, userId, groups) {
     return audience === 'groups' && groupIds.some((id) => groups.has(id));
 }
 
+// 권한 때문에 본문 한 줄이 통째로 사라진 경우만 응답 좌표를 당긴다.
+// 원본의 순서(겹침 순서), 직접 숨긴 영역, 사이드와 헤더·푸터는 그대로 둔다.
+function closeAudienceGaps(layout, visible) {
+    if (!layout[0]?.position) return;
+    const shown = new Map(visible.filter((r) => !r.hidden).map((r) => [r.id, r]));
+    const rows = new Map();
+    for (const { id, hidden, position } of layout) {
+        const { y, zone = 'main' } = position;
+        if (hidden || zone !== 'main') continue;
+        if (!rows.has(y)) rows.set(y, []);
+        if (shown.has(id)) rows.get(y).push(shown.get(id));
+    }
+
+    const tops = [...rows.keys()].sort((a, b) => a - b);
+    let offset = 0;
+    let bottom = 0;
+    for (const [index, top] of tops.entries()) {
+        const row = rows.get(top);
+        if (!row.length) {
+            // 이전 영역이 걸쳐 있으면 겹침을 유지하고, 아니면 다음 줄까지의 거리만 뺀다.
+            if (top >= bottom && index + 1 < tops.length) offset += tops[index + 1] - top;
+            continue;
+        }
+        if (row.some((r) => r.position.lockMove || (r.scroll && r.scroll !== 'flow'))) offset = 0;
+        for (const region of row) {
+            bottom = Math.max(bottom, top + region.height);
+            if (offset) region.position = { ...region.position, y: top - offset };
+        }
+    }
+}
+
 async function visibleSections(sections, { userId, editor }) {
     const { layout } = sections;
     if (editor || !layout?.some((r) => r.audience !== undefined)) return sections;
@@ -55,7 +91,18 @@ async function visibleSections(sections, { userId, editor }) {
         if (id !== 'intro') result[id] = defaultSections[id];
         if (id === 'banners') result.autoPlay = defaultSections.autoPlay;
     }
+    closeAudienceGaps(layout, result.layout);
     return result;
+}
+
+async function readHome(viewer = {}) {
+    const page = await Page.findByPk(sectionsSlug, {
+        attributes: ['content', 'status', 'revision'],
+    });
+    if (!page) return { sections: defaultSections, revision: 0 };
+    if (page.status !== 'publish') fail(404, '공개된 페이지가 없습니다.');
+    const saved = validateSections(JSON.parse(page.content));
+    return { sections: await visibleSections(saved, viewer), revision: page.revision };
 }
 
 function coursePreviewLimit(sections) {
@@ -66,4 +113,10 @@ function coursePreviewLimit(sections) {
     return Math.max(0, ...limits);
 }
 
-module.exports = { validateRegionGroups, visibleSections, coursePreviewLimit };
+// 손님에게 강좌 소개 영역이 보일 때만 공개 강좌 검색을 허용한다.
+async function canGuestsSearchCourses() {
+    const { sections } = await readHome();
+    return coursePreviewLimit(sections) > 0;
+}
+
+module.exports = { readHome, validateRegionGroups, coursePreviewLimit, canGuestsSearchCourses };

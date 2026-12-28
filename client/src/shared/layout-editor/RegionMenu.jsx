@@ -1,18 +1,13 @@
+import { useLayoutConfig } from './useLayoutState';
 import { useLayoutEffect, useRef, useState } from 'react';
-import {
-    regionScale,
-    defaultLayout,
-    maxCustomSections,
-} from '../../../../shared/home-sections.mjs';
+import { regionScale, maxCustomSections } from '../../../../shared/region-layout.mjs';
 import { createPortal } from 'react-dom';
 import {
-    copyRegion,
     groupShift,
     shifted,
     layerTargets,
     moveRegion,
     nextRegionId,
-    regionName,
     removeRegion,
 } from './regions.mjs';
 import { pastePosition, place } from './free-position.mjs';
@@ -98,6 +93,7 @@ export default function useRegionMenu({
     redo,
 }) {
     const [point, setPoint] = useState(null);
+    const { regionName, copyRegion, defaultLayout, name } = useLayoutConfig();
     const [clipboard, copy] = useState(null);
     const close = () => setPoint(null);
     const index = layout.findIndex(({ id }) => id === point?.id);
@@ -188,7 +184,7 @@ export default function useRegionMenu({
                 ? '선택한 ' + items.length + '개 영역을 지울까요? 기본 영역은 복원할 수 있습니다.'
                 : items[0].boxes || items[0].source
                   ? '이 영역을 삭제할까요?'
-                  : '메인에서 이 영역을 숨기시겠어요? 원본은 유지되고 복원할 수 있습니다.';
+                  : name + '에서 이 영역을 숨기시겠어요? 원본은 유지되고 복원할 수 있습니다.';
         const remaining = items.reduce(removeRegion, layout);
         if (cut) {
             if (remaining.length + items.length > defaultLayout.length + maxCustomSections)

@@ -1,4 +1,4 @@
-import { regionScale, maxRegionTop, minRegionWidth } from '../../../../shared/home-sections.mjs';
+import { regionScale, maxRegionTop, minRegionWidth } from '../../../../shared/region-layout.mjs';
 
 // 바깥 내비게이션과 사이트 정보는 그대로 두고 편집 캔버스 안에 가로 띠를 만든다.
 const uses = (layout, zone) => layout.some((r) => !r.hidden && r.position?.zone === zone);

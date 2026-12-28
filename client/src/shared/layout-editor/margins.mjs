@@ -1,4 +1,4 @@
-import { maxSideMargin, minRegionWidth, regionScale } from '../../../../shared/home-sections.mjs';
+import { maxSideMargin, minRegionWidth, regionScale } from '../../../../shared/region-layout.mjs';
 import { measurePage, zoneBox, sideMin } from './zones.mjs';
 import { place } from './free-position.mjs';
 
@@ -20,16 +20,21 @@ function limitFor(target, width) {
     return Math.max(0, Math.min(maxSideMargin, Math.floor(space)));
 }
 
+// 메인과 하위 페이지 모두 site-main과 같은 틀의 상단·하단 영역만 조정한다.
+export function sitePart(grid, name) {
+    return grid.closest('.site-main')?.parentElement.querySelector('.site-' + name);
+}
+
 export function applyPageMargins(grid, margins) {
     if (!grid || !margins) return;
-    const home = grid.closest('.site-home');
     const parts = ['header', 'footer'].filter((name) => margins[name]);
     function resize() {
         const width = document.documentElement.clientWidth;
         grid.style.setProperty('--page-width', width + 'px');
         for (const name of parts) {
             const max = limitFor(name, width);
-            const node = home.querySelector('.site-' + name);
+            const node = sitePart(grid, name);
+            if (!node) continue;
             node.setAttribute('data-custom-insets', '');
             for (const edge of ['left', 'right']) {
                 node.style.setProperty(
@@ -46,7 +51,7 @@ export function applyPageMargins(grid, margins) {
         observer.disconnect();
         grid.style.removeProperty('--page-width');
         for (const name of parts) {
-            const node = home.querySelector('.site-' + name);
+            const node = sitePart(grid, name);
             if (!node) continue;
             node.removeAttribute('data-custom-insets');
             node.style.removeProperty('--inset-left');

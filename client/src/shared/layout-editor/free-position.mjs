@@ -1,11 +1,11 @@
-import { marks, snapAxis } from '../../shared/alignment.mjs';
+import { marks, snapAxis } from '../alignment.mjs';
 import {
     regionScale,
     minRegionTop,
     minRegionWidth,
     maxRegionTop,
     maxSectionHeight,
-} from '../../../../shared/home-sections.mjs';
+} from '../../../../shared/region-layout.mjs';
 
 import { bandItem, lastTop, legacyFree, zoneBox } from './zones.mjs';
 const clamp = (n, min, max) => Math.round(Math.max(min, Math.min(max, n)));
@@ -137,6 +137,18 @@ export function captureLayout(grid, layout) {
     }
 }
 
+// 자동 배치에서 드래그를 위해 측정한 값은 위치·크기·순서를 바꿀 때만 저장한다.
+export function layoutForSave(next, measured) {
+    const unchanged =
+        measured?.length === next.length &&
+        next.every(
+            (item, i) =>
+                item.id === measured[i].id &&
+                JSON.stringify(item.position) === JSON.stringify(measured[i].position),
+        );
+    return unchanged ? next.map(({ position, ...item }) => item) : next;
+}
+
 export function newPosition(layout, grid) {
     // 모바일은 한 열로 표시하므로 그 화면 높이를 PC 배치에 반영하지 않는다.
     const bottom = window.matchMedia('(max-width: 980px)').matches
@@ -149,6 +161,27 @@ export function newPosition(layout, grid) {
         width: regionScale,
         ...(layout[0].position.wide && { wide: true }),
     };
+}
+
+// 저장된 자리가 비었으면 그대로 복원한다. 초기 좌표가 배너 등과 겹치면 본문 끝에 놓는다.
+export function restoreRegion(layout, id, grid, measured) {
+    return layout.map((item) => {
+        if (item.id !== id || !item.hidden) return item;
+        const { hidden, ...visible } = item;
+        const pos = item.position;
+        if (measured || !pos || (pos.zone && pos.zone !== 'main')) return visible;
+        const occupied = layout.some((other) => {
+            const at = other.position;
+            if (other.hidden || (at.zone && at.zone !== 'main')) return false;
+            if (at.x >= pos.x + pos.width || at.x + at.width <= pos.x) return false;
+            const height = grid.querySelector('[data-region="' + other.id + '"]')?.offsetHeight;
+            return (
+                at.y < pos.y + Math.max(item.height, 1) && at.y + (height || other.height) > pos.y
+            );
+        });
+        if (occupied) visible.position = { ...pos, y: newPosition(layout, grid).y };
+        return visible;
+    });
 }
 
 // 영역을 화면에 그리는 순서를 정한다.

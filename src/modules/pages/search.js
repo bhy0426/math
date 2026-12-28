@@ -6,16 +6,12 @@ const textFilter = require('../../shared/text-filter');
 const { courseScope } = require('../courses/service');
 const { studentLectureScope } = require('../courses/access');
 const { questionScope } = require('../info/service');
-const { publicPage } = require('./service');
-const { coursePreviewLimit } = require('./home-audience');
+const { canGuestsSearchCourses } = require('./home-audience');
 
 // 검색은 노출 가능한 열만 조회한다. 영상 파일·본문·작성자 정보는 상세 화면에서 확인한다.
 async function courses(term, user) {
     const fields = ['title', 'teacher', 'description'];
-    if (!user) {
-        const { sections } = await publicPage('home-sections');
-        if (!coursePreviewLimit(sections)) return null;
-    }
+    if (!user && !(await canGuestsSearchCourses())) return null;
     const scope = user ? await courseScope(user) : { is_published: true };
     return {
         model: Course,

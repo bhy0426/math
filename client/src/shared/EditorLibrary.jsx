@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-    librarySlug,
+    defaultArchive,
     libraryTitle,
     libraryLimits,
     validateLibrary,
@@ -11,10 +11,9 @@ import { useResource } from './hooks';
 import CanvasView from './canvas-editor/CanvasView';
 import './editor-library.css';
 
-const endpoint = '/pages/' + librarySlug;
-
 // 보관함은 공개 페이지와 별도 버전으로 저장한다. 사용을 눌러야 편집 중인 화면에 복사된다.
-export function useLibrary() {
+export function useLibrary(archive) {
+    const endpoint = '/pages/' + encodeURIComponent(archive.slug);
     const { data, error, reload } = useResource(endpoint + '/edit');
     const [saved, setSaved] = useState(null);
     const [busy, setBusy] = useState(false);
@@ -28,7 +27,7 @@ export function useLibrary() {
         try {
             const result = await api('PUT', endpoint, {
                 title: libraryTitle,
-                content: JSON.stringify(validateLibrary(next)),
+                content: JSON.stringify(validateLibrary(next, archive.schema)),
                 status: 'private',
                 revision: page.revision,
             });
@@ -50,6 +49,7 @@ export function useLibrary() {
 }
 
 export default function EditorLibrary({
+    archive,
     layout,
     margins,
     boxes,
@@ -59,7 +59,7 @@ export default function EditorLibrary({
     close,
 }) {
     const dialog = useRef(null);
-    const { library, busy, message, store, reload } = useLibrary();
+    const { library, busy, message, store, reload } = useLibrary(layout ? archive : defaultArchive);
     const [kind, setKind] = useState(layout ? 'layouts' : 'frames');
     const [onlySelected, setOnlySelected] = useState(false);
     const [name, setName] = useState('');

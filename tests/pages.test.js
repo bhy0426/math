@@ -759,6 +759,91 @@ describe('같은 학원 화면에서 안내문·사진 편집', function () {
             assert.deepEqual((await admin('GET', url)).json.sections, sections);
         });
 
+        describe('표시 대상에 따른 자유 배치', () => {
+            const at = (id, y, options = {}, position = {}) => ({
+                id,
+                width: 12,
+                height: 0,
+                ...options,
+                position: { x: 0, width: 10000, y, ...position },
+            });
+            const positions = (regions) =>
+                regions.filter((r) => !r.hidden).map((r) => r.position.y);
+            const read = async (request) => (await request('GET', url)).json.sections.layout;
+
+            it('로그인 전에는 강좌 한 줄만 접고 두 열의 간격과 겹침 순서를 유지한다', async () => {
+                const layout = [
+                    at('banners', 0, { height: 461 }, { overlap: true }),
+                    at('shortcuts', 475),
+                    at('courses', 647, { audience: 'members' }),
+                    at('custom-2', 912, { boxes: [headline] }, { width: 4900 }),
+                    at('custom-3', 912, { boxes: [headline] }, { x: 5100, width: 4900 }),
+                    at('boards', 1162, {}, { zone: 'main' }),
+                    at('intro', 0, { hidden: true }),
+                ];
+                assert.equal((await save({ ...defaultSections, layout })).status, 200);
+                const result = await read(guest);
+                assert.deepEqual(positions(result), [0, 475, 647, 647, 897]);
+                assert.deepEqual(
+                    result.map((r) => r.id),
+                    layout.map((r) => r.id),
+                );
+                assert.deepEqual(result[4].position, { x: 5100, width: 4900, y: 647 });
+                assert.deepEqual(positions(await read(student)), positions(layout));
+                assert.deepEqual(await read(admin), layout);
+            });
+
+            it('그룹 전용 원본과 사본이 연속으로 빠져도 일부만 사라진 줄은 남긴다', async () => {
+                const group = await Group.create({ name: '배치 검증반' });
+                try {
+                    const restricted = { audience: 'groups', groupIds: [group.id] };
+                    const layout = [
+                        at('banners', 20),
+                        at('shortcuts', 200, restricted),
+                        at('custom-1', 320, { source: 'shortcuts' }),
+                        at('custom-2', 460, {
+                            ...restricted,
+                            source: 'boards',
+                            data: { boards: { title: '반별 소식', limit: 1 } },
+                        }),
+                        at('courses', 650, restricted, { width: 5000 }),
+                        at('boards', 650, {}, { x: 5000, width: 5000 }),
+                        at('intro', 880),
+                    ];
+                    assert.equal((await save({ ...defaultSections, layout })).status, 200);
+                    const result = await read(student);
+                    assert.deepEqual(positions(result), [20, 200, 430]);
+                    assert.doesNotMatch(
+                        JSON.stringify(result),
+                        /custom-|반별 소식|groupIds|audience/,
+                    );
+                    await GroupMember.create({ group_id: group.id, user_id: studentId });
+                    assert.deepEqual(positions(await read(student)), positions(layout));
+                } finally {
+                    await group.destroy();
+                }
+            });
+
+            it('이미 숨긴 영역·겹쳐 있는 줄·사이드·상하단·고정 위치를 보존한다', async () => {
+                const member = { audience: 'members' };
+                const card = { boxes: [headline] };
+                const layout = [
+                    at('banners', 0, { fixed: true, height: 300 }),
+                    at('courses', 160, member),
+                    at('shortcuts', 350),
+                    at('intro', 400, { hidden: true }),
+                    at('custom-1', 490, { ...card, ...member }),
+                    at('boards', 680),
+                    at('custom-2', 540, card, { zone: 'right' }),
+                    at('custom-3', 60, card, { zone: 'header' }),
+                    at('custom-4', 30, card, { zone: 'footer' }),
+                    at('custom-5', 850, card, { lockMove: true }),
+                ];
+                assert.equal((await save({ ...defaultSections, layout })).status, 200);
+                assert.deepEqual(positions(await read(guest)), [0, 350, 490, 540, 60, 30, 850]);
+            });
+        });
+
         it('시맨틱 태그·스크롤·효과를 보존하고 허용하지 않은 설정은 거절한다', async () => {
             const [first, ...rest] = defaultLayout;
             const banner = {

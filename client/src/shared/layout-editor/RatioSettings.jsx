@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState } from 'react';
-import { maxSectionHeight, validRegionRatio } from '../../../../shared/home-sections.mjs';
+import { maxSectionHeight, validRegionRatio } from '../../../../shared/region-layout.mjs';
 import { dragFree } from './free-position.mjs';
 
 function sizeOf(id) {

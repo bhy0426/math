@@ -123,14 +123,14 @@ function validatePosition(position) {
     return { x, y, width, ...(wide && { wide: true }), ...options };
 }
 
-function regionContent(item, { requiredIds, copyData }) {
+function regionContent(item, { requiredIds, copyData, label = '영역' }) {
     if (requiredIds.includes(item?.id)) {
         checkKeys(item, defaultKeys);
         if (Object.hasOwn(item, 'hidden') && typeof item.hidden !== 'boolean')
             throw new Error('기본 영역의 숨김 설정을 확인하세요.');
         return item.hidden ? { hidden: true } : {};
     }
-    if (!customIds.has(item?.id)) throw new Error('등록되지 않은 메인 영역입니다.');
+    if (!customIds.has(item?.id)) throw new Error(`등록되지 않은 ${label}입니다.`);
     checkKeys(item, customKeys);
     if (Object.hasOwn(item, 'source')) {
         if (!copyData || !requiredIds.includes(item.source) || Object.hasOwn(item, 'boxes'))
@@ -192,7 +192,7 @@ export function validateRegionLayout(layout, schema) {
     const regions = Array.from(layout, (item) => validateRegion(item, schema));
     const ids = new Set(regions.map((area) => area.id));
     if (ids.size !== regions.length || schema.requiredIds.some((id) => !ids.has(id)))
-        throw new Error('중복되거나 누락된 메인 영역을 확인하세요.');
+        throw new Error(`중복되거나 누락된 ${schema.label ?? '영역'}을 확인하세요.`);
     schema.checkCopies?.(regions);
     const positioned = regions.filter((area) => area.position).length;
     if (positioned > 0 && positioned !== regions.length)

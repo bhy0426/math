@@ -1,31 +1,37 @@
-import { useLayoutEffect, useMemo, useState } from 'react';
-import { defaultLayout } from '../../../../shared/home-sections.mjs';
-import { separateCopies } from './regions.mjs';
+import { createContext, useContext, useLayoutEffect, useMemo, useState } from 'react';
 import { measurePage } from './zones.mjs';
-import useEditHistory from '../../shared/useEditHistory';
-import { captureLayout, changeRange } from './free-position.mjs';
+import useEditHistory from '../useEditHistory';
+import { captureLayout, changeRange, layoutForSave, restoreRegion } from './free-position.mjs';
 import { applyPageMargins, withMargins } from './margins.mjs';
 
+// 한 화면에서 렌더링한 도구와 포털은 같은 페이지 정의를 공유한다.
+export const LayoutConfig = createContext(null);
+export function useLayoutConfig() {
+    return useContext(LayoutConfig);
+}
+
 // 처음 측정한 좌표는 화면에만 쓴다. 편집을 여는 것만으로 저장 대상이 생기지 않는다.
-export default function useHomeLayout(grid, active, base) {
+export default function useLayoutState(grid, active, base) {
+    const { defaultLayout, separateCopies } = useLayoutConfig();
     const { margins: defaultMargins, headerScroll: defaultHeader } = base;
-    const original = useMemo(() => separateCopies(base.layout ?? defaultLayout, base), [base]);
+    const original = useMemo(
+        () => separateCopies(base.layout ?? defaultLayout, base),
+        [base, defaultLayout, separateCopies],
+    );
     const [measured, setMeasured] = useState(null);
     const [pending, setPending] = useState(null);
     const { remember, undo, redo, reset } = useEditHistory(pending, setPending);
     // 눈금자를 드래그할 때는 화면만 바꾸고 놓는 순간에만 실행 기록을 남긴다.
     const [drag, previewSpacing] = useState(null);
-    const layout = active ? (drag?.layout ?? pending?.layout ?? measured ?? original) : original;
+    const source = pending?.layout ?? original;
+    const measuredLayout = measured?.source === source ? measured.items : null;
+    const layout = active ? (drag?.layout ?? measuredLayout ?? source) : original;
     const margins = active && (drag || pending) ? (drag ?? pending).margins : defaultMargins;
     const headerScroll = active && pending ? pending.headerScroll : defaultHeader;
     const changed =
         !!pending &&
-        JSON.stringify(pending) !==
-            JSON.stringify({
-                layout: original,
-                margins: defaultMargins,
-                headerScroll: defaultHeader,
-            });
+        JSON.stringify([source, margins, headerScroll]) !==
+            JSON.stringify([original, defaultMargins, defaultHeader]);
     useLayoutEffect(() => applyPageMargins(grid.current, margins), [grid, margins]);
 
     const [page, setPage] = useState(null);
@@ -46,19 +52,25 @@ export default function useHomeLayout(grid, active, base) {
     }, [layout, margins, grid, active]);
 
     useLayoutEffect(() => {
-        if (!active || original[0].position || pending || measured) return;
+        if (!active || source[0].position || pending?.gridOnly || measuredLayout) return;
         const desktop = window.matchMedia('(min-width: 981px)');
         function measure() {
-            if (desktop.matches) setMeasured(captureLayout(grid.current, original));
+            if (desktop.matches)
+                setMeasured({ source, items: captureLayout(grid.current, source) });
         }
         measure();
         desktop.addEventListener('change', measure);
         return () => desktop.removeEventListener('change', measure);
-    }, [active, original, pending, measured, grid]);
+    }, [active, source, pending, measuredLayout, grid]);
 
     function update(next, nextMargins = margins, header = headerScroll) {
         remember(pending);
-        setPending({ layout: next, margins: nextMargins ?? undefined, headerScroll: header });
+        setPending({
+            layout: layoutForSave(next, measuredLayout),
+            gridOnly: !next[0].position,
+            margins: nextMargins ?? undefined,
+            headerScroll: header,
+        });
     }
 
     function switchLayout() {
@@ -79,7 +91,7 @@ export default function useHomeLayout(grid, active, base) {
     // 처음 측정한 위치는 변경 전까지 저장하지 않는다. 해제한 설정도 이전 값이 남지 않게 한다.
     let sections = base;
     if (changed) {
-        sections = { ...base, layout, margins, headerScroll };
+        sections = { ...base, layout: source, margins, headerScroll };
         if (!margins) delete sections.margins;
         if (!headerScroll) delete sections.headerScroll;
     } else if (base.layout) {
@@ -92,6 +104,7 @@ export default function useHomeLayout(grid, active, base) {
         page,
         changed,
         update,
+        restore: (id) => update(restoreRegion(layout, id, grid.current, measuredLayout)),
         clear,
         switchLayout,
         undo,

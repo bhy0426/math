@@ -1,3 +1,4 @@
+import { useLayoutConfig } from './useLayoutState';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -6,9 +7,8 @@ import {
     scrollModes,
     entranceEffects,
 } from '../../../../shared/region-options.mjs';
-import { useResource } from '../../shared/hooks';
-import GroupPicker from '../../shared/GroupPicker';
-import { regionName } from './regions.mjs';
+import { useResource } from '../hooks';
+import GroupPicker from '../GroupPicker';
 import './region-options.css';
 
 const basicTabs = ['표시 대상', '시맨틱 태그', '동작 효과'];
@@ -84,6 +84,7 @@ function GroupTargets({ ids, select, resource }) {
 }
 
 function MotionOptions({ draft, patch, header, setHeader }) {
+    const { name } = useLayoutConfig();
     const { scroll = 'flow', gap = 0, effect = 'none', duration = 500 } = draft;
     const [replay, setReplay] = useState(0);
     return (
@@ -151,7 +152,7 @@ function MotionOptions({ draft, patch, header, setHeader }) {
             )}
             <hr />
             <Choices
-                label="메인 페이지 상단 메뉴 · 공통 설정"
+                label={name + ' 페이지 상단 메뉴 · 공통 설정'}
                 options={scrollModes}
                 value={header ?? 'flow'}
                 select={setHeader}
@@ -232,6 +233,8 @@ function PlacementOptions({ position, patch }) {
 
 // 변경을 한 번에 기록한다. 취소하면 편집 이력에 남기지 않는다.
 function SettingsDialog({ item, headerScroll, tabs, initial, apply, close }) {
+    const { regionName, audienceNote, audienceHints } = useLayoutConfig();
+    const hint = audienceHints?.[item.source ?? item.id];
     const dialog = useRef(null);
     const [selected, setTab] = useState(initial);
     const tab = selected < tabs.length ? selected : 0;
@@ -296,18 +299,8 @@ function SettingsDialog({ item, headerScroll, tabs, initial, apply, close }) {
                                 select={(groupIds) => patch({ groupIds })}
                             />
                         )}
-                        <p>
-                            원장은 편집을 위해 모든 영역을 볼 수 있습니다. 영역 표시와 강의 시청
-                            권한은 따로 관리됩니다.
-                        </p>
-                        {(item.source ?? item.id) === 'courses' && (
-                            <p>
-                                전체 공개 시 방문자에게는 공개 강좌의 제목, 강사, 소개만 보입니다.
-                            </p>
-                        )}
-                        {(item.source ?? item.id) === 'boards' && (
-                            <p>전체 공개 시에도 공지 내용은 로그인 후에만 볼 수 있습니다.</p>
-                        )}
+                        {audienceNote && <p>{audienceNote}</p>}
+                        {hint && <p>{hint}</p>}
                     </>
                 )}
                 {tab === 1 && (

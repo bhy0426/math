@@ -2,6 +2,72 @@ const assert = require('node:assert/strict');
 const { register } = require('node:module');
 const { pathToFileURL } = require('node:url');
 
+describe('페이지별 배치 규칙과 저장 대상 분리', function () {
+    const layout = ['guide', 'lessons'].map((id) => ({ id, width: 12, height: 0 }));
+    const schema = { requiredIds: ['guide', 'lessons'] };
+
+    it('메인의 필수 영역을 요구하지 않고 다른 페이지의 배치는 섞이지 않는다', async () => {
+        const { validateLibrary } = await import('../shared/editor-library.mjs');
+        const { validateRegionLayout } = await import('../shared/region-layout.mjs');
+        const { defaultLayout } = await import('../shared/home-sections.mjs');
+        const archive = { layouts: [{ name: '안내와 목록', layout }], frames: [] };
+        assert.deepEqual(validateLibrary(archive, schema), archive);
+        assert.throws(() => validateLibrary(archive), /등록되지 않은 메인 영역/);
+        assert.throws(() => validateRegionLayout(defaultLayout, schema));
+        assert.throws(() => validateRegionLayout([layout[0]], schema));
+        assert.throws(() =>
+            validateRegionLayout([...layout, { id: 'deleteUser', width: 4, height: 0 }], schema),
+        );
+    });
+
+    it('같은 저장·충돌 처리로 각 페이지의 주소, 수정 버전과 변경 항목을 구분한다', async () => {
+        const { layoutPath, layoutRequest, compareSections, mergeSections } =
+            await import('../client/src/shared/layout-editor/layout-document.mjs');
+        const { homeConfig } = await import('../client/src/pages/home/home-config.mjs');
+        const { validateRegionLayout } = await import('../shared/region-layout.mjs');
+        const page = {
+            slug: 'test-layout',
+            title: '예시 배치',
+            units: [
+                ['안내', 'guide'],
+                ['배치', 'layout'],
+            ],
+            validate: (doc) => ({
+                guide: doc.guide,
+                layout: validateRegionLayout(doc.layout, schema),
+            }),
+        };
+        const base = { guide: '기존', layout };
+        const mine = { ...base, guide: '새 안내' };
+        const latest = { ...base, layout: [...layout].reverse() };
+        assert.equal(layoutPath(page), '/pages/test-layout');
+        assert.equal(layoutPath(homeConfig), '/pages/home-sections');
+        const changes = compareSections(base, mine, latest, page.units);
+        const merged = mergeSections(latest, mine, changes, {}, page.validate);
+        const request = layoutRequest(page, merged, 2);
+        assert.equal(request.title, page.title);
+        assert.equal(request.revision, 2);
+        assert.deepEqual(JSON.parse(request.content), { guide: mine.guide, layout: latest.layout });
+        assert.throws(() => layoutRequest(homeConfig, merged, 2));
+    });
+
+    it('기존 위치 링크는 메인으로, 페이지 구간은 등록한 경로로만 연결한다', async () => {
+        const { pageAnchors, homeAnchors, canvasTarget, bannerDestination } =
+            await import('../shared/banner-links.mjs');
+        assert.deepEqual(pageAnchors('/'), homeAnchors);
+        assert.deepEqual(
+            pageAnchors('/info').map((link) => link.to),
+            ['/info#qna'],
+        );
+        assert.deepEqual(pageAnchors('/boards'), []);
+        assert.equal(canvasTarget('#courses'), '/#courses');
+        assert.equal(canvasTarget('/info#qna'), '/info#qna');
+        assert.equal(bannerDestination('/info#qna', true), '/info#qna');
+        assert.throws(() => bannerDestination('#qna'));
+        assert.throws(() => bannerDestination('/info#unknown'));
+    });
+});
+
 // 실제 Gutenberg 블록과 합성 본문을 사용한다. 운영 DB·계정·콘텐츠에는 접속하지 않는다.
 describe('Gutenberg의 글·사진 저장과 기존 기능 보존', function () {
     let content, blocks, dom;
@@ -28,10 +94,80 @@ describe('Gutenberg의 글·사진 저장과 기존 기능 보존', function () 
         }
     });
 
+    it('이름·표시 대상만 바꾸면 측정 좌표는 저장하지 않고 직접 이동한 좌표만 유지한다', async () => {
+        const { layoutForSave } =
+            await import('../client/src/shared/layout-editor/free-position.mjs');
+        const measured = [{ id: 'shortcuts', position: { x: 0, y: 10, width: 10000 } }];
+        const next = [{ ...measured[0], label: '학습', audience: 'members' }];
+        assert.deepEqual(layoutForSave(next, measured), [
+            { id: 'shortcuts', label: '학습', audience: 'members' },
+        ]);
+        assert.equal(layoutForSave(next, null), next);
+        const moved = structuredClone(next);
+        moved[0].position.y += 60;
+        assert.equal(layoutForSave(moved, measured), moved);
+    });
+
+    it('복원할 자리가 비었으면 유지하고 겹치면 맨 아래에 복원한다', async () => {
+        const { restoreRegion } =
+            await import('../client/src/shared/layout-editor/free-position.mjs');
+        const position = { x: 0, y: 0, width: 10000 };
+        const layout = [
+            { id: 'banners', position, height: 360 },
+            { id: 'intro', hidden: true, height: 0, position },
+        ];
+        const grid = {
+            querySelector: () => ({ offsetHeight: 360 }),
+            getBoundingClientRect: () => ({ height: 640 }),
+        };
+        const { window, getComputedStyle } = globalThis;
+        try {
+            globalThis.window = { matchMedia: () => ({ matches: false }) };
+            globalThis.getComputedStyle = () => ({ paddingBottom: '0px' });
+            const restored = restoreRegion(layout, 'intro', grid);
+            assert.equal(restored[1].position.y, 676);
+            assert.equal(restored[1].hidden, undefined);
+            assert.equal(layout[1].hidden, true);
+            layout[1].position = { ...position, y: 450 };
+            assert.equal(restoreRegion(layout, 'intro', grid)[1].position.y, 450);
+        } finally {
+            globalThis.window = window;
+            globalThis.getComputedStyle = getComputedStyle;
+        }
+    });
+
+    it('저장 충돌 시 서로 다른 수정은 합치고 같은 항목은 선택 전까지 반영하지 않는다', async () => {
+        const { compareSections, mergeSections } =
+            await import('../client/src/shared/layout-editor/layout-document.mjs');
+        const { homeConfig } = await import('../client/src/pages/home/home-config.mjs');
+        const { defaultSections, validateSections } = await import('../shared/home-sections.mjs');
+        const base = validateSections(defaultSections);
+        const mine = structuredClone(base),
+            latest = structuredClone(base);
+        mine.shortcuts[0].label = '내 변경';
+        latest.courses.title = '다른 사람의 강좌';
+        let changes = compareSections(base, mine, latest, homeConfig.units);
+        const merged = mergeSections(latest, mine, changes, {}, homeConfig.validate);
+        assert.equal(merged.courses.title, latest.courses.title);
+        assert.equal(merged.shortcuts[0].label, '내 변경');
+        latest.shortcuts[0].label = '동시 변경';
+        changes = compareSections(base, mine, latest, homeConfig.units);
+        assert.equal(mergeSections(latest, mine, changes, {}, homeConfig.validate), null);
+        assert.deepEqual(
+            mergeSections(latest, mine, changes, { 바로가기: 'latest' }, homeConfig.validate),
+            latest,
+        );
+        assert.deepEqual(
+            mergeSections(latest, mine, changes, { 바로가기: 'mine' }, homeConfig.validate),
+            merged,
+        );
+        assert.equal(latest.shortcuts[0].label, '동시 변경');
+    });
+
     it('자유 배치 이동은 폭에 비례하고 영역 순서를 바꿔도 저장 좌표는 유지한다', async () => {
         const { dragFree, regionStyle } =
-            await import('../client/src/pages/home/free-position.mjs');
-        const { moveRegion } = await import('../client/src/pages/home/regions.mjs');
+            await import('../client/src/shared/layout-editor/free-position.mjs');
+        const { moveRegion } = await import('../client/src/shared/layout-editor/regions.mjs');
         const item = { id: 'boards', width: 5, height: 0, position: { x: 0, y: 200, width: 5000 } };
         const start = { item, pageWidth: 1000 };
         const moved = dragFree(start, 83, -65);
@@ -45,7 +181,8 @@ describe('Gutenberg의 글·사진 저장과 기존 기능 보존', function () 
     });
 
     it('새 영역은 확장 배치에서도 본문에 추가하고 하단 여백은 높이에서 뺀다', async () => {
-        const { newPosition } = await import('../client/src/pages/home/free-position.mjs');
+        const { newPosition } =
+            await import('../client/src/shared/layout-editor/free-position.mjs');
         const grid = document.createElement('div');
         grid.style.paddingBottom = '80px';
         grid.getBoundingClientRect = () => ({ height: 580 });
@@ -64,7 +201,8 @@ describe('Gutenberg의 글·사진 저장과 기존 기능 보존', function () 
     });
 
     it('좁은 화면에서는 넓은 화면의 위→아래 순서로 영역을 쌓는다', async () => {
-        const { visualOrder } = await import('../client/src/pages/home/free-position.mjs');
+        const { visualOrder } =
+            await import('../client/src/shared/layout-editor/free-position.mjs');
         // 운영 배치처럼 목록에서는 공지가 배너보다 앞이지만 화면에서는 배너가 위에 있다.
         const layout = [
             { id: 'shortcuts', position: { x: 1444, y: 533, width: 7135 } },
@@ -92,7 +230,7 @@ describe('Gutenberg의 글·사진 저장과 기존 기능 보존', function () 
     });
 
     it('자유 영역 크기를 바꿀 때 왼쪽 위는 고정하고 오른쪽 경계를 지킨다', async () => {
-        const { dragFree } = await import('../client/src/pages/home/free-position.mjs');
+        const { dragFree } = await import('../client/src/shared/layout-editor/free-position.mjs');
         const item = {
             id: 'boards',
             width: 5,
@@ -109,7 +247,8 @@ describe('Gutenberg의 글·사진 저장과 기존 기능 보존', function () 
     });
 
     it('글 상자와 메인 영역은 중심과 양 끝에 맞추고 Alt로 맞춤을 해제한다', async () => {
-        const { alignRegion } = await import('../client/src/pages/home/free-position.mjs');
+        const { alignRegion } =
+            await import('../client/src/shared/layout-editor/free-position.mjs');
         const item = { position: { x: 1000, y: 100, width: 3000 } };
         const start = { item, pageWidth: 1000, height: 100, targets: { x: [500], y: [200] } };
         const aligned = alignRegion(start, 249, 51, false);
@@ -164,7 +303,7 @@ describe('Gutenberg의 글·사진 저장과 기존 기능 보존', function () 
     });
 
     it('네 변은 한 축, 꼭짓점은 두 축을 조절하고 반대편 좌표를 유지한다', async () => {
-        const { dragFree } = await import('../client/src/pages/home/free-position.mjs');
+        const { dragFree } = await import('../client/src/shared/layout-editor/free-position.mjs');
         const item = {
             id: 'courses',
             width: 6,
@@ -188,7 +327,7 @@ describe('Gutenberg의 글·사진 저장과 기존 기능 보존', function () 
     });
 
     it('전체 폭을 가로로 끌면 본문 안에 맞추고 비율 고정 중에는 반대 꼭짓점을 지킨다', async () => {
-        const { dragFree } = await import('../client/src/pages/home/free-position.mjs');
+        const { dragFree } = await import('../client/src/shared/layout-editor/free-position.mjs');
         const full = {
             id: 'banners',
             width: 12,
@@ -208,8 +347,9 @@ describe('Gutenberg의 글·사진 저장과 기존 기능 보존', function () 
     });
 
     it('기본 영역은 숨기고 사본은 삭제하며 자유 영역의 상자는 따로 편집한다', async () => {
-        const { copyRegion, removeRegion, layerTargets } =
-            await import('../client/src/pages/home/regions.mjs');
+        const { copyRegion } = await import('../client/src/pages/home/home-config.mjs');
+        const { removeRegion, layerTargets } =
+            await import('../client/src/shared/layout-editor/regions.mjs');
         const { defaultLayout } = await import('../shared/home-sections.mjs');
         const first = copyRegion(defaultLayout[1], 'custom-1');
         assert.equal(copyRegion(first, 'custom-2').source, 'shortcuts');
@@ -224,8 +364,11 @@ describe('Gutenberg의 글·사진 저장과 기존 기능 보존', function () 
     });
 
     it('메인 배치 이동·크기 조절은 원본을 바꾸지 않고 남은 번호만 사용한다', async () => {
-        const { moveRegion, regionSize, nextRegionId, homeRequest } =
-            await import('../client/src/pages/home/regions.mjs');
+        const { homeConfig } = await import('../client/src/pages/home/home-config.mjs');
+        const { layoutRequest } =
+            await import('../client/src/shared/layout-editor/layout-document.mjs');
+        const { moveRegion, regionSize, nextRegionId } =
+            await import('../client/src/shared/layout-editor/regions.mjs');
         const { defaultLayout, defaultSections, maxCustomSections } =
             await import('../shared/home-sections.mjs');
         const moved = moveRegion(defaultLayout, 1, 0);
@@ -234,7 +377,7 @@ describe('Gutenberg의 글·사진 저장과 기존 기능 보존', function () 
         assert.deepEqual(moveRegion(moved, 0, 1), defaultLayout);
         assert.deepEqual(regionSize(1, -10), { width: 4, height: 0 });
         assert.deepEqual(regionSize(22, 2000), { width: 12, height: 1200 });
-        const request = homeRequest({ ...defaultSections, layout: moved }, 6);
+        const request = layoutRequest(homeConfig, { ...defaultSections, layout: moved }, 6);
         assert.deepEqual(JSON.parse(request.content).layout, moved);
         assert.equal(request.revision, 6);
         const full = Array.from({ length: maxCustomSections }, (_, i) => ({
@@ -903,7 +1046,8 @@ describe('페이지 영역 크기 조절 정렬선', function () {
     const start = { item, pageWidth: 1000, height: 200, resize: true };
 
     it('네 변과 네 모서리는 움직이는 축만 맞추고 Alt를 누르면 해제한다', async () => {
-        const { alignRegion } = await import('../client/src/pages/home/free-position.mjs');
+        const { alignRegion } =
+            await import('../client/src/shared/layout-editor/free-position.mjs');
         for (const edge of ['n', 's', 'w', 'e', 'nw', 'se', 'sw', 'ne']) {
             const left = edge.includes('w'),
                 top = edge.includes('n');
@@ -931,7 +1075,8 @@ describe('페이지 영역 크기 조절 정렬선', function () {
     });
 
     it('중심을 맞추고 고정 비율이나 최소 크기 때문에 닿지 않는 선은 숨긴다', async () => {
-        const { alignRegion } = await import('../client/src/pages/home/free-position.mjs');
+        const { alignRegion } =
+            await import('../client/src/shared/layout-editor/free-position.mjs');
         const resize = { ...start, edge: 'se' };
         const center = alignRegion({ ...resize, targets: { x: [410], y: [260] } }, 19, 19);
         assert.deepEqual(
@@ -1003,8 +1148,8 @@ describe('공통 영역 배치와 메인 전용 저장 규칙', function () {
 describe('메인 편집 구역의 좌표와 경계', function () {
     let zones, free;
     before(async () => {
-        zones = await import('../client/src/pages/home/zones.mjs');
-        free = await import('../client/src/pages/home/free-position.mjs');
+        zones = await import('../client/src/shared/layout-editor/zones.mjs');
+        free = await import('../client/src/shared/layout-editor/free-position.mjs');
     });
     const page = {
         width: 1000,
@@ -1129,7 +1274,8 @@ describe('메인 편집 구역의 좌표와 경계', function () {
 
 describe('메인 영역 복제와 다중 선택 이동', function () {
     it('기존 배치를 불러와도 기본 영역의 그룹 제한과 자유 영역의 독립 설정을 유지한다', async () => {
-        const { restoreLayout, copyRegion } = await import('../client/src/pages/home/regions.mjs');
+        const { copyRegion } = await import('../client/src/pages/home/home-config.mjs');
+        const { restoreLayout } = await import('../client/src/shared/layout-editor/regions.mjs');
         const { regionOptions } = await import('../shared/region-options.mjs');
         const banner = { id: 'banners', audience: 'groups', groupIds: [2] };
         const custom = { id: 'custom-1', boxes: [], audience: 'members', tag: 'aside' };
@@ -1145,7 +1291,9 @@ describe('메인 영역 복제와 다중 선택 이동', function () {
     });
 
     it('원본과 사본, 사본의 사본은 배너 글·사진·링크와 자동 넘김을 따로 저장한다', async () => {
-        const { copyRegion, homeRequest } = await import('../client/src/pages/home/regions.mjs');
+        const { homeConfig, copyRegion } = await import('../client/src/pages/home/home-config.mjs');
+        const { layoutRequest } =
+            await import('../client/src/shared/layout-editor/layout-document.mjs');
         const { defaultLayout, defaultSections } = await import('../shared/home-sections.mjs');
         const { textBox } = await import('../client/src/shared/canvas-editor/presets.mjs');
         const sections = structuredClone(defaultSections);
@@ -1171,7 +1319,11 @@ describe('메인 영역 복제와 다중 선택 이동', function () {
         const second = copyRegion(first, 'custom-2', sections);
         first.data.banners[0].boxes[2].image = '/wp-content/uploads/spring.jpg';
         second.data.banners[0].boxes[0].text = '여름 수업';
-        const request = homeRequest({ ...sections, layout: [...defaultLayout, first, second] }, 1);
+        const request = layoutRequest(
+            homeConfig,
+            { ...sections, layout: [...defaultLayout, first, second] },
+            1,
+        );
         const saved = JSON.parse(request.content);
         const copies = saved.layout.slice(-2).map((r) => r.data);
         const all = [saved, ...copies];
@@ -1192,7 +1344,8 @@ describe('메인 영역 복제와 다중 선택 이동', function () {
     });
 
     it('기존 공유형 바로가기·강좌·공지 사본도 원본 설정이 바뀌기 전에 분리한다', async () => {
-        const { separateCopies, copyRegion } = await import('../client/src/pages/home/regions.mjs');
+        const { separateCopies, copyRegion } =
+            await import('../client/src/pages/home/home-config.mjs');
         const { defaultSections } = await import('../shared/home-sections.mjs');
         const sections = structuredClone(defaultSections);
         const old = ['shortcuts', 'courses', 'boards'].map((source, i) => ({
@@ -1220,7 +1373,8 @@ describe('메인 영역 복제와 다중 선택 이동', function () {
     });
 
     it('여러 영역을 함께 움직일 때 어느 쪽이 먼저 경계에 닿아도 간격과 크기를 유지한다', async () => {
-        const { groupShift, shifted } = await import('../client/src/pages/home/regions.mjs');
+        const { groupShift, shifted } =
+            await import('../client/src/shared/layout-editor/regions.mjs');
         const { maxRegionTop, regionScale } = await import('../shared/home-sections.mjs');
         const group = [
             { id: 'courses', position: { x: 1000, y: 180, width: 3000 } },

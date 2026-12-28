@@ -1,15 +1,17 @@
-import EditorLibrary from '../../shared/EditorLibrary';
-import { editorCommand, listenEditorSave } from '../../shared/editor-keys.mjs';
+import { useLayoutConfig } from './useLayoutState';
+import EditorLibrary from '../EditorLibrary';
+import { editorCommand, listenEditorSave } from '../editor-keys.mjs';
 import { useEffect, useRef, useState } from 'react';
-import { maxCustomSections } from '../../../../shared/home-sections.mjs';
-import useEditingGuard from '../../shared/page-editor/useEditingGuard';
-import { regionName, restoreLayout } from './regions.mjs';
+import { maxCustomSections } from '../../../../shared/region-layout.mjs';
+import useEditingGuard from '../page-editor/useEditingGuard';
+import { restoreLayout } from './regions.mjs';
 
-export default function HomeTools({
+export default function LayoutTools({
     layoutState,
     add,
     addFrame,
     loadLayout,
+    onRestore,
     preview,
     setPreview,
     revert,
@@ -22,6 +24,7 @@ export default function HomeTools({
     children,
 }) {
     const { layout, free, margins, changed, switchLayout, undo, redo, expand } = layoutState;
+    const { name, regionName, library } = useLayoutConfig();
     const [libraryOpen, setLibraryOpen] = useState(false);
     const [error, setError] = useState('');
     useEditingGuard(changed, saving);
@@ -69,7 +72,7 @@ export default function HomeTools({
     return (
         <div
             className="home-tools"
-            aria-label="메인 페이지 편집"
+            aria-label={name + ' 페이지 편집'}
             role="group"
             data-free={free && !preview ? '' : undefined}
         >
@@ -136,16 +139,8 @@ export default function HomeTools({
                                 className="region-restore"
                                 aria-label="숨긴 영역 복원"
                                 value=""
-                                onChange={(event) => {
-                                    const id = event.target.value;
-                                    loadLayout(
-                                        layout.map((item) => {
-                                            if (item.id !== id) return item;
-                                            const { hidden, ...visible } = item;
-                                            return visible;
-                                        }),
-                                    );
-                                }}
+                                disabled={saving}
+                                onChange={(event) => onRestore(event.target.value)}
                             >
                                 <option value="" disabled>
                                     숨긴 영역 복원
@@ -200,6 +195,7 @@ export default function HomeTools({
             </div>
             {libraryOpen && (
                 <EditorLibrary
+                    archive={library}
                     layout={layout}
                     margins={margins}
                     apply={applyTemplate}

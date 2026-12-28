@@ -17,6 +17,17 @@ export const destinations = [
     teacherLink,
 ];
 
+// 메인 외의 위치는 기존 메뉴에 등록된 경로와 구간만 사용한다.
+export function pageAnchors(pathname) {
+    if (pathname === '/') return homeAnchors;
+    return destinations.filter(({ to }) => to.startsWith(pathname + '#'));
+}
+
+// 기존 #courses 같은 값은 어느 페이지에 붙여 넣어도 메인 위치를 가리킨다.
+export function canvasTarget(to) {
+    return homeAnchors.some((anchor) => anchor.to === to) ? '/' + to : to;
+}
+
 export function shortcutDestination(to) {
     if (!destinations.some((item) => item.to === to))
         throw new Error('기존 학원 메뉴에서 이동할 곳을 선택하세요.');

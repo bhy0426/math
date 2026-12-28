@@ -56,6 +56,13 @@ DB 모델은 `src/models/` 안에서 테이블마다 파일 하나로 나뉜다.
 
 [공통 캔버스](client/src/shared/canvas-editor/CanvasStudio.jsx)를 배너, 메인 자유 영역, [본문 자유 배치 블록](client/src/shared/page-editor/CanvasBlock.jsx)이 함께 쓴다. 메인 순서와 크기는 [메인 영역 설정](shared/home-sections.mjs)의 선택 항목 `layout`에 저장한다. 자유 배치에서는 각 항목의 `position`에 왼쪽 위치와 폭(10000이 본문 전체 폭), 위쪽 위치(px)를 저장한다. 겹침 순서는 배열 순서로 정한다. 선택 속성 `hidden`은 기본 영역 숨김, `source`는 사본의 종류, `data`는 사본의 내용 또는 안내 본문 식별자, `margins`는 메인 전체의 좌우 여백, `ratio`는 가로·세로 비율 고정, `fixed`는 수동 높이 지정을 뜻한다. 별도 라우터나 테이블은 필요 없다. 기존 설정에 배치가 없으면 기본 순서를 사용한다. [편집 보관함](client/src/shared/EditorLibrary.jsx)은 기존 페이지 편집 API와 같은 버전 검사를 쓰며, [저장 규칙](shared/editor-library.mjs)에 맞는 데이터만 `site_pages`의 `editor-library`에 비공개로 저장한다. 보관함 목록은 원장만 조회하며 사진 파일은 기존 공개 이미지 경로를 그대로 참조한다.
 
+### 페이지 배치 편집기 구조
+
+- [공통 배치 편집기](client/src/shared/layout-editor/LayoutEditor.jsx)는 선택·이동·크기·정렬·편집 이력과 저장 충돌 처리를 맡는다. [저장 문서](client/src/shared/layout-editor/useLayoutDocument.js)는 페이지의 `slug`와 버전으로 구분한다.
+- [메인 설정](client/src/pages/home/home-config.mjs)은 영역 이름, 복사 규칙, 저장할 항목과 보관함을 지정한다. [메인 화면](client/src/pages/HomePage.jsx)이 각 영역에 들어갈 실제 기능과 콘텐츠를 연결한다.
+- [영역 검증](shared/region-layout.mjs)은 페이지별 필수 영역과 사본 규칙을 받는다. 현재 배치 편집을 켠 곳은 메인뿐이다. 다른 페이지를 연결할 때는 서버에서 해당 문서와 보관함의 저장 규칙을 먼저 등록한다. 메인의 `home-sections`와 `editor-library`를 다른 페이지의 배치 저장소로 쓰지 않는다.
+- 영상 등록과 글쓰기 같은 관리 작업은 각 기능이 처리한다. 배치 데이터에 실행 코드나 API 주소를 넣지 않는다. 영역을 숨겨도 서버 권한이나 원본 글은 바뀌지 않는다.
+
 ## 실행
 
 > 아래 명령은 Windows PC 기준이다.

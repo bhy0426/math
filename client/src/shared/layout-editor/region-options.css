@@ -238,6 +238,100 @@ body:has(.region-dialog[open]) {
 .region-dialog-foot button:last-child:enabled:hover {
     background: #ffdb73;
 }
+
+/* 저장 충돌도 같은 편집 도구의 제목 표시줄과 하단 동작을 사용한다. */
+dialog.save-review {
+    width: min(580px, calc(100vw - 24px));
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+.save-review .region-dialog-head {
+    padding-block: 14px;
+}
+.review-body {
+    padding: 22px;
+    overflow: auto;
+}
+.review-body h2 {
+    margin: 0;
+    font-size: 21px;
+    letter-spacing: -0.04em;
+}
+.review-body p {
+    margin: 6px 0 20px;
+    color: #505867;
+}
+.review-body fieldset {
+    min-width: 0;
+    padding: 0;
+    margin: 0 0 16px;
+    border: 0;
+}
+.review-body legend {
+    padding: 0 0 7px;
+    font-weight: 700;
+}
+.review-choices {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 195px), 1fr));
+    gap: 10px;
+}
+.review-choices label {
+    margin: 0;
+    display: grid;
+    grid-template-columns: 16px 1fr;
+    align-content: start;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 14px;
+    border: 1px solid #c8ccd4;
+    cursor: pointer;
+}
+.review-choices input {
+    margin: 0;
+    accent-color: var(--tool-ink);
+}
+.review-choices label:hover,
+.review-choices label:focus-within {
+    border-color: var(--tool-ink);
+}
+.review-choices label:has(:checked) {
+    background: #fff8e4;
+    border-color: #a87600;
+}
+.review-choices span {
+    grid-column: 2;
+    white-space: pre-line;
+    color: #525b69;
+}
+.review-kept {
+    display: flex;
+    justify-content: space-between;
+    border-top: 1px solid #e0e3e8;
+    padding: 10px 0;
+}
+.review-body small {
+    margin-top: 10px;
+    display: block;
+    color: #606979;
+    font-size: 13px;
+}
+.save-review .region-dialog-foot {
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    background: #f6f7f9;
+}
+.save-review .region-dialog-foot button:last-child:disabled {
+    background: #e1e4e9;
+    color: #5a6372;
+    border-color: #e1e4e9;
+    opacity: 1;
+}
+@media (max-width: 430px) {
+    .save-review .region-dialog-foot button {
+        width: 100%;
+    }
+}
 .motion-slider {
     margin-top: 16px;
     font-size: 13px;

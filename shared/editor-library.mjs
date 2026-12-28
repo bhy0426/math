@@ -1,8 +1,10 @@
-import { validateLayout as validateHomeLayout } from './home-sections.mjs';
-import { validateMargins } from './region-layout.mjs';
+import { homeLayout } from './home-sections.mjs';
+import { validateMargins, validateRegionLayout } from './region-layout.mjs';
 import { validateCanvasBoxes } from './page-canvas.mjs';
 
 export const librarySlug = 'editor-library';
+// 기존 보관함 키는 메인 배치와 모든 화면에서 쓰던 프레임을 계속 가리킨다.
+export const defaultArchive = { slug: librarySlug, schema: homeLayout };
 export const libraryTitle = '편집 보관함';
 export const emptyLibrary = { layouts: [], frames: [] };
 export const libraryLimits = { layouts: 10, frames: 20 };
@@ -42,14 +44,11 @@ function validateEntries(entries, limit, field, validate) {
     });
 }
 
-export function validateLibrary(value) {
+export function validateLibrary(value, schema = defaultArchive.schema) {
     requireFields(value, 'layouts', 'frames');
     const library = {
-        layouts: validateEntries(
-            value.layouts,
-            libraryLimits.layouts,
-            'layout',
-            validateHomeLayout,
+        layouts: validateEntries(value.layouts, libraryLimits.layouts, 'layout', (layout) =>
+            validateRegionLayout(layout, schema),
         ),
         frames: validateEntries(value.frames, libraryLimits.frames, 'boxes', validateCanvasBoxes),
     };

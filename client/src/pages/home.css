@@ -526,3 +526,157 @@ a.banner-link:hover .banner-copy[data-image^='ding-'] .banner-button {
         gap: 6px;
     }
 }
+
+/* 편집기 안에서 메인 전용 영역의 너비와 높이에 맞춘다. */
+.home-grid:not(.free-grid) .home-region[data-region='banners'] + [data-region='shortcuts'] {
+    margin-top: 14px;
+}
+.home-region:not(.opened) .region-body.home {
+    container-type: inline-size;
+}
+@container (max-width: 700px) {
+    .region-body .home-shortcuts {
+        min-height: 96px;
+    }
+    .region-body .home-shortcuts a {
+        justify-content: center;
+        padding: 12px 3px;
+        flex-direction: column;
+        gap: 4px;
+        text-align: center;
+    }
+    .region-body .home-shortcuts small {
+        display: none;
+    }
+    .region-body .home-shortcuts img {
+        width: min(50px, 85%);
+    }
+    .region-body .home-shortcuts b {
+        font-size: clamp(12px, 3.7cqw, 15px);
+    }
+    .region-body .home-banner:not(.free-banner) {
+        min-height: clamp(185px, 42cqw, 250px);
+        aspect-ratio: auto;
+    }
+    .region-body .banner-copy {
+        width: 54%;
+        margin-left: 40px;
+    }
+    .region-body .banner-copy h1 {
+        font-size: clamp(17px, 4.7cqw, 30px);
+    }
+    .region-body .banner-copy p {
+        display: none;
+    }
+    .region-body .banner-copy .banner-button {
+        padding: 8px 11px;
+        font-size: 13px;
+        margin-top: 12px;
+    }
+    .region-body .home-banner img {
+        object-position: 34% center;
+    }
+}
+@container (max-width: 500px) {
+    .home-courses {
+        flex-direction: column;
+        gap: 18px;
+    }
+    .home-courses a {
+        flex: auto;
+        width: 100%;
+    }
+    .home-shortcuts a {
+        padding-inline: 2px;
+    }
+}
+@container (max-width: 380px) {
+    .free-grid .region-body .home-shortcuts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .free-grid .region-body .home-shortcuts a {
+        padding-block: 8px;
+    }
+}
+@container (max-width:230px) {
+    .region-body.home .home-shortcuts {
+        grid-template-columns: 1fr;
+    }
+    /* 좁은 사이드 영역에서도 마지막 바로가기까지 보이도록 한 줄로 배치한다. */
+    .region-body.home .home-shortcuts a {
+        flex-direction: row;
+        padding: 5px;
+        gap: 5cqw;
+    }
+    .region-body.home .home-shortcuts img {
+        width: min(28cqw, 42px);
+    }
+    .region-body.home .home-courses .book-cover {
+        display: none;
+    }
+    .region-body.home .home-list-heading a {
+        font-size: 12px;
+    }
+    .region-body.home .home-list-heading h2 {
+        font-size: 16px;
+    }
+}
+@media (min-width: 981px) {
+    /* 안내 문구가 뒤쪽 글과 섞이지 않게 한다. 자유 영역은 투명하게 유지한다. */
+    .free-grid
+        .home-region:is(
+            [data-source='intro'],
+            [data-source='courses'],
+            [data-source='boards'],
+            [data-source='banners'],
+            [data-source='shortcuts']
+        )
+        .region-body:not([data-frame='paper'], [data-frame='accent']) {
+        background-color: white;
+    }
+    .free-grid [data-source='shortcuts'] .region-body {
+        box-shadow: 0 6px 18px #12355d12;
+    }
+    .free-grid
+        :is([data-source='courses'], [data-source='boards'], [data-source='intro'])
+        .region-tools {
+        top: max(-36px, calc(0px - var(--top)));
+    }
+    .home-region[data-sizing]:not(.opened)
+        > .region-body
+        > :is(.banner-carousel, .home-shortcuts) {
+        width: 100%;
+        height: 100%;
+        min-height: 0;
+    }
+    .home-region[data-sizing]:not(.opened)
+        .free-banner .canvas-frame
+        .canvas-surface {
+        left: 50%;
+        top: 50%;
+        transform-origin: center;
+        translate: -50% -50%;
+    }
+    .home-region[data-sizing]:not(.opened) > .region-body:has(> .notice-invite) {
+        display: grid;
+        grid-template-rows: auto 1fr;
+    }
+    .home-region[data-sizing]:not(.opened) .notice-invite {
+        min-height: min-content;
+        background-size: min(39%, 160px) auto;
+    }
+    .home-region[data-sizing]:not(.opened) .banner-carousel {
+        display: flex;
+        flex-direction: column;
+    }
+    .home-region[data-sizing]:not(.opened) .banner-carousel .home-banner {
+        flex: 1;
+        min-height: 0;
+        width: 100%;
+        aspect-ratio: auto;
+    }
+    .home-region[data-sizing]:not(.opened) .free-banner .canvas-frame {
+        width: 100%;
+        height: 100%;
+    }
+}

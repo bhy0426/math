@@ -1,5 +1,6 @@
 import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { canvasTarget } from '../../../../shared/banner-links.mjs';
 import {
     appearanceDefaults,
     canvasWidth,
@@ -32,6 +33,7 @@ const fonts = {
 
 // 부모가 높이까지 정하면 안에 들어 있는 배너·문서·상자도 같은 기준으로 맞춘다.
 export const CanvasFit = createContext('width');
+export const CanvasPagePath = createContext('/');
 
 // 공통 작업 영역의 좌표계를 그대로 축소해서 편집과 공개 화면의 줄바꿈·위치를 일치시킨다.
 export default function CanvasView({
@@ -109,10 +111,9 @@ function CanvasBox({ box, index, controls, scale, link, pause, defaultTarget }) 
     const fill = photo && panelColor(box.image);
     const inherited = box.link === undefined;
     const linkedButton = button && (inherited ? defaultTarget : box.link?.to);
-    // #courses 등은 다른 페이지에서도 메인 화면의 같은 위치를 가리킨다.
     const Tag = link?.to ? Link : 'div';
     const navigation = link?.to && {
-        to: link.to.startsWith('#') ? '/' + link.to : link.to,
+        to: canvasTarget(link.to),
         target: link.newTab ? '_blank' : undefined,
         rel: link.newTab ? 'noopener noreferrer' : undefined,
         onFocus: pause,

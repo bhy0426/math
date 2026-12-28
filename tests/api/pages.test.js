@@ -187,26 +187,70 @@ describe('GET /pages/search — 통합 검색', () => {
         }
     });
 
-    it('홈 강좌 영역을 회원 전용으로 바꾸거나 숨기면 손님 검색에서도 빠진다', async () => {
-        const slug = 'home-sections';
-        try {
-            for (const option of [{ audience: 'members' }, { hidden: true }]) {
-                const layout = defaultLayout.map((r) =>
-                    r.id === 'courses' ? { ...r, ...option } : r,
-                );
-                await Page.upsert({
-                    slug,
-                    title: '메인 영역',
-                    status: 'publish',
-                    revision: 1,
-                    html: '',
-                    content: JSON.stringify({ ...defaultSections, layout }),
-                });
-                assert.deepEqual((await search(guest, '중등', 'courses')).courses.items, []);
-            }
-        } finally {
-            await Page.destroy({ where: { slug } });
+    describe('손님 강좌 검색과 홈 공개 설정', () => {
+        const homeSlug = 'home-sections';
+        afterEach(() => Page.destroy({ where: { slug: homeSlug } }));
+
+        async function setCourseRegion(option, copy) {
+            const layout = defaultLayout.map((r) => (r.id === 'courses' ? { ...r, ...option } : r));
+            if (copy)
+                layout.push({ id: 'custom-1', source: 'courses', width: 6, height: 0, ...copy });
+            await Page.upsert({
+                slug: homeSlug,
+                title: '메인 영역',
+                status: 'publish',
+                revision: 1,
+                html: '',
+                content: JSON.stringify({ ...defaultSections, layout }),
+            });
         }
+
+        it('강좌를 숨기거나 회원·그룹 전용으로 바꾸면 손님 검색에서만 빠진다', async () => {
+            for (const option of [
+                { audience: 'members' },
+                { audience: 'groups', groupIds: [1] },
+                { hidden: true },
+            ]) {
+                await setCourseRegion(option);
+                assert.deepEqual((await search(guest, '중등', 'courses')).courses, {
+                    items: [],
+                    hasNext: false,
+                });
+                assert.equal(
+                    (await search(student, '중등', 'courses')).courses.items[0].id,
+                    courseId,
+                );
+            }
+        });
+
+        it('원본이 회원 전용이면 독립된 공개 사본이 있을 때만 손님이 강좌 소개를 찾는다', async () => {
+            const members = { audience: 'members' };
+            const independent = { data: { courses: defaultSections.courses } };
+            await setCourseRegion(members, {});
+            assert.deepEqual((await search(guest, '중등')).courses.items, []);
+            await setCourseRegion(members, independent);
+            assert.deepEqual((await search(guest, '중등')).courses.items, [preview]);
+            await setCourseRegion(members, { ...independent, ...members });
+            assert.deepEqual((await search(guest, '중등')).courses.items, []);
+        });
+
+        it('손님 검색은 홈 정책을 한 번만 읽고 공개할 때만 강좌를 한 번 조회한다', async () => {
+            const hook = 'guest-course-search';
+            const reads = [];
+            Page.addHook('beforeFind', hook, () => reads.push('home'));
+            Course.addHook('beforeFind', hook, () => reads.push('courses'));
+            try {
+                await search(guest, '중등');
+                assert.deepEqual(reads, ['home', 'courses']);
+                await setCourseRegion({ hidden: true });
+                reads.length = 0;
+                await search(guest, '중등');
+                assert.deepEqual(reads, ['home']);
+            } finally {
+                Page.removeHook('beforeFind', hook);
+                Course.removeHook('beforeFind', hook);
+            }
+        });
     });
 
     it('학생은 시청 가능한 강좌와 강의만, 원장은 비공개 강좌와 미배정 강의도 검색한다', async () => {
