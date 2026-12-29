@@ -286,7 +286,7 @@ function MemberDetails({ name, member, roles, action, reload, close }) {
                 action={action}
                 reload={reload}
             />
-            {member.isMaster && <p>마스터 계정의 역할은 변경할 수 없습니다.</p>}
+            {member.isMaster && <p>마스터 계정은 역할 변경·정지·삭제를 할 수 없습니다.</p>}
             {member.id !== currentUser.id && !member.isMaster && (
                 <MemberRole
                     key={`${member.id}:${member.roleId}`}
@@ -304,44 +304,46 @@ function MemberDetails({ name, member, roles, action, reload, close }) {
                     }
                 />
             )}
-            <div className="account-actions">
-                {member.id !== currentUser.id && (
-                    <>
-                        {member.status !== 'active' && (
-                            <button
-                                className="btn btn-primary"
-                                disabled={action.busy}
-                                onClick={() => changeStatus('active')}
-                            >
-                                {member.status === 'pending' ? '가입 승인' : '정지 해제'}
-                            </button>
-                        )}
-                        {member.status !== 'suspended' && (
-                            <button
-                                className="btn btn-caution"
-                                disabled={action.busy}
-                                onClick={() => changeStatus('suspended')}
-                            >
-                                정지
-                            </button>
-                        )}
-                    </>
-                )}
-                <DeleteButton
-                    key={`delete-${member.id}`}
-                    disabled={action.busy || member.id === currentUser.id}
-                    onDelete={() =>
-                        action.run(async () => {
-                            const result = await api('DELETE', `/manager/users/${member.id}`);
-                            close();
-                            reload();
-                            return result;
-                        })
-                    }
-                >
-                    회원 계정 삭제
-                </DeleteButton>
-            </div>
+            {!member.isMaster && (
+                <div className="account-actions">
+                    {member.id !== currentUser.id && (
+                        <>
+                            {member.status !== 'active' && (
+                                <button
+                                    className="btn btn-primary"
+                                    disabled={action.busy}
+                                    onClick={() => changeStatus('active')}
+                                >
+                                    {member.status === 'pending' ? '가입 승인' : '정지 해제'}
+                                </button>
+                            )}
+                            {member.status !== 'suspended' && (
+                                <button
+                                    className="btn btn-caution"
+                                    disabled={action.busy}
+                                    onClick={() => changeStatus('suspended')}
+                                >
+                                    정지
+                                </button>
+                            )}
+                        </>
+                    )}
+                    <DeleteButton
+                        key={`delete-${member.id}`}
+                        disabled={action.busy || member.id === currentUser.id}
+                        onDelete={() =>
+                            action.run(async () => {
+                                const result = await api('DELETE', `/manager/users/${member.id}`);
+                                close();
+                                reload();
+                                return result;
+                            })
+                        }
+                    >
+                        회원 계정 삭제
+                    </DeleteButton>
+                </div>
+            )}
 
             {member.status === 'active' && !member.canManage && (
                 <StudentAccess key={member.id} student={member} />
