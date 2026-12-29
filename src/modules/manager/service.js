@@ -11,8 +11,15 @@ const textFilter = require('../../shared/text-filter');
 const { isMaster, lockManagementPolicy } = require('./management-policy.service');
 const { canLogin, loginLinks, readLoginSettings } = require('../auth/login-options.service');
 
+// 마스터의 DB 역할은 관리자 그대로 두고, 회원 관리 화면에 보낼 역할 이름만 마스터로 바꾼다.
+async function managedUser(account, fields) {
+    const user = await publicUser(account, fields);
+    if (await isMaster(user.id)) return { ...user, isMaster: true, roleName: '마스터' };
+    return { ...user, isMaster: false };
+}
+
 async function getUser(value) {
-    return publicUser(await requireUser(value));
+    return managedUser(await requireUser(value));
 }
 
 async function groupStudentScope(query) {
@@ -118,7 +125,7 @@ async function listUsers(query = {}) {
         ...page,
         users: await Promise.all(
             page.users.map(async (user) => ({
-                ...(await publicUser(user, fields)),
+                ...(await managedUser(user, fields)),
                 ...(includeNote && { note: user.managerNote?.note ?? '' }),
             })),
         ),
@@ -160,13 +167,15 @@ async function userRole(value) {
 }
 
 async function requireRemainingAdmin(account, changes, policy, settings, transaction) {
+    if (changes.role && policy.master_user_id === account.id)
+        fail(409, '마스터 계정의 역할은 변경할 수 없습니다.');
     const removesManagement =
         changes.remove ||
         (changes.status && changes.status !== 'active') ||
         (changes.role && !changes.role.can_manage);
     if (!removesManagement) return;
     if (policy.master_user_id === account.id)
-        fail(409, '마스터 계정은 삭제·정지·승인 해제하거나 관리 권한을 회수할 수 없습니다.');
+        fail(409, '마스터 계정은 삭제·정지·승인 해제할 수 없습니다.');
     if (account.status !== 'active' || !account.roleRecord.can_manage) return;
 
     const admins = await User.findAll({

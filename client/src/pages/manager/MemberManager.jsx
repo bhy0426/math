@@ -286,7 +286,8 @@ function MemberDetails({ name, member, roles, action, reload, close }) {
                 action={action}
                 reload={reload}
             />
-            {member.id !== currentUser.id && (
+            {member.isMaster && <p>마스터 계정의 역할은 변경할 수 없습니다.</p>}
+            {member.id !== currentUser.id && !member.isMaster && (
                 <MemberRole
                     key={`${member.id}:${member.roleId}`}
                     currentRoleId={member.roleId}

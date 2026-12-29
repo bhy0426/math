@@ -630,6 +630,18 @@ describe('학원 사이트 API 통합 테스트', function () {
             const policy = await ManagementPolicy.findByPk(1);
             assert.equal(policy.master_user_id, master.id);
 
+            // 회원 관리 목록과 상세에서는 마스터만 역할 이름이 '마스터'로 나온다.
+            const { users } = (await admin('GET', '/manager/users?limit=100')).json;
+            const listed = users.find((user) => user.id === master.id);
+            assert.equal(listed.isMaster, true);
+            assert.equal(listed.roleName, '마스터');
+            assert.equal(listed.roleId, managerRole.id);
+            const other = users.find((user) => user.id === adminId);
+            assert.equal(other.isMaster, false);
+            assert.equal(other.roleName, managerRole.name);
+            const detail = await admin('GET', '/manager/users/' + master.id);
+            assert.equal(detail.json.user.roleName, '마스터');
+
             for (const [method, path, body] of [
                 ['DELETE', '/manager/users/' + master.id, undefined],
                 ['PATCH', '/manager/users/' + master.id + '/status', { status: 'suspended' }],
