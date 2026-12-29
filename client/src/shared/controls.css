@@ -352,7 +352,12 @@
 
 @media (max-width: 680px) {
     .page-content
-        :is(button, summary):not(.table-link, .notification-list *, .notification-actions *) {
+        :is(button, summary):not(
+            .table-link,
+            .notification-list *,
+            .notification-actions *,
+            .help-tip *
+        ) {
         min-height: 40px;
     }
 }
