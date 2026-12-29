@@ -11,7 +11,8 @@ process.env.KAKAO_REST_API_KEY = 'synthetic-kakao-client';
 process.env.KAKAO_CLIENT_SECRET = 'synthetic-kakao-secret';
 const { sequelize, User, SocialAccount, MemberField } = require('../src/models');
 const { resetData } = require('./reset-data');
-const { client } = require('./http-client');
+const { client, loginPath } = require('./http-client');
+const { socialConfig } = require('../src/modules/auth/social.config');
 const app = require('../src/app');
 const nativeFetch = globalThis.fetch;
 const codes = new Map();
@@ -24,10 +25,13 @@ let server,
     upstreamCalls = 0;
 
 async function login(request, identifier, password = process.env.TEST_PASSWORD) {
-    return request('POST', '/auth/login', { identifier, password });
+    return request('POST', loginPath(identifier), { identifier, password });
 }
 async function begin(request, provider, mode = '') {
-    const response = await request('GET', `/auth/${provider}${mode ? '/' + mode : ''}`);
+    const response = await request(
+        'GET',
+        `/auth/${provider}${mode && !mode.startsWith('?') ? '/' + mode : mode}`,
+    );
     assert.equal(response.status, 303);
     return new URL(response.headers.get('location'));
 }
@@ -47,6 +51,11 @@ async function configure(enabled) {
             enabled: enabled.includes(key),
         })),
     });
+}
+
+// 비밀번호로만 로그인하는 회원이 있으면 API가 저장을 막으므로, 꺼진 상태는 DB에서 직접 만든다.
+async function turnOffUsername() {
+    await MemberField.update({ enabled: false }, { where: { key: 'username' } });
 }
 
 describe('구글·카카오 복구와 회원 항목 설정', () => {
@@ -353,6 +362,116 @@ describe('구글·카카오 복구와 회원 항목 설정', () => {
         );
     });
 
+    it('회원 아이디를 꺼도 관리자 전용 아이디는 유지하고, 일반·관리자 로그인을 분리한다', async () => {
+        const owner = await User.findOne({ where: { username: 'admin' } });
+        const email = owner.email;
+        try {
+            await owner.update({ email: null });
+            await turnOffUsername();
+            const fresh = client(() => base);
+            assert.equal((await login(fresh, 'admin')).status, 200);
+            assert.equal(
+                (
+                    await login(
+                        client(() => base),
+                        'student',
+                    )
+                ).status,
+                401,
+            );
+            assert.equal(
+                (
+                    await client(() => base)('POST', '/auth/login', {
+                        identifier: 'admin',
+                        password: process.env.TEST_PASSWORD,
+                    })
+                ).status,
+                401,
+            );
+        } finally {
+            await owner.update({ email });
+            await configure(['username', 'nickname']);
+        }
+    });
+
+    it('연결된 관리자는 두 로그인 화면에서 소셜 로그인하고, 일반 회원은 관리자 화면에서 거부한다', async () => {
+        for (const provider of ['google', 'kakao']) {
+            const identity = provider === 'google' ? 'admin-entry' : '9385711';
+            const request = client(() => base);
+            const existing = await User.findOne({ where: { username: 'admin' } });
+            assert.equal(
+                await SocialAccount.count({ where: { provider, user_id: existing.id } }),
+                0,
+            );
+            try {
+                assert.equal(
+                    (await authorize(admin, provider, identity, 'link')).headers.get('location'),
+                    '/user',
+                );
+                assert.equal(
+                    (await authorize(request, provider, identity)).headers.get('location'),
+                    '/manager',
+                );
+                assert.equal((await request('GET', '/auth/status')).json.user.canManage, true);
+                await request('POST', '/auth/logout');
+                // 검색 중에 로그인하면 관리자도 검색 결과로 돌아간다.
+                assert.equal(
+                    (await authorize(request, provider, identity, '?search=math')).headers.get(
+                        'location',
+                    ),
+                    '/?q=math',
+                );
+                await request('POST', '/auth/logout');
+                await existing.update({ status: 'suspended' });
+                assert.equal(
+                    (await authorize(request, provider, identity)).headers.get('location'),
+                    '/login?' + provider + '=approval',
+                );
+                assert.equal((await request('GET', '/auth/status')).json.loggedIn, false);
+                await existing.update({ status: 'active' });
+                assert.equal(
+                    (await authorize(request, provider, identity, 'admin')).headers.get('location'),
+                    '/manager',
+                );
+                assert.equal((await request('GET', '/auth/status')).json.user.canManage, true);
+            } finally {
+                await existing.update({ status: 'active' });
+                await SocialAccount.destroy({
+                    where: { provider, user_id: existing.id, provider_user_id: identity },
+                });
+            }
+            const student = client(() => base);
+            const studentIdentity = provider === 'google' ? 'student-entry' : '9385712';
+            const link = await SocialAccount.create({
+                provider,
+                app_key_hash: socialConfig(provider).appKeyHash,
+                provider_user_id: studentIdentity,
+                user_id: viewerId,
+                user_scope: provider === 'google' ? '' : socialConfig(provider).appKeyHash,
+            });
+            try {
+                assert.equal(
+                    (await authorize(student, provider, studentIdentity, 'admin')).headers.get(
+                        'location',
+                    ),
+                    '/admin/login?' + provider + '=denied',
+                );
+                assert.equal((await student('GET', '/auth/status')).json.loggedIn, false);
+            } finally {
+                await link.destroy();
+            }
+        }
+        const unknown = client(() => base);
+        assert.equal(
+            (await authorize(unknown, 'google', 'unknown-admin', 'admin')).headers.get('location'),
+            '/admin/login?google=denied',
+        );
+        assert.equal(
+            (await unknown('GET', '/auth/google/status')).json.registrationRequired,
+            false,
+        );
+    });
+
     it('기존 이메일 로그인 호환을 유지하면서 프로필에서는 이메일을 제외한다', async () => {
         const owner = await User.findOne({ where: { username: 'admin' } });
         await owner.update({ username: null });
@@ -360,7 +479,7 @@ describe('구글·카카오 복구와 회원 항목 설정', () => {
             const legacy = client(() => base);
             assert.equal((await login(legacy, owner.email)).status, 200);
             assert.equal('email' in (await legacy('GET', '/user')).json.user, false);
-            assert.equal((await configure(['nickname'])).status, 200);
+            await turnOffUsername();
             assert.equal(
                 (
                     await login(
@@ -386,6 +505,34 @@ describe('구글·카카오 복구와 회원 항목 설정', () => {
             await owner.update({ username: 'admin' });
             assert.equal((await configure(['username', 'nickname'])).status, 200);
         }
+    });
+
+    it('회원 아이디를 끄면 이메일 비밀번호 로그인과 입력창도 함께 꺼진다', async () => {
+        const student = await User.findByPk(studentId);
+        const guest = client(() => base);
+        const loginByEmail = () =>
+            guest('POST', '/auth/login', {
+                identifier: student.email,
+                password: process.env.TEST_PASSWORD,
+            });
+        assert.ok(student.email);
+        try {
+            assert.equal((await loginByEmail()).status, 200);
+            await guest('POST', '/auth/logout');
+
+            // 비밀번호로만 로그인하는 회원이 남아 있으면 끌 수 없다.
+            const blocked = await configure(['nickname']);
+            assert.equal(blocked.status, 409);
+            assert.match(blocked.json.message, /마지막 로그인 수단/);
+
+            await turnOffUsername();
+            assert.equal((await guest('GET', '/auth/fields')).json.passwordLoginEnabled, false);
+            assert.equal((await loginByEmail()).status, 401);
+        } finally {
+            assert.equal((await configure(['username', 'nickname'])).status, 200);
+        }
+        assert.equal((await guest('GET', '/auth/fields')).json.passwordLoginEnabled, true);
+        assert.equal((await loginByEmail()).status, 200);
     });
 
     it('회원 항목 조회 중 DB 연결 한도 초과는 재시도 가능한 503으로 안내한다', async () => {

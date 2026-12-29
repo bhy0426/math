@@ -55,7 +55,7 @@ export default [
             '#583e31',
             regular,
         ),
-        label('학습 질문 남기기', 60, 318, 310, 60, '#a53b1c', white, 26, '/info#qna'),
+        label('학습 질문 남기기', 60, 318, 310, 60, '#a53b1c', white, 26, '/info/qna'),
     ),
 
     template(
@@ -98,7 +98,7 @@ export default [
         picture('tangram', '칠교 조각으로 만든 새', 685, 19, 455, 381),
         type('어디에서 막혔나요?', 57, 94, 662, 114, 80, '#651f4f'),
         type('풀던 과정과 함께 질문을 남겨 주세요.', 63, 211, 640, 61, 34, '#5d3953', regular),
-        label('질문하러 가기', 62, 299, 288, 66, '#78245b', white, 29, '/info#qna'),
+        label('질문하러 가기', 62, 299, 288, 66, '#78245b', white, 29, '/info/qna'),
         type('수업 Q&A', 63, 44, 450, 47, 28, '#8a2a68'),
     ),
 
@@ -156,7 +156,7 @@ export default [
             '#422d5d',
             regular,
         ),
-        type('다른 질문 보기', 214, 331, 432, 54, 27, '#6438ae', to('/info#qna')),
+        type('다른 질문 보기', 214, 331, 432, 54, 27, '#6438ae', to('/info/qna')),
     ),
 
     template(
@@ -262,7 +262,7 @@ export default [
         type('학원 이용 안내', 61, 36, 903, 106, 70, '#17367b'),
         ...[
             ['강의 시청', '강좌로 이동', '/courses'],
-            ['수업 질문', '질문 게시판', '/info#qna'],
+            ['수업 질문', '질문 게시판', '/info/qna'],
             ['학원 일정', '공지사항', '/boards'],
         ].flatMap(([a, b, path], i) => [
             label(a, 61 + 363 * i, 165, 335, 108, white, ink, 42),

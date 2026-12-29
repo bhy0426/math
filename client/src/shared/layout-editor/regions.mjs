@@ -52,6 +52,30 @@ export function restoreLayout(saved, current) {
     });
 }
 
+// 기본 영역의 순서와 크기는 각 페이지의 정의 한 곳에서 읽는다.
+// 숨김과 공개 제한은 꾸밈까지 지울 때도 유지한다.
+export function initialLayout(defaults, layout, clearDecoration = false) {
+    const remaining = new Map(layout.map((item) => [item.id, item]));
+    function automatic({ position, fixed, ratio, ...item }, size) {
+        return { ...item, ...size };
+    }
+    const result = defaults.map((base) => {
+        const item = remaining.get(base.id);
+        remaining.delete(base.id);
+        if (!clearDecoration) return automatic(item, base);
+        const region = { ...base };
+        for (const key of ['hidden', 'audience', 'groupIds']) {
+            if (Object.hasOwn(item, key)) region[key] = item[key];
+        }
+        return region;
+    });
+    if (!clearDecoration) {
+        for (const item of remaining.values())
+            result.push(automatic(item, { width: 12, height: 0 }));
+    }
+    return result;
+}
+
 // 여러 영역을 이동할 때 공통으로 움직일 수 있는 거리만 사용한다.
 export function groupShift(group, dx, dy) {
     const positions = group.map((r) => r.position);

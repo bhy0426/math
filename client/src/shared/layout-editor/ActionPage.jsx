@@ -1,7 +1,9 @@
+import { useEditorMenu } from '../EditorMenu';
 import { createContext, useContext, useState } from 'react';
 import { useAuth } from '../auth';
 import { Page, canEditPage } from '../components';
 import useEditHistory from '../useEditHistory';
+import { designStyle } from '../canvas-editor/object-design';
 import { LayoutConfig, useLayoutConfig } from './useLayoutState';
 import useLayoutDocument from './useLayoutDocument';
 import SaveReview from './SaveReview';
@@ -11,7 +13,7 @@ import './action-page.css';
 
 const Placement = createContext(null);
 
-// 동작은 화면이 전달하고 문서에는 허용된 버튼의 표시 여부와 위치만 저장한다.
+// 동작은 화면이 전달하고 문서에는 허용된 버튼의 표시 여부와 위치, 서식만 저장한다.
 export default function ActionPage({
     action,
     registration,
@@ -29,7 +31,8 @@ export default function ActionPage({
             !button
                 ? '버튼 없음'
                 : action.slots[button.slot] +
-                  (button.slot === 'toolbar' ? '' : ' · ' + button.x + '%'),
+                  (button.slot === 'toolbar' ? '' : ' · ' + button.x + '%') +
+                  (button.design ? ' · 서식 적용' : ''),
     };
     return (
         <LayoutConfig.Provider value={config}>
@@ -53,6 +56,7 @@ function ManagedPage({ page, user, registration, onActivate, actionLabel, disabl
     const [form, setForm] = useState(false);
     const [draft, setDraft] = useState(null);
     const [target, setTarget] = useState(null);
+    const [preview, setPreview] = useState(null);
     const [message, setMessage] = useState('');
     const history = useEditHistory(draft, (previous) => {
         setMessage('');
@@ -74,6 +78,7 @@ function ManagedPage({ page, user, registration, onActivate, actionLabel, disabl
         setDraft(null);
         history.reset();
         setTarget(null);
+        setPreview(null);
         setMessage('');
     }
 
@@ -105,16 +110,22 @@ function ManagedPage({ page, user, registration, onActivate, actionLabel, disabl
         button,
         update,
         target,
+        preview: editing ? preview : null,
         setTarget,
         saving,
         register: !mode && !disabledReason && current ? activate : null,
         dialog: Boolean(registration),
         label: !mode && actionLabel ? actionLabel : config.label,
+        history,
+        changed,
+        save,
+        initial: config.initial.button,
     };
     const tools = editing && (
         <ActionTools
             back={toggle}
             {...{ button, changed, history, update, reset, save, saving, message }}
+            {...{ preview, setPreview }}
             ready={!!current}
             error={error}
             reload={reload}
@@ -169,13 +180,19 @@ export function ActionSlot({ name, children }) {
 }
 
 function ActionPosition({ name, placement }) {
+    const menu = useEditorMenu();
     const { editing, button, target, setTarget, update, saving, register, label, dialog } =
         placement;
     const here = button?.slot === name;
     if (!editing && (!here || !register)) return null;
     const hover = target?.slot === name;
     const x = hover ? target.x : button?.x;
-    const style = { '--action-x': x + '%' };
+    const { design } = button ?? {};
+    const { style, attrs } = designStyle(design, placement.preview);
+    style['--action-x'] = x + '%';
+    style.color = design?.color;
+    style.backgroundColor = design?.bg;
+    style.borderColor = design?.borderColor;
     function move(event) {
         const node = event.currentTarget;
         if (!node.hasPointerCapture(event.pointerId)) return;
@@ -215,16 +232,37 @@ function ActionPosition({ name, placement }) {
         : { onClick: register, 'aria-haspopup': dialog ? 'dialog' : undefined };
     return (
         <div
+            tabIndex={editing ? -1 : undefined}
             className="action-slot"
+            onContextMenu={editing && !saving ? menu.open : undefined}
             data-action-slot={name}
             data-editing={editing || undefined}
             data-target={hover || undefined}
         >
+            {editing &&
+                menu.render(label, [
+                    ['undo', placement.history.undo],
+                    ['redo', placement.history.redo],
+                    !here && [
+                        'place',
+                        () =>
+                            update({
+                                ...(button || placement.initial),
+                                slot: name,
+                                x: name === 'toolbar' ? 100 : 50,
+                            }),
+                        button ? '여기로 이동' : '버튼 추가',
+                    ],
+                    here && ['delete', () => update(null)],
+                    ['save', placement.changed && placement.save, '배치 저장'],
+                ])}
             {editing && !here && !hover && <span>{placement.slots[name]}</span>}
             {here && (
                 <button
                     type="button"
                     className="admin-edit action-button"
+                    data-piece={editing ? undefined : 'admin-action'}
+                    {...attrs}
                     style={style}
                     disabled={saving}
                     {...drag}
@@ -233,7 +271,7 @@ function ActionPosition({ name, placement }) {
                 </button>
             )}
             {hover && !here && (
-                <span className="admin-caption action-button" style={style}>
+                <span className="admin-caption action-button" style={style} {...attrs}>
                     {label}
                 </span>
             )}

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../../shared/auth';
 import { siteName } from '../../shared/site-navigation';
 import { Page } from '../../shared/components';
+import { shortcutImages } from '../../../../shared/banner-layout.mjs';
 import { shortcutIcon } from '../../shared/canvas-editor/CanvasView';
 import Banner from './Banner';
 import { CourseList, BoardList } from './HomeLists';
@@ -12,11 +13,13 @@ function Shortcuts({ links, nested }) {
     return (
         <Wrapper className="home-shortcuts" aria-label={nested ? undefined : '바로가기'}>
             {links.map(({ to, label, text }) => (
-                <Link key={to} to={to}>
-                    <img src={shortcutIcon(to)} alt="" />
+                <Link key={to} to={to} data-card>
+                    <img data-piece={shortcutImages[to]} src={shortcutIcon(to)} alt="" />
                     <span>
-                        <b>{label}</b>
-                        <small>{text}</small>
+                        <b data-card-caption data-piece={shortcutImages[to] + '-label'}>
+                            {label}
+                        </b>
+                        <small data-piece={shortcutImages[to] + '-description'}>{text}</small>
                     </span>
                 </Link>
             ))}
@@ -48,6 +51,7 @@ export default function HomeContent({
                 <Banner
                     key={demo ? 'preview' : 'home'}
                     banners={fields.banners}
+                    areaAction={!!item.activation}
                     slide={demo ? previewSlide : undefined}
                     setSlide={demo ? setPreviewSlide : undefined}
                     preview={demo || preview}
@@ -89,8 +93,13 @@ export default function HomeContent({
                     }}
                     fallback={
                         <p>
-                            수업에서 놓친 부분은 강의 영상으로 다시 보고, 풀이가 막힐 때는
-                            <Link to="/info#qna"> Q&amp;A에 질문을 남겨 주세요.</Link>
+                            <span data-piece="intro-text">
+                                수업에서 놓친 부분은 강의 영상으로 다시 보고, 풀이가 막힐 때는
+                            </span>
+                            <Link data-piece="intro-qna" to="/info/qna">
+                                {' '}
+                                Q&amp;A에 질문을 남겨 주세요.
+                            </Link>
                         </p>
                     }
                 />

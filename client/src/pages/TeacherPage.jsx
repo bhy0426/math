@@ -2,6 +2,7 @@ import { lazy, Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Page } from '../shared/components';
 import { useResource } from '../shared/hooks';
+import { useGalleryHandler } from '../shared/canvas-editor/GalleryActions';
 import BookCover from '../shared/BookCover';
 import { defaultTeacherProfile } from '../../../shared/teacher-profile.mjs';
 import seated from '../assets/site/jeong-4.webp';
@@ -22,28 +23,54 @@ const number = (value) => String(value).padStart(2, '0');
 
 function Portraits({ photos }) {
     const [index, setIndex] = useState(0);
+    useGalleryHandler(move);
     const photo = photos[index];
     const original = originals[photo.image];
     function move(step) {
         setIndex((current) => (current + step + photos.length) % photos.length);
     }
     return (
-        <div className="teacher-portrait" role="group" aria-label="강사 사진">
-            <img
-                src={original?.src ?? photo.image}
-                alt={photo.alt}
-                style={{ '--crop': original?.offset }}
-                className={original ? undefined : 'custom-portrait'}
-            />
+        <div
+            className="teacher-portrait"
+
+            role="group"
+            aria-label="강사 사진"
+        >
+            <div className="portrait-layer" data-piece={'portrait-' + index}>
+                <img
+                    key={index}
+                    src={original?.src ?? photo.image}
+                    alt={photo.alt}
+                    style={{ '--crop': original?.offset }}
+                    className={original ? undefined : 'custom-portrait'}
+                />
+            </div>
             {photos.length > 1 && (
                 <div className="photo-controls">
-                    <button type="button" aria-label="이전 사진" onClick={() => move(-1)}>
+                    <button
+                        type="button"
+                        data-piece="photo-previous"
+                        data-gallery-step="previous"
+                        aria-label="이전 사진"
+                        onClick={() => move(-1)}
+                    >
                         이전
                     </button>
-                    <span aria-live="polite" aria-atomic="true">
+                    <span
+                        data-piece="photo-count"
+                        data-live=""
+                        aria-live="polite"
+                        aria-atomic="true"
+                    >
                         <b>{number(index + 1)}</b> / {number(photos.length)}
                     </span>
-                    <button type="button" aria-label="다음 사진" onClick={() => move(1)}>
+                    <button
+                        type="button"
+                        data-piece="photo-next"
+                        data-gallery-step="next"
+                        aria-label="다음 사진"
+                        onClick={() => move(1)}
+                    >
                         다음
                     </button>
                 </div>
@@ -52,27 +79,34 @@ function Portraits({ photos }) {
     );
 }
 
-function Curriculum({ profile }) {
+function Curriculum({ profile, parts }) {
     const { curriculum, curriculumTitle, linkLabel, linkUrl } = profile;
     const [selected, setSelected] = useState(0);
-    const current = curriculum[selected];
+    const current = {
+        title: parts?.['lesson-title-' + selected]?.text ?? curriculum[selected].title,
+        topic: parts?.['lesson-topic-' + selected]?.text ?? curriculum[selected].topic,
+    };
     return (
         <section className="teacher-course" aria-labelledby="curriculum-title">
             <div className="curriculum-heading">
-                <h2 id="curriculum-title">{curriculumTitle}</h2>
+                <h2 data-piece="curriculum-heading" id="curriculum-title">
+                    {curriculumTitle}
+                </h2>
                 {linkUrl && (
-                    <a href={linkUrl} target="_blank" rel="noreferrer">
+                    <a data-piece="curriculum-link" href={linkUrl} target="_blank" rel="noreferrer">
                         {linkLabel}
                     </a>
                 )}
             </div>
             <div className="curriculum-shelf">
-                <BookCover title={current.title} index={selected} />
+                <BookCover editable title={current.title} index={selected} />
                 <div className="current-course" aria-hidden="true">
-                    <small>
+                    <small data-live="" data-piece="current-number">
                         {number(selected + 1)} · {current.topic}
                     </small>
-                    <strong>{current.title}</strong>
+                    <strong data-live="" data-piece="current-title">
+                        {current.title}
+                    </strong>
                 </div>
             </div>
             <div className="curriculum-lessons">
@@ -85,11 +119,13 @@ function Curriculum({ profile }) {
                         }}
                     >
                         <summary>
-                            <span>{number(i + 1)}</span>
-                            <strong>{title}</strong>
-                            <small>{topic}</small>
+                            <span data-live="" data-piece={'lesson-number-' + i}>
+                                {number(i + 1)}
+                            </span>
+                            <strong data-piece={'lesson-title-' + i}>{title}</strong>
+                            <small data-piece={'lesson-topic-' + i}>{topic}</small>
                         </summary>
-                        <p>{description}</p>
+                        <p data-piece={'lesson-description-' + i}>{description}</p>
                     </details>
                 ))}
             </div>
@@ -102,7 +138,7 @@ function Slogan({ slogan, highlight }) {
     const line = end ? slogan.slice(0, -1) : slogan;
     const start = highlight ? line.indexOf(highlight) : -1;
     return (
-        <p>
+        <p data-piece="slogan">
             {start < 0 ? (
                 line
             ) : (
@@ -123,15 +159,21 @@ function Introduction({ profile }) {
             <Portraits photos={profile.photos} />
             <div className="teacher-copy">
                 <div className="teacher-subject">
-                    <strong>{profile.subject}</strong> {profile.grade}
+                    <strong data-piece="subject">{profile.subject}</strong>{' '}
+                    <span data-piece="grade">{profile.grade}</span>
                 </div>
                 <h1 id="teacher-name">
-                    {profile.name} <span>선생님</span>
+                    <span data-piece="name">{profile.name}</span>{' '}
+                    <span data-piece="honorific">선생님</span>
                 </h1>
                 <Slogan slogan={profile.slogan} highlight={profile.highlight} />
                 <div className="teacher-links">
-                    <Link to="/courses">강좌 보기</Link>
-                    <Link to="/info#qna">질문하기</Link>
+                    <Link data-piece="courses" to="/courses">
+                        강좌 보기
+                    </Link>
+                    <Link data-piece="questions" to="/info/qna">
+                        질문하기
+                    </Link>
                 </div>
             </div>
         </section>
@@ -181,7 +223,15 @@ export default function TeacherPage() {
                         )}
                     </>
                 ),
-                curriculum: data && <Curriculum key={data.revision} profile={data.profile} />,
+                curriculum:
+                    data &&
+                    (({ item }) => (
+                        <Curriculum
+                            key={data.revision}
+                            profile={data.profile}
+                            parts={item.canvas?.parts}
+                        />
+                    )),
             }}
         />
     );

@@ -486,7 +486,7 @@ h4 {
 [data-page='info'] > .page-intro[data-default] {
     padding: clamp(32px, 4.5vw, 68px) 50% clamp(32px, 4.5vw, 68px) 6%;
     background:
-        linear-gradient(90deg, #fff6e6 50%, transparent 58%),
+        linear-gradient(90deg, var(--region-color, #fff6e6) 50%, transparent 58%),
         #fff4df url('./assets/site/ding-note.svg') center / cover;
 }
 [data-page='info'] > .page-intro[data-default] h2 {
@@ -529,7 +529,8 @@ h4 {
     gap: 12px;
     padding: 32px 6% 32px 16%;
     margin: 0 0 24px;
-    background: #e4f5ed url('./assets/site/qna.svg') no-repeat 6% center / 8% auto;
+    position: relative;
+    background-color: #e4f5ed;
 }
 .academy-qna .page-heading h2 {
     margin: 0;
@@ -564,7 +565,7 @@ h4 {
         margin: 14px -6.8% 0;
         aspect-ratio: 1.85;
         background:
-            linear-gradient(#fff8ed, transparent 21%),
+            linear-gradient(var(--region-color, #fff8ed), transparent 21%),
             url('./assets/site/ding-note.svg') right bottom / cover;
     }
 }
@@ -572,8 +573,6 @@ h4 {
     .academy-qna {
         flex-direction: column;
         align-items: flex-start;
-        background-position: calc(100% - 18px) 16px;
-        background-size: 52px;
         padding: 24px 6%;
     }
     .academy-qna .page-body p {
@@ -1309,18 +1308,10 @@ dialog[aria-labelledby='popup-title']::backdrop {
 
 /* 공지·쪽지의 표제는 홈 바로가기와 같은 삽화를 사용한다. */
 [data-page='boards'] {
-    --heading-art: url('./assets/site/news.svg');
     --heading-paper: #f3eefb;
 }
 .page--inbox {
-    --heading-art: url('./assets/site/letters.svg');
     --heading-paper: var(--warning-soft);
-}
-:is([data-page='boards'], .page--inbox) > .page-intro:not(.edit-region) > .page-heading {
-    margin: 0;
-    padding: 26px 5% 26px clamp(94px, 13%, 134px);
-    background: var(--heading-paper) var(--heading-art) no-repeat 4% center / clamp(60px, 8%, 82px)
-        auto;
 }
 :is(.question-desk, .page--inbox .page-content) > [role='status']:empty {
     display: none;

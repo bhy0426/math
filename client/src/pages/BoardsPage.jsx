@@ -164,7 +164,7 @@ export default function BoardsPage() {
                             )}
                             {user.canManage && (!selectedId || selected) && (
                                 <section className="edit-region edit-form">
-                                    <h3>공지 작성·수정</h3>
+                                    <h3 data-piece="board-form-title">공지 작성·수정</h3>
                                     <Form
                                         key={selectedId || `new-${draftKey}`}
                                         busy={action.busy}
@@ -173,6 +173,7 @@ export default function BoardsPage() {
                                         <Field
                                             ref={draftTitle}
                                             label="제목"
+                                            piece="field-title"
                                             name="title"
                                             placeholder="예시) 겨울방학 특강 일정 안내"
                                             defaultValue={selected?.title || ''}
@@ -182,6 +183,7 @@ export default function BoardsPage() {
                                         <Field
                                             label="내용"
                                             as="textarea"
+                                            piece="field-content"
                                             name="content"
                                             placeholder="대상 학년, 수업 날짜와 시간, 준비물을 적어 주세요."
                                             defaultValue={selected?.content || ''}
@@ -189,18 +191,27 @@ export default function BoardsPage() {
                                         />
                                         <Field
                                             label="공지 상단 고정"
+                                            piece="field-ispinned"
                                             name="isPinned"
                                             type="checkbox"
                                             defaultChecked={Boolean(selected?.is_pinned)}
                                         />
                                         <Field
                                             label="로그인 시 팝업 표시 (최신 설정 공지 1개)"
+                                            piece="field-popupenabled"
                                             name="popupEnabled"
                                             type="checkbox"
                                             defaultChecked={Boolean(selected?.popup_enabled)}
                                         />
-                                        <button className="btn btn-primary">저장</button>
-                                        <button className="btn" type="button" onClick={reset}>
+                                        <button data-piece="save-board" className="btn btn-primary">
+                                            저장
+                                        </button>
+                                        <button
+                                            data-piece="new-board"
+                                            className="btn"
+                                            type="button"
+                                            onClick={reset}
+                                        >
                                             새 공지
                                         </button>
                                         {selected && (

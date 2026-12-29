@@ -1,0 +1,235 @@
+/* 사용자가 바꾼 목록에만 적용한다. 제목과 링크 자체는 항상 남긴다. */
+.region-native[data-list-hide~='cover']
+    :is(.home-courses .book-cover, .course-jacket, .lecture-thumbnail),
+.region-native[data-list-hide~='teacher']
+    :is(.course-caption small:not([data-private]), .course-card-teacher),
+.region-native[data-list-hide~='description']
+    :is(.course-caption > span, .course-card-description, .lecture-caption span),
+.region-native[data-list-hide~='number']
+    :is(
+        .course-card-number > span:first-child,
+        .lecture-caption small,
+        .table-number,
+        .curriculum-lessons summary span
+    ),
+.region-native[data-list-hide~='pin'] :is(.home-notices strong, .is-pinned .badge),
+.region-native[data-list-hide~='topic'] .curriculum-lessons summary small,
+.region-native[data-list-hide~='link'] .course-open {
+    display: none;
+}
+.region-native[data-list-hide~='cover'] .course-grid .course-card {
+    grid-template-columns: minmax(0, 1fr);
+}
+.region-native[data-list-hide~='number'] .course-card-number:not(:has(.badge)) {
+    display: none;
+}
+.region-native[data-list-hide] .curriculum-lessons {
+    & summary {
+        grid-template-columns: auto minmax(0, 1fr) fit-content(32%) auto;
+        gap: 8px;
+    }
+    & summary strong {
+        grid-column: 2;
+    }
+    & summary::after {
+        grid-column: 4;
+    }
+}
+
+/* 좁은 영역은 선택한 열 수보다 읽을 수 있는 카드 폭을 우선한다. */
+.region-native[data-list-options~='columns'] {
+    & :is(.home-courses, .home-notices, .course-grid, .lecture-list) {
+        display: grid;
+        grid-template-columns: repeat(
+            auto-fit,
+            minmax(
+                min(
+                    100%,
+                    max(
+                        260px,
+                        (100% + var(--list-gap, 24px)) / var(--list-columns) - var(--list-gap, 24px)
+                    )
+                ),
+                1fr
+            )
+        );
+    }
+    & :is(.home-courses, .home-notices) > a {
+        min-width: 0;
+    }
+    & .lecture-list li {
+        min-width: 0;
+    }
+    & .lecture-list li > a {
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+    & .lecture-list .lecture-caption {
+        flex-basis: 130px;
+        overflow-wrap: anywhere;
+    }
+}
+.region-native[data-list-options~='gap'] {
+    & :is(.home-courses, .home-notices, .course-grid, .lecture-list, .curriculum-lessons) {
+        display: grid;
+        gap: var(--list-gap);
+    }
+    &:not([data-list-options~='columns']) .home-courses {
+        display: flex;
+        & a {
+            flex-basis: max(0px, calc((100% - var(--list-gap)) / 2));
+        }
+    }
+    & .curriculum-lessons details {
+        margin: 0;
+    }
+    & .data-table {
+        border-collapse: separate;
+        border-spacing: 0 var(--list-gap);
+    }
+}
+
+.region-native[data-list-style] {
+    & .home-notices a {
+        height: auto;
+        min-height: 42px;
+    }
+    &
+        :is(
+            .home-notices > a,
+            .home-courses > a,
+            .course-card,
+            .lecture-list > li > a,
+            .curriculum-lessons > details,
+            .data-table tbody tr
+        ) {
+        min-width: 0;
+        overflow-wrap: anywhere;
+        box-sizing: border-box;
+    }
+    & .lecture-list li > a {
+        flex-wrap: wrap;
+    }
+    & .lecture-list .lecture-thumbnail {
+        max-width: 100%;
+    }
+    & .course-open {
+        white-space: normal;
+    }
+}
+.region-native[data-list-style='card'] {
+    --list-border: var(--light-line);
+    --list-background: #fff;
+    --list-radius: 6px;
+}
+.region-native[data-list-style='soft'] {
+    --list-background: var(--surface);
+    --list-radius: 6px;
+}
+.region-native[data-list-style='line'] {
+    --list-border: var(--line);
+}
+.region-native:is([data-list-style='card'], [data-list-style='soft'], [data-list-style='line']) {
+    & .data-table {
+        border-collapse: separate;
+        border-spacing: 0 var(--list-gap, 6px);
+    }
+    & .data-table td,
+    & .lecture-list,
+    & .lecture-list > li {
+        border: 0;
+    }
+    & .lecture-list > li {
+        padding: 0;
+    }
+    & .home-notices {
+        background: transparent;
+        padding: 0;
+    }
+    & :is(.home-notices, .lecture-list) {
+        display: grid;
+        gap: var(--list-gap, 6px);
+    }
+    & :is(.home-notices > a, .lecture-list > li > a) {
+        padding: var(--list-padding, 12px);
+    }
+    & .course-card {
+        border: 0;
+        overflow: hidden;
+    }
+}
+.region-native:is(
+    [data-list-options~='padding'],
+    [data-list-style='card'],
+    [data-list-style='line'],
+    [data-list-style='soft']
+) {
+    &
+        :is(
+            .home-courses > a,
+            .home-notices > a,
+            .course-blurb,
+            .lecture-list > li > a,
+            .curriculum-lessons summary,
+            .data-table td
+        ) {
+        padding: var(--list-padding, 14px);
+    }
+}
+/* 항목 하나를 구성하는 바깥 요소와 실제 제목은 목록마다 다르다. */
+:is(
+    .home-courses > a,
+    .home-notices > a,
+    .course-card,
+    .lecture-list > li > a,
+    .curriculum-lessons > details,
+    .data-table tbody tr
+) {
+    .region-native:is(
+            [data-list-options~='background'],
+            [data-list-style='card'],
+            [data-list-style='soft'],
+            [data-list-style='line']
+        )
+        &:not([aria-current='true'], [open]) {
+        background-color: var(--list-background, transparent);
+    }
+    .region-native:is(
+            [data-list-options~='radius'],
+            [data-list-style='card'],
+            [data-list-style='soft']
+        )
+        & {
+        border-radius: var(--list-radius);
+    }
+    .region-native:is([data-list-options~='border'], [data-list-style='card']) & {
+        box-shadow: inset 0 0 0 1px var(--list-border);
+        &[aria-current='true'] {
+            box-shadow:
+                inset 3px 0 var(--accent),
+                inset 0 0 0 1px var(--list-border);
+        }
+    }
+    .region-native[data-list-style='line'] &:not([aria-current='true']) {
+        box-shadow: inset 0 -1px var(--list-border);
+    }
+    .region-native[data-list-options~='hover']
+        &:is(:hover, :focus-within):not([aria-current='true']) {
+        background-color: var(--list-hover);
+    }
+}
+:is(
+    .course-caption b,
+    .home-notices a span:first-child,
+    .course-card-title,
+    .lecture-caption strong,
+    .curriculum-lessons summary strong,
+    .data-table .table-link
+) {
+    .region-native[data-list-options~='title'] & {
+        color: var(--list-title);
+    }
+    .region-native[data-list-options~='size'] & {
+        font-size: var(--list-size);
+    }
+}

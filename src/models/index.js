@@ -14,6 +14,7 @@ const LoginAttempt = require('./auth/login-attempt');
 
 // 학원 관리
 const ManagementPolicy = require('./manager/management-policy');
+const MemberNote = require('./manager/member-note');
 const Group = require('./manager/group');
 const GroupMember = require('./manager/group-member');
 
@@ -40,6 +41,7 @@ const models = {
     Role,
     User,
     ManagementPolicy,
+    MemberNote,
     SocialAccount,
     WebSession,
     LoginAttempt,

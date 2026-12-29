@@ -20,7 +20,7 @@ const {
     sequelize,
 } = require('../src/models');
 const app = require('../src/app');
-const { client } = require('./http-client');
+const { client, loginPath } = require('./http-client');
 const { resetData } = require('./reset-data');
 
 describe('공지 알림 발송과 개인 알림함', () => {
@@ -31,7 +31,7 @@ describe('공지 알림 발송과 개인 알림함', () => {
 
     async function login(identifier) {
         const request = client(base);
-        const response = await request('POST', '/auth/login', {
+        const response = await request('POST', loginPath(identifier), {
             identifier,
             password: process.env.TEST_PASSWORD,
         });

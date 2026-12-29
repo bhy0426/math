@@ -6,7 +6,7 @@ process.env.TEST_PASSWORD = crypto.randomBytes(24).toString('hex');
 process.env.SESSION_SECRET = crypto.randomBytes(32).toString('hex');
 const { sequelize, User, Course, Lecture, LectureAccess, GroupMember } = require('../src/models');
 const { resetData } = require('./reset-data');
-const { client } = require('./http-client');
+const { client, loginPath } = require('./http-client');
 const app = require('../src/app');
 
 describe('회원 그룹과 강의 시청 권한 일괄 관리', () => {
@@ -42,7 +42,7 @@ describe('회원 그룹과 강의 시청 권한 일괄 관리', () => {
             [student, 'student'],
             [viewer, 'viewer'],
         ]) {
-            const logged = await request('POST', '/auth/login', {
+            const logged = await request('POST', loginPath(username), {
                 identifier: username,
                 password: process.env.TEST_PASSWORD,
             });

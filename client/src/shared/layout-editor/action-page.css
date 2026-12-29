@@ -29,6 +29,49 @@
     min-width: 4ch;
     font-variant-numeric: tabular-nums;
 }
+.action-tools .action-format {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    flex: 1 0 100%;
+    min-width: 0;
+    margin: 3px 0 0;
+    padding: 8px;
+    border: 1px solid #c7d3e0;
+    color: #203955;
+    background: #f7f9fc;
+}
+.action-format :is(button, input[type='color']) {
+    min-width: 34px;
+    border-color: #c7d3e0;
+    color: inherit;
+    background: white;
+}
+.action-format input[type='color'] {
+    width: 36px;
+    height: 30px;
+    padding: 2px;
+    margin: 0;
+    border: 1px solid #c7d3e0;
+}
+.action-format input[type='range'] {
+    accent-color: #1257a1;
+}
+.action-tools button[aria-expanded='true'],
+.action-tools .action-format button:is([aria-pressed='true'], :enabled:hover) {
+    background: #e4f0ff;
+    color: #1257a1;
+    border-color: #79a4d5;
+}
+.action-slot .action-button[data-show-state='base'] {
+    background: var(--tool-ink);
+    border-color: var(--tool-ink);
+}
+.action-slot .action-button:is([data-show-state='hover'], [data-show-state='active']) {
+    background: #393b46;
+    border-color: #393b46;
+}
 .page-heading:has(> .action-slot) {
     flex-wrap: wrap;
 }

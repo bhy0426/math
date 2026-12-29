@@ -76,10 +76,19 @@ async function visibleSections(
     { placeholders = [], managerRegions = [] } = {},
 ) {
     const { layout } = sections;
-    if (editor || !layout) return sections;
-    // 숨김 영역과 관리자만 쓰는 기능에 붙인 글·사진은 같은 표시 권한을 따른다.
-    const hideCanvas = (r) => r.hidden || (!canManage && managerRegions.includes(r.id));
-    if (!layout.some((r) => r.audience !== undefined || (r.canvas && hideCanvas(r))))
+    if (editor) return sections;
+    if (sections.popups)
+        sections = { ...sections, popups: sections.popups.filter((item) => item.enabled) };
+    if (!layout) return sections;
+    // 숨김 영역과 관리자 전용 영역의 글·사진·추가 안내는 동일하게 보호한다.
+    const hideContent = (r) => r.hidden || (!canManage && managerRegions.includes(r.id));
+    if (
+        !layout.some(
+            (r) =>
+                r.audience !== undefined ||
+                ((r.canvas || r.interaction || r.background) && hideContent(r)),
+        )
+    )
         return sections;
     const groups = await membershipIds(layout, userId);
     const allowed = new Set(layout.filter((r) => canSee(r, userId, groups)).map((r) => r.id));
@@ -90,7 +99,11 @@ async function visibleSections(
         if (source && !region.data && !allowed.has(source)) continue;
         if (allowed.has(id)) {
             const { groupIds, audience, ...visible } = region;
-            if (hideCanvas(visible)) delete visible.canvas;
+            if (hideContent(visible)) {
+                delete visible.canvas;
+                delete visible.background;
+                delete visible.interaction;
+            }
             result.layout.push(visible);
             continue;
         }

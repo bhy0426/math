@@ -80,7 +80,7 @@ export default function MessageComposer() {
                     </label>
                 ))}
             </fieldset>
-            <p>발송 시점에 승인된 수강생에게만 보냅니다. 여러 그룹에 속해도 한 번만 받습니다.</p>
+
             {audience === 'students' && <Students selected={selected} onChange={setSelected} />}
             {audience === 'groups' && <Groups selected={selected} onChange={setSelected} />}
             <Field label="쪽지 제목" name="title" maxLength={160} required />

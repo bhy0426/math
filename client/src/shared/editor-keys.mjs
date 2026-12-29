@@ -10,7 +10,7 @@ export function editorCommand(event) {
         event.nativeEvent?.isComposing ||
         event.keyCode === 229 ||
         target?.closest?.(
-            'dialog, [role="dialog"], [role="alertdialog"], [role="menu"]:not([data-editor-shortcuts])',
+            'dialog:not([data-popup-editor]):not([data-editor-shortcuts]), [role="dialog"], [role="alertdialog"], [role="menu"]:not([data-editor-shortcuts])',
         )
     )
         return null;
@@ -28,7 +28,8 @@ export function editorCommand(event) {
 // 실제 버튼을 눌러 유효성 검사와 저장 조건을 공유한다. 화면에 있는 단계의 버튼만 연결된다.
 export function listenEditorSave(button) {
     function handle(event) {
-        if (!button.current || editorCommand(event) !== 'save') return;
+        if (event.target.closest?.('dialog') || !button.current || editorCommand(event) !== 'save')
+            return;
         event.preventDefault();
         event.stopPropagation();
         if (event.repeat || document.querySelector('dialog[open], [aria-modal="true"]')) return;
@@ -37,6 +38,6 @@ export function listenEditorSave(button) {
             event.target.blur();
         requestAnimationFrame(() => button.current?.click());
     }
-    window.addEventListener('keydown', handle, true);
-    return () => window.removeEventListener('keydown', handle, true);
+    window.addEventListener('keydown', handle);
+    return () => window.removeEventListener('keydown', handle);
 }

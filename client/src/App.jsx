@@ -4,6 +4,7 @@ import Layout from './shared/Layout';
 import { RequireUser } from './shared/auth';
 import HomePage from './pages/HomePage';
 import SearchPage from './pages/SearchPage';
+import { adminLoginPage } from '../../shared/login-paths.mjs';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import ResetPage from './pages/ResetPage';
@@ -13,6 +14,7 @@ import LecturePage from './pages/courses/LecturePage';
 import BoardsPage from './pages/BoardsPage';
 import NotificationsPage from './pages/NotificationsPage';
 import InfoPage from './pages/InfoPage';
+import QnaPage from './pages/QnaPage';
 import TeacherPage from './pages/TeacherPage';
 import { teacherLink } from '../../shared/banner-links.mjs';
 import ManagerPage from './pages/manager/ManagerPage';
@@ -29,9 +31,11 @@ export default function App() {
             <Routes>
                 <Route path="/" element={<MainPage />} />
                 <Route path="/login" element={<LoginPage />} />
+                <Route path={adminLoginPage} element={<LoginPage admin />} />
                 <Route path="/register" element={<RegisterPage />} />
                 <Route path="/reset" element={<ResetPage />} />
                 <Route path="/info" element={<InfoPage />} />
+                <Route path="/info/qna" element={<QnaPage />} />
                 <Route path={teacherLink.to} element={<TeacherPage />} />
                 <Route
                     path="/user"

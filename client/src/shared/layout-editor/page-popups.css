@@ -1,0 +1,71 @@
+.page-popups {
+    position: fixed;
+    inset: 0;
+    z-index: 120;
+    pointer-events: none;
+}
+.page-popup {
+    position: absolute;
+    box-sizing: border-box;
+    padding: 0;
+    margin: 0;
+    pointer-events: auto;
+    isolation: isolate;
+    box-shadow:
+        0 0 0 1px #1a253123,
+        0 12px 34px #14172230;
+}
+.popup-picture > .canvas-frame {
+    height: 100%;
+    aspect-ratio: auto;
+}
+.page-popup .popup-foot {
+    display: flex;
+    justify-content: space-between;
+    background: #24252a;
+    color: white;
+}
+.page-popup .popup-foot button {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    border: 0;
+    margin: 0;
+    border-radius: 0;
+    min-height: 0;
+    padding: 0 12px;
+    font:
+        500 13px/1.2 Pretendard,
+        sans-serif;
+    color: inherit;
+    background: none;
+    opacity: 1;
+    white-space: nowrap;
+}
+.page-popup .popup-foot button:enabled:hover {
+    background: #3c3e45;
+}
+.page-popup .popup-foot button:focus-visible {
+    outline: 2px solid #ffd15c;
+    outline-offset: -3px;
+}
+.page-popup .popup-foot button:last-child {
+    border-left: 1px solid #ffffff38;
+}
+@media (max-width: 680px) {
+    .page-popups {
+        background: #171d2633;
+    }
+}
+.page-popup {
+    container-type: inline-size;
+}
+@container (max-width:218px) {
+    .page-popup .popup-foot button {
+        padding-inline: 6px;
+        font-size: 12px;
+    }
+    .page-popup .popup-foot svg {
+        display: none;
+    }
+}

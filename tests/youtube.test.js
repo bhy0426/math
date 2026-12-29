@@ -12,7 +12,7 @@ process.env.TEST_PASSWORD = crypto.randomBytes(24).toString('hex');
 const { sequelize, Lecture } = require('../src/models');
 const { parseYoutubeUrl } = require('../src/modules/courses/youtube');
 const { resetData } = require('./reset-data');
-const { client } = require('./http-client');
+const { client, loginPath } = require('./http-client');
 const app = require('../src/app');
 
 const videoId = 'dQw4w9WgXcQ';
@@ -53,7 +53,7 @@ describe('유튜브 강의 API (자체 스트리밍 꺼짐)', () => {
 
     async function login(username) {
         const request = client(() => `http://127.0.0.1:${server.address().port}`);
-        const result = await request('POST', '/auth/login', {
+        const result = await request('POST', loginPath(username), {
             identifier: username,
             password: process.env.TEST_PASSWORD,
         });

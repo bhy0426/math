@@ -2,10 +2,82 @@ import { useEffect, useRef } from 'react';
 import { useLayoutConfig } from './useLayoutState';
 import { editorCommand, listenEditorSave } from '../editor-keys.mjs';
 import useEditingGuard from '../page-editor/useEditingGuard';
+import { Choices } from '../canvas-editor/BoxDesign';
+import { setOption } from '../../../../shared/site-design.mjs';
+
+const modes = { base: '기본', hover: '마우스 올림', active: '누르는 동안' };
+const colors = { color: '글자색', bg: '배경색', borderColor: '테두리색' };
+
+function ButtonStyle({ button, update, preview, setPreview, saving }) {
+    const { design } = button;
+    const state = preview !== 'base';
+    const ink = state ? '#393b46' : '#24252d';
+    const values = {
+        color: '#ffffff',
+        bg: ink,
+        borderColor: ink,
+        radius: 4,
+        ...design,
+        ...(state && design?.hover),
+        ...(state && design?.[preview]),
+    };
+    function change(key, value) {
+        const next = state
+            ? setOption(design, preview, setOption(design?.[preview], key, value))
+            : setOption(design, key, value);
+        update({ ...button, design: next });
+    }
+    return (
+        <fieldset className="action-format" aria-label="관리 버튼 서식" disabled={saving}>
+            <Choices label="버튼 상태" choices={modes} current={preview} choose={setPreview} />
+            {Object.entries(colors).map(([key, title]) => (
+                <label key={key}>
+                    {title}
+                    <input
+                        type="color"
+                        aria-label={'버튼 ' + title}
+                        value={values[key]}
+                        onChange={(e) => change(key, e.target.value)}
+                    />
+                </label>
+            ))}
+            <label>
+                모서리
+                <input
+                    type="range"
+                    min={0}
+                    max={80}
+                    aria-label="버튼 모서리"
+                    value={values.radius}
+                    onChange={(e) => change('radius', Number(e.target.value))}
+                />
+                <output>{values.radius}px</output>
+            </label>
+            {state && (
+                <button
+                    type="button"
+                    disabled={!design?.[preview]}
+                    onClick={() => update(setOption(button, 'design', setOption(design, preview)))}
+                >
+                    이 상태 초기화
+                </button>
+            )}
+            <button
+                type="button"
+                disabled={!design}
+                onClick={() => update(setOption(button, 'design'))}
+            >
+                버튼 서식 초기화
+            </button>
+        </fieldset>
+    );
+}
 
 export default function ActionTools({
     back,
     button,
+    preview,
+    setPreview,
     update,
     changed,
     history,
@@ -105,6 +177,14 @@ export default function ActionTools({
                                         <output>{button.x}%</output>
                                     </label>
                                 )}
+                                <button
+                                    type="button"
+                                    disabled={saving}
+                                    aria-expanded={Boolean(preview)}
+                                    onClick={() => setPreview(preview ? null : 'base')}
+                                >
+                                    버튼 서식
+                                </button>
                             </>
                         )}
                         <button
@@ -129,6 +209,9 @@ export default function ActionTools({
                             배치 저장
                         </button>
                     </div>
+                    {button && preview && (
+                        <ButtonStyle {...{ button, update, preview, setPreview, saving }} />
+                    )}
                 </>
             )}
         </div>

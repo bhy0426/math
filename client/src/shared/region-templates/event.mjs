@@ -223,7 +223,7 @@ export default [
         type('고3 학부모 초청', 502, 48, 653, 69, 32, white),
         type('1:1 진학 상담회', 499, 117, 658, 117, 73, gold),
         note('6월 8일  /  상담실 1, 2', 503, 253, 605, white),
-        label('질문 남기기', 503, 317, 267, 55, gold, ink, 25, '/info#qna'),
+        label('질문 남기기', 503, 317, 267, 55, gold, ink, 25, '/info/qna'),
     ),
 
     template(

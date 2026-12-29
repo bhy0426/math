@@ -71,8 +71,7 @@
     .account-actions > * {
         margin: 0;
     }
-    .manage-row .field,
-    .member-picker .field {
+    .manage-row .field {
         flex: 1 1 190px;
     }
 
@@ -83,12 +82,9 @@
         align-items: center;
         justify-content: space-between;
     }
-    .member-picker .field {
-        align-items: center;
-        grid-template-columns: auto minmax(0, 1fr);
-        gap: 16px;
+    .member-picker strong {
         color: white;
-        max-width: 480px;
+        font-size: var(--font-md);
     }
     .member-picker .pagination {
         color: white;
@@ -96,32 +92,15 @@
         min-width: 0;
     }
     .page-content .member-identity {
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 8px 14px;
-        color: var(--manager-ink);
-        font-weight: 650;
         margin: 0;
-        padding: 14px var(--manager-space);
-        background: var(--surface);
+        padding-top: 12px;
+        font-size: var(--font-sm);
+        color: var(--muted);
     }
-    .member-identity span {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-    }
-    .member-identity span::before {
-        content: '';
-        width: 7px;
-        height: 7px;
-        background: currentColor;
-        border-radius: 50%;
-    }
-    .member-identity [data-status='suspended'] {
+    .member-list [data-status='suspended'] {
         color: var(--danger);
     }
-    .member-identity [data-status='pending'] {
+    .member-list [data-status='pending'] {
         color: var(--warning);
     }
     .account-actions {
@@ -313,7 +292,6 @@
     }
     @media (max-width: 680px) {
         .manage-row .field,
-        .member-picker .field,
         .manage-row > fieldset > p {
             flex-basis: 100%;
             max-width: none;

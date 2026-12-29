@@ -59,6 +59,22 @@
     }
 }
 
+/* 저장 전 기본 배너의 크기를 원본 좌표계에서 측정한다. */
+.banner-measure {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: clip;
+    visibility: hidden;
+    pointer-events: none;
+}
+.banner-measure > div {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 1180px;
+    height: 421px;
+}
 /* 배너 목록과 선택한 한 장의 설정 */
 .home .editor-caption > button,
 .home .banner-master {

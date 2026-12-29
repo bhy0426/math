@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { client: httpClient } = require('../http-client');
+const { client: httpClient, loginPath } = require('../http-client');
 const { resetData: freshData } = require('../reset-data');
 
 let server;
@@ -27,9 +27,12 @@ async function stop() {
 const client = () => httpClient(base);
 
 // 예제 계정(admin, student, viewer)으로 로그인한 요청 함수를 돌려준다.
-async function login(username, password = process.env.TEST_PASSWORD) {
+async function login(username, password = process.env.TEST_PASSWORD, promoted = false) {
     const request = client();
-    const response = await request('POST', '/auth/login', { identifier: username, password });
+    const response = await request('POST', loginPath(username, promoted), {
+        identifier: username,
+        password,
+    });
     assert.equal(response.status, 200, response.json?.message);
     return request;
 }

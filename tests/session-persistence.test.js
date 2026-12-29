@@ -19,7 +19,7 @@ process.env.UPLOAD_DIR = uploadDir;
 
 const { WebSession, sequelize } = require('../src/models');
 const { MySqlSessionStore, removeExpiredSessions } = require('../src/modules/auth/session-store');
-const { client } = require('./http-client');
+const { client, loginPath } = require('./http-client');
 const { resetData } = require('./reset-data');
 
 async function availablePort() {
@@ -66,7 +66,7 @@ describe('MySQL 로그인 세션', function () {
 
     async function login(email) {
         const guest = client(() => baseUrl);
-        const result = await guest('POST', '/auth/login', {
+        const result = await guest('POST', loginPath(email), {
             email,
             password: process.env.TEST_PASSWORD,
         });

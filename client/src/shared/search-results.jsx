@@ -11,7 +11,7 @@ export const categories = {
     courses: { label: '강좌', to: (row) => '/courses/' + row.id },
     lectures: { label: '강의', to: (row) => `/courses/${row.course_id}/lectures/${row.id}` },
     boards: { label: '공지사항', to: (row) => '/boards?boardId=' + row.id },
-    questions: { label: 'Q&A', to: (row) => '/info?questionId=' + row.id + '#qna' },
+    questions: { label: 'Q&A', to: (row) => '/info/qna?questionId=' + row.id },
 };
 
 // 홈페이지에 고정된 소개 메뉴는 강좌가 개설되기 전에도 찾을 수 있다.
@@ -26,7 +26,7 @@ export function useIntroMatches(term) {
     const related = [];
     for (const { to, label } of introLinks) {
         const title = to === '/info/teacher' ? teacherName + ' 선생님 소개' : label;
-        const alias = to === '/info' ? siteName : to === '/info#qna' ? '질문 답변' : label;
+        const alias = to === '/info' ? siteName : to === '/info/qna' ? '질문 답변' : label;
         if (normalize(title).includes(keyword)) direct.push({ to, title });
         else if (normalize(alias).includes(keyword)) related.push({ to, title });
     }

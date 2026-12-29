@@ -1,3 +1,4 @@
+import { backgroundBox } from './canvas-editor/BackgroundObject';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -54,6 +55,8 @@ export default function EditorLibrary({
     margins,
     boxes,
     selected,
+    banner,
+    paper,
     apply,
     disabledReason,
     close,
@@ -66,11 +69,38 @@ export default function EditorLibrary({
     const layouts = kind === 'layouts';
     const label = layouts ? '배치' : '프레임';
     const list = library?.[kind] || [];
-    const items = boxes?.filter(
-        (box, i) => box.kind !== 'button' && (!onlySelected || selected.includes(i)),
-    );
-    const current = layouts ? { layout, ...(margins && { margins }) } : { boxes: items };
-
+    const full = banner && !onlySelected;
+    const draft = boxes && !onlySelected && boxes.length === 0 && !paper;
+    const items = boxes?.flatMap((box, i) => {
+        if (onlySelected && !selected.includes(i)) return [];
+        if (box.kind === 'button')
+            return full
+                ? [
+                      {
+                          ...box,
+                          kind: 'text',
+                          link:
+                              box.link === undefined && banner.to
+                                  ? { to: banner.to, newTab: banner.newTab ?? false }
+                                  : box.link,
+                      },
+                  ]
+                : [];
+        return [box];
+    });
+    if (
+        items &&
+        !onlySelected &&
+        paper &&
+        !items.some((b) => b.layer) &&
+        ((paper.image && paper.image !== 'none') ||
+            (paper.color && paper.color !== 'transparent')) &&
+        items.length < 16
+    )
+        items.unshift(backgroundBox(paper));
+    const current = layouts
+        ? { layout, ...(margins && { margins }) }
+        : { boxes: items, ...(full && { banner }), ...(draft && { draft: true }) };
     useEffect(() => {
         const modal = dialog.current;
         modal.showModal();
@@ -141,7 +171,11 @@ export default function EditorLibrary({
                     {layouts
                         ? '영역 위치·크기·순서와 자유 영역을 보관합니다. 기존 배너와 강좌, 공지 내용은 유지됩니다.'
                         : boxes
-                          ? '글과 사진을 보관합니다. 배경과 고정 버튼은 제외됩니다.'
+                          ? full
+                              ? '배경과 필수 버튼, 전환 시간, 링크까지 한 장으로 보관합니다.'
+                              : draft
+                                ? '빈 프레임은 보관함에만 저장됩니다.'
+                                : '새로 만든 객체와 배경을 보관합니다. 원래 화면의 기능은 유지됩니다.'
                           : '저장한 글과 사진으로 새 영역을 만듭니다. 기존 영역은 유지됩니다.'}
                 </p>
                 {(layouts || boxes) && (
@@ -167,13 +201,15 @@ export default function EditorLibrary({
                             />
                             <button
                                 type="button"
-                                disabled={!library || !name.trim() || items?.length === 0}
+                                disabled={
+                                    !library || !name.trim() || (!draft && items?.length === 0)
+                                }
                                 onClick={save}
                             >
-                                {label} 저장
+                                {draft ? '빈 프레임' : label} 저장
                             </button>
                         </div>
-                        {items?.length === 0 && <p>저장할 글 또는 사진을 선택하세요.</p>}
+                        {!draft && items?.length === 0 && <p>저장할 글 또는 사진을 선택하세요.</p>}
                     </>
                 )}
                 <div role="status">{message || (!library && '보관함을 불러오는 중…')}</div>
@@ -203,7 +239,12 @@ export default function EditorLibrary({
                                                       (entry.layout[0].position
                                                           ? '자유 배치'
                                                           : '자동 정렬')
-                                                    : '상자 ' + entry.boxes.length + '개'}
+                                                    : entry.draft
+                                                      ? '빈 프레임'
+                                                      : (entry.banner ? '배너 · ' : '') +
+                                                        '상자 ' +
+                                                        entry.boxes.length +
+                                                        '개'}
                                             </small>
                                         </div>
                                         <button
@@ -211,7 +252,13 @@ export default function EditorLibrary({
                                             disabled={!!reason}
                                             onClick={() => apply(entry)}
                                         >
-                                            {layouts ? '불러오기' : layout ? '영역 만들기' : '추가'}
+                                            {layouts
+                                                ? '불러오기'
+                                                : layout
+                                                  ? '영역 만들기'
+                                                  : entry.banner && banner
+                                                    ? '배너 복원'
+                                                    : '추가'}
                                         </button>
                                         <button type="button" onClick={() => remove(entry)}>
                                             삭제

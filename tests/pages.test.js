@@ -11,7 +11,7 @@ process.env.PAGE_IMAGES_DIR = path.join(imageTestRoot, '.local', 'page-media', '
 process.env.UPLOAD_DIR = path.resolve('.local/page-api-test');
 const { sequelize, Page, PageImage, Group, GroupMember, Course } = require('../src/models');
 const { resetData } = require('./reset-data');
-const { client } = require('./http-client');
+const { client, loginPath } = require('./http-client');
 const app = require('../src/app');
 const {
     defaultLayout,
@@ -95,7 +95,7 @@ describe('같은 학원 화면에서 안내문·사진 편집', function () {
         ]) {
             assert.equal(
                 (
-                    await request('POST', '/auth/login', {
+                    await request('POST', loginPath(email), {
                         email,
                         password: process.env.TEST_PASSWORD,
                     })

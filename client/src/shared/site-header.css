@@ -1,0 +1,64 @@
+/* 원장이 지정한 값만 덮어쓴다. 계정 메뉴와 편집 도구의 서식은 그대로 둔다. */
+.site-header[data-designed] {
+    .utility-row,
+    .site-search,
+    .menu-toggle {
+        background-color: white;
+    }
+    .brand-row {
+        min-height: var(--header-height, 80px);
+    }
+    .brand-link img {
+        width: var(--logo-width, 174px);
+    }
+    .site-nav {
+        gap: var(--nav-gap, clamp(28px, 5vw, 70px));
+    }
+    .site-menu {
+        min-width: 0;
+    }
+    .site-nav .menu-dropdown-panel {
+        width: max-content;
+    }
+    @media (min-width: 861px) {
+        .site-nav {
+            flex-wrap: wrap;
+            row-gap: 4px;
+            justify-content: center;
+        }
+        .site-nav > * {
+            flex-shrink: 0;
+        }
+    }
+    @media (max-width: 860px) {
+        .brand-row {
+            min-height: 64px;
+        }
+        .brand-link img {
+            width: min(var(--logo-width, 136px), 46vw);
+        }
+        .site-nav {
+            gap: 0;
+        }
+        .site-nav .menu-dropdown-panel {
+            width: 100%;
+        }
+    }
+}
+/* 미리보기와 실제 메뉴에 같은 상태 우선순위를 적용한다. */
+:is(.site-header .site-nav [style], .header-sample) {
+    color: var(--normal-ink, var(--ink));
+    background-color: var(--normal-bg, transparent);
+    &:is([aria-current='page'], .is-active, [data-state='selected']) {
+        color: var(--selected-ink, var(--accent));
+        background-color: var(--selected-bg, var(--normal-bg, transparent));
+    }
+    &:is(:hover, :focus-visible, [aria-expanded='true'], [data-state='hover']) {
+        color: var(--hover-ink, var(--accent));
+        background-color: var(--hover-bg, var(--normal-bg, transparent));
+    }
+    &:is(:active, [data-state='pressed']) {
+        color: var(--pressed-ink, var(--hover-ink, var(--accent)));
+        background-color: var(--pressed-bg, var(--hover-bg, var(--normal-bg, transparent)));
+    }
+}

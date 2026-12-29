@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const { describe, it, before, afterEach } = require('mocha');
 const { client, login, classroomFixture } = require('./context');
-const { LectureAccess, Role, User } = require('../../src/models');
+const { LectureAccess, Role, User, MemberField, MemberNote, Group } = require('../../src/models');
 
 describe('Manager API (/api/manager)', () => {
     let admin, student, viewer, adminId, studentId, viewerId, lectures, courseId;
@@ -23,6 +23,15 @@ describe('Manager API (/api/manager)', () => {
                 (await request('POST', '/manager', { code: 'x', name: 'x' })).status,
                 status,
             );
+            assert.equal(
+                (await request('GET', '/manager/users?includeNote=1&q=test')).status,
+                status,
+            );
+            assert.equal(
+                (await request('PUT', '/manager/users/' + studentId + '/note', { note: '테스트' }))
+                    .status,
+                status,
+            );
         }
     });
 
@@ -40,6 +49,203 @@ describe('Manager API (/api/manager)', () => {
             assert.deepEqual(page.json.users, all.json.users.slice(1, 2));
             assert.equal(page.json.pagination.hasNext, true);
             assert.equal((await admin('GET', '/manager/users?limit=101')).status, 400);
+        });
+
+        it('GET /manager/users — 전체 회원에서 먼저 상태·아이디·닉네임으로 검색한 뒤 페이지를 나눈다', async () => {
+            const role = await Role.findOne({ where: { code: 'student' } });
+            const member = await User.create({
+                nickname: '페이지 뒤쪽 신청자',
+                username: 'waiting_student',
+                role_id: role.id,
+                password_hash: 'unused',
+                status: 'pending',
+            });
+            const users = async (params) => {
+                const response = await admin(
+                    'GET',
+                    '/manager/users?includeNote=1&limit=1&' + new URLSearchParams(params),
+                );
+                assert.equal(response.status, 200, response.json?.message);
+                return response.json.users.map((person) => person.id);
+            };
+            try {
+                assert.deepEqual(await users({ status: 'pending', q: 'waiting' }), [member.id]);
+                assert.deepEqual(await users({ q: '뒤쪽 신청' }), [member.id]);
+                assert.deepEqual(await users({ q: 'waiting', status: 'active' }), []);
+                assert.deepEqual(await users({ status: 'active', q: 'student' }), [studentId]);
+                await member.update({ status: 'suspended' });
+                assert.deepEqual(await users({ status: 'pending' }), []);
+                assert.deepEqual(await users({ status: 'suspended' }), [member.id]);
+                for (const bad of ['status=wrong', 'q=a&q=b', 'q=' + 'a'.repeat(161)])
+                    assert.equal((await admin('GET', '/manager/users?' + bad)).status, 400);
+            } finally {
+                await member.destroy();
+            }
+        });
+
+        it('GET /manager/users — 역할·이름·상태·비고로 정렬한 뒤 페이지를 나눈다', async () => {
+            const role = await Role.findOne({ where: { code: 'student' } });
+            const people = [
+                { nickname: 'Charlie', username: 'sort_1', status: 'suspended', note: 'banana' },
+                { nickname: null, username: 'sort_bravo', status: 'active', note: '' },
+                { nickname: 'alpha', username: 'sort_3', status: 'pending', note: 'Cherry' },
+                { nickname: '가나다', username: 'sort_4', status: 'active', note: 'apple' },
+            ];
+            const ids = [];
+            const sorted = async (params) => {
+                const response = await admin('GET', '/manager/users?includeNote=1&' + params);
+                assert.equal(response.status, 200, response.json?.message);
+                return response.json.users.map((user) => user.id);
+            };
+            try {
+                for (const { note, ...values } of people) {
+                    const user = await User.create({
+                        ...values,
+                        role_id: role.id,
+                        password_hash: 'unused',
+                    });
+                    ids.push(user.id);
+                    if (note) await MemberNote.create({ user_id: user.id, note });
+                }
+                const [charlie, bravo, alpha, korean] = ids;
+                const search = 'q=sort_&sort=';
+                // 닉네임이 없는 회원은 화면처럼 아이디(sort_bravo)로 정렬한다.
+                assert.deepEqual(await sorted(search + 'name'), [alpha, charlie, bravo, korean]);
+                assert.deepEqual(await sorted(search + 'status'), [alpha, bravo, korean, charlie]);
+                assert.deepEqual(await sorted(search + 'note'), [korean, charlie, alpha, bravo]);
+                assert.deepEqual(await sorted(search + 'note&limit=2&page=2'), [alpha, bravo]);
+
+                // 내림차순에서도 비고가 없는 회원은 맨 뒤에 둔다.
+                const reversed = 'q=sort_&direction=desc&sort=';
+                assert.deepEqual(await sorted(reversed + 'name'), [korean, bravo, charlie, alpha]);
+                assert.deepEqual(await sorted(reversed + 'status'), [
+                    charlie,
+                    bravo,
+                    korean,
+                    alpha,
+                ]);
+                assert.deepEqual(await sorted(reversed + 'note'), [alpha, charlie, korean, bravo]);
+                const lastRole = (await admin('GET', '/manager/users?sort=role&direction=desc'))
+                    .json.users;
+                assert.equal(lastRole.at(-1).canManage, true);
+                assert.equal(lastRole[0].canManage, false);
+
+                const roles = (await admin('GET', '/manager/users?sort=role')).json.users;
+                const manageFlags = roles.map((user) => user.canManage);
+                assert.deepEqual(
+                    manageFlags,
+                    [...manageFlags].sort((a, b) => b - a),
+                );
+                assert.equal(manageFlags[0], true);
+
+                // 비고 정렬은 비고를 함께 조회하는 회원 관리 화면에서만 허용한다.
+                for (const bad of [
+                    'sort=wrong',
+                    'sort=note',
+                    'sort=name&sort=role',
+                    'sort=name&direction=up',
+                ])
+                    assert.equal((await admin('GET', '/manager/users?' + bad)).status, 400, bad);
+            } finally {
+                await MemberNote.destroy({ where: { user_id: ids } });
+                await User.destroy({ where: { id: ids } });
+            }
+        });
+
+        it('아이디를 비활성화해도 회원 관리에서만 조회·검색되며 수정할 수 없다', async () => {
+            const row = await MemberField.findByPk('username');
+            const original = row.enabled;
+            try {
+                await row.update({ enabled: false });
+                const url = '/manager/users?q=student';
+                assert.deepEqual((await admin('GET', url)).json.users, []);
+                const list = await admin('GET', url + '&includeNote=1');
+                assert.equal(list.json.users[0].username, 'student');
+                assert.equal('username' in (await student('GET', '/user')).json.user, false);
+                assert.equal(
+                    (await admin('PATCH', '/manager/users/' + studentId, { username: 'new_id' }))
+                        .status,
+                    400,
+                );
+            } finally {
+                await row.update({ enabled: original });
+            }
+        });
+
+        it('PUT /manager/users/:userId/note — 관리자 전용 비고를 저장·검색·수정·삭제한다', async () => {
+            const path = '/manager/users/' + studentId + '/note';
+            const search = '/manager/users?includeNote=1&q=' + encodeURIComponent('%_');
+            const note = '복습 85%_수요일';
+            const group = await Group.create({ name: '비고 미표시 확인반' });
+            try {
+                assert.equal((await admin('PUT', path, { note })).status, 200);
+                const result = await admin('GET', search);
+                assert.equal(result.headers.get('cache-control'), 'no-store');
+                assert.deepEqual(
+                    result.json.users.map((u) => [u.id, u.note]),
+                    [[studentId, note]],
+                );
+                assert.deepEqual((await admin('GET', search + '&status=pending')).json.users, []);
+                for (const url of [
+                    '/manager/users',
+                    '/manager/users?groupId=' + group.id + '&includeNote=1',
+                ]) {
+                    const users = (await admin('GET', url)).json.users;
+                    assert.ok(users.some((u) => u.id === studentId));
+                    assert.ok(users.every((u) => !('note' in u)));
+                }
+                assert.equal('note' in (await student('GET', '/user')).json.user, false);
+                assert.equal((await student('PATCH', '/user', { note })).status, 400);
+                assert.equal((await admin('PUT', path, { note: '가'.repeat(500) })).status, 200);
+                assert.deepEqual((await admin('GET', search)).json.users, []);
+                assert.equal((await admin('PUT', path, { note: '   ' })).status, 200);
+                assert.equal(await MemberNote.findByPk(studentId), null);
+            } finally {
+                await group.destroy();
+                await MemberNote.destroy({ where: { user_id: studentId } });
+            }
+        });
+
+        it('회원 번호에 저장한 비고는 승인 대기·승인·정지·재승인·승인 해제 후에도 유지된다', async () => {
+            const path = '/manager/users/' + viewerId;
+            const note = '수요일 보충 수업';
+            const search = '/manager/users?includeNote=1&q=' + encodeURIComponent(note);
+            try {
+                const states = ['pending', 'active', 'suspended', 'active', 'pending'];
+                for (const [index, status] of states.entries()) {
+                    const result = await admin('PATCH', path + '/status', { status });
+                    assert.equal(result.status, 200, result.json?.message);
+                    assert.equal('note' in result.json.user, false);
+                    if (index === 0)
+                        assert.equal((await admin('PUT', path + '/note', { note })).status, 200);
+                    const list = await admin('GET', search + '&status=' + status);
+                    assert.deepEqual(
+                        list.json.users.map((user) => [user.id, user.status, user.note]),
+                        [[viewerId, status, note]],
+                    );
+                }
+            } finally {
+                await MemberNote.destroy({ where: { user_id: viewerId } });
+                await admin('PATCH', path + '/status', { status: 'active' });
+                viewer = await login('viewer');
+            }
+        });
+
+        it('비고 저장은 형식·글자 수를 검사하고 없는 회원은 거절한다', async () => {
+            for (const body of [
+                {},
+                { note: 42 },
+                { note: 'x', status: 'active' },
+                { note: '가'.repeat(501) },
+            ])
+                assert.equal(
+                    (await admin('PUT', '/manager/users/' + studentId + '/note', body)).status,
+                    400,
+                );
+            assert.equal(
+                (await admin('PUT', '/manager/users/999999/note', { note: '없음' })).status,
+                404,
+            );
         });
 
         it('GET /manager/users/:userId — 회원 한 명 조회, 없는 회원 404', async () => {
@@ -114,9 +320,11 @@ describe('Manager API (/api/manager)', () => {
                 role_id: studentRole.id,
                 status: 'active',
             });
+            await MemberNote.create({ user_id: temp.id, note: '삭제할 기록' });
             const removed = await admin('DELETE', `/manager/users/${temp.id}`);
             assert.equal(removed.status, 200);
             assert.equal(await User.findByPk(temp.id), null);
+            assert.equal(await MemberNote.findByPk(temp.id), null);
             assert.equal((await admin('DELETE', `/manager/users/${temp.id}`)).status, 404);
             assert.equal((await admin('DELETE', `/manager/users/${adminId}`)).status, 409);
         });

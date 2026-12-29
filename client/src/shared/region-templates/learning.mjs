@@ -334,7 +334,7 @@ export default [
             label('□  ' + task, 49 + 218 * i, 199, 208, 83, white, '#18372c', 27),
         ]),
         type('금요일까지 남은 질문은 Q&A에 올려 주세요.', 55, 314, 787, 67, 30, '#18372c', regular),
-        label('질문 남기기', 885, 315, 244, 65, '#ffe154', ink, 27, '/info#qna'),
+        label('질문 남기기', 885, 315, 244, 65, '#ffe154', ink, 27, '/info/qna'),
     ),
 
     template(

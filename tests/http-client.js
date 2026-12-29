@@ -30,4 +30,11 @@ function client(baseUrl) {
     };
 }
 
-module.exports = { client };
+// 테스트 시드의 관리자 계정과 승격된 회원만 관리 로그인 경로를 사용한다.
+function loginPath(identifier, promoted = false) {
+    return promoted || ['admin', 'admin@mathsite.local'].includes(identifier)
+        ? '/auth/admin/login'
+        : '/auth/login';
+}
+
+module.exports = { client, loginPath };

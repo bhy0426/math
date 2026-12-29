@@ -1,5 +1,4 @@
 import { defaultLayout, listLimits, textLimits } from '../../../../shared/home-sections.mjs';
-import { regionPreset } from '../../shared/canvas-editor/region-presets.mjs';
 import BannerStudio from './BannerStudio';
 import BannerFields from './BannerFields';
 import RegionEditor from '../../shared/layout-editor/RegionEditor';
@@ -15,20 +14,20 @@ export default function SectionEditor({ area, slide, setSlide, ...editor }) {
     function setFields(next) {
         const updated = item.data ? { ...item, data: next } : item;
         const document = item.data ? replaceRegion(sections, updated, defaultLayout) : next;
-        // 기본 설정을 바꾸는 동안에도 불러온 제목·바로가기 상자가 이전 값으로 남지 않게 한다.
-        const seed = editor.preset?.boxes.length ? regionPreset(updated, document) : editor.preset;
-        onChange(document, seed);
+        onChange(document);
     }
     function update(next) {
         setFields({ ...fields, [area]: next });
     }
     const banner = area === 'banners' && value[previewSlide];
     const timed = banner && fields.autoPlay && value.length > 1 && banner.autoAdvance;
-    function studio({ busy, setUploading }) {
+    function studio({ busy, setUploading, areaTools }) {
         return (
             area === 'banners' && (
                 <BannerStudio
                     key={slide + '-' + value.length}
+                    areaTools={areaTools}
+                    multiple={value.length > 1}
                     item={value[slide]}
                     busy={busy}
                     setUploading={setUploading}

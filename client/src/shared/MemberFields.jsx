@@ -85,6 +85,7 @@ export default function MemberFields({ values, checks }) {
                 key={key}
                 {...(checks && { checks })}
                 label={label}
+                piece={'field-' + key.toLowerCase()}
                 name={key}
                 defaultValue={values?.[key] || ''}
                 type="text"

@@ -52,7 +52,12 @@ export default function SaveReview({ review }) {
                                         onChange={() => setChoices({ ...choices, [name]: side })}
                                     />
                                     <strong>{label}</strong>
-                                    <span>{summary(keys[0], review[side], base)}</span>
+                                    <span>
+                                        {keys[0] === 'popups'
+                                            ? review[side].popups?.map((p) => p.name).join(' · ') ||
+                                              '없음'
+                                            : summary(keys[0], review[side], base)}
+                                    </span>
                                 </label>
                             ))}
                         </div>

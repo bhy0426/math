@@ -105,12 +105,14 @@ describe('Pages API (/api/pages)', () => {
     });
 
     describe('사이트 여백과 페이지별 배치', () => {
-        const { info, login: signIn, inbox } = pageLayouts;
+        const { info, qna, login: signIn, inbox } = pageLayouts;
         const home = { slug: sectionsSlug, title: sectionsTitle };
         const slugs = [
             globalLayout.slug,
             info.slug,
             info.library.slug,
+            qna.slug,
+            qna.library.slug,
             signIn.slug,
             inbox.slug,
             sectionsSlug,
@@ -136,8 +138,98 @@ describe('Pages API (/api/pages)', () => {
             });
         }
 
+        it('메인과 하위 페이지의 영역 배경은 보관함 사진을 확인하고 저장한다', async () => {
+            for (const [page, base, regions] of [
+                [info, info.initial, info.defaultLayout],
+                [home, defaultSections, defaultLayout],
+            ]) {
+                const doc = (background) => ({
+                    ...base,
+                    layout: [{ ...regions[0], background }, ...regions.slice(1)],
+                });
+                const invalid = await save(
+                    page,
+                    doc({ image: '/api/pages/media/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.png' }),
+                );
+                assert.equal(invalid.status, 400);
+                assert.match(invalid.json.message, /사진 보관함에 없는/);
+                const background = { color: '#ffeedd' };
+                assert.equal((await save(page, doc(background))).status, 200);
+                const visible = await guest('GET', '/pages/' + page.slug);
+                assert.deepEqual(visible.json.sections.layout[0].background, background);
+            }
+        });
+
+        it('팝업은 해당 페이지에만 저장하고 숨김은 방문자 응답에서 제외한다', async () => {
+            const popup = {
+                id: 'first',
+                name: '학원 소식',
+                enabled: true,
+                x: 3600,
+                y: 0,
+                width: 340,
+                height: 440,
+                color: '#ffffff',
+                boxes: [icon],
+            };
+            const popups = [popup, { ...popup, id: 'second', name: '준비 중', enabled: false }];
+            for (const [page, baseDoc] of [
+                [info, info.initial],
+                [home, defaultSections],
+            ]) {
+                const url = '/pages/' + page.slug;
+                const missing = {
+                    ...icon,
+                    image: '/api/pages/media/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.png',
+                };
+                const invalid = await save(page, {
+                    ...baseDoc,
+                    popups: [{ ...popup, boxes: [missing] }],
+                });
+                assert.equal(invalid.status, 400);
+                assert.match(invalid.json.message, /사진 보관함에 없는/);
+                assert.equal(
+                    (
+                        await student('PUT', url, {
+                            title: page.title,
+                            content: JSON.stringify({ ...baseDoc, popups }),
+                            revision: 0,
+                            status: 'publish',
+                        })
+                    ).status,
+                    403,
+                );
+                assert.equal((await save(page, { ...baseDoc, popups })).status, 200);
+                const visible = await guest('GET', url);
+                assert.deepEqual(
+                    visible.json.sections.popups.map((p) => p.id),
+                    ['first'],
+                );
+                assert.ok(!JSON.stringify(visible.json).includes('준비 중'));
+                assert.equal((await save(page, baseDoc, 1)).status, 200);
+                assert.equal((await admin('GET', url)).json.sections.popups.length, 2);
+                assert.equal((await save(page, { ...baseDoc, popups: [] }, 2)).status, 200);
+                assert.deepEqual((await guest('GET', url)).json.sections.popups, []);
+            }
+        });
+
         it('기본 영역의 상자는 원래 기능을 유지하며 숨김·관리자 전용이면 공개하지 않는다', async () => {
-            const canvas = { placement: 'below', boxes: [icon] };
+            const canvas = {
+                placement: 'overlay',
+                boxes: [
+                    { ...icon, design: { focusX: 45, crop: 115, fade: 22, hover: { zoom: 110 } } },
+                ],
+                parts: {
+                    title: {
+                        text: '쪽지 안내',
+                        design: {
+                            tracking: 1,
+                            hover: { bg: '#112233' },
+                            active: { color: '#112244' },
+                        },
+                    },
+                },
+            };
             const layout = inbox.defaultLayout.map((r) => ({
                 ...r,
                 canvas,
@@ -158,8 +250,29 @@ describe('Pages API (/api/pages)', () => {
                 canvas: { ...canvas, placement: 'replace' },
             }));
             assert.equal((await save(inbox, { layout: invalid }, 1)).status, 400);
+            const bad = layout.map((r) => ({
+                ...r,
+                canvas: { ...canvas, parts: { title: { design: { hover: { unknown: 1 } } } } },
+            }));
+            assert.equal((await save(inbox, { layout: bad }, 1)).status, 400);
             assert.equal((await save(inbox, inbox.initial, 1)).status, 200);
             assert.deepEqual((await student('GET', url)).json.sections, inbox.initial);
+        });
+
+        it('상자가 없어도 숨김·관리자 전용 영역의 클릭 안내는 학생에게 전달하지 않는다', async () => {
+            const layout = inbox.defaultLayout.map((r) => ({
+                ...r,
+                interaction: { note: r.id + ' 안내', selected: { shadow: 'soft' } },
+                ...(r.id === 'intro' && { hidden: true }),
+            }));
+            const url = '/pages/' + inbox.slug;
+            assert.equal((await save(inbox, { layout })).status, 200);
+            const visible = (await student('GET', url)).json.sections.layout;
+            assert.deepEqual(
+                visible.filter((r) => r.interaction).map((r) => r.id),
+                ['body'],
+            );
+            assert.deepEqual((await admin('GET', url)).json.sections.layout, layout);
         });
 
         it('메인 원본과 사본의 사진은 한 번만 조회하고 지정 그룹만 볼 수 있다', async () => {
@@ -168,6 +281,11 @@ describe('Pages API (/api/pages)', () => {
             try {
                 const photo = await uploadPicture();
                 const canvas = { placement: 'replace', boxes: [{ ...icon, image: photo.url }] };
+                const overlay = {
+                    placement: 'overlay',
+                    boxes: [],
+                    parts: { photo: { image: photo.url } },
+                };
                 const settings = { canvas, audience: 'groups', groupIds: [group.id] };
                 const layout = defaultLayout.map((r) =>
                     r.id === 'courses' ? { ...r, ...settings } : r,
@@ -179,6 +297,7 @@ describe('Pages API (/api/pages)', () => {
                     source: 'courses',
                     data: { courses: defaultSections.courses },
                     ...settings,
+                    canvas: overlay,
                 });
                 let queries = 0;
                 PageImage.addHook('beforeFind', hook, () => {
@@ -197,7 +316,7 @@ describe('Pages API (/api/pages)', () => {
                 const visible = (await student('GET', url)).json.sections.layout;
                 assert.deepEqual(
                     visible.filter((r) => r.canvas).map((r) => r.canvas),
-                    [canvas, canvas],
+                    [canvas, overlay],
                 );
                 assert.doesNotMatch(JSON.stringify(visible), /groupIds|audience/);
             } finally {
@@ -209,6 +328,7 @@ describe('Pages API (/api/pages)', () => {
         it('메인 배너 사본·하위 화면·각 보관함이 모두 미등록 사진을 거부한다', async () => {
             const image = '/api/pages/media/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.png';
             const canvas = { placement: 'right', boxes: [{ ...icon, image }] };
+            const overlay = { placement: 'overlay', boxes: [], parts: { photo: { image } } };
             const { banners, autoPlay } = defaultSections;
             const copy = {
                 id: 'custom-1',
@@ -221,9 +341,25 @@ describe('Pages API (/api/pages)', () => {
             for (const [page, slug, doc] of [
                 [home, librarySlug, { ...defaultSections, layout: [...defaultLayout, copy] }],
                 [
+                    home,
+                    librarySlug,
+                    {
+                        ...defaultSections,
+                        layout: [
+                            ...defaultLayout,
+                            {
+                                ...copy,
+                                source: 'courses',
+                                data: { courses: defaultSections.courses },
+                                canvas: overlay,
+                            },
+                        ],
+                    },
+                ],
+                [
                     info,
                     info.library.slug,
-                    { layout: info.defaultLayout.map((r) => ({ ...r, canvas })) },
+                    { layout: info.defaultLayout.map((r) => ({ ...r, canvas: overlay })) },
                 ],
             ]) {
                 const archive = { layouts: [{ name: '검증', layout: doc.layout }], frames: [] };
@@ -235,6 +371,58 @@ describe('Pages API (/api/pages)', () => {
                     assert.match(response.json.message, /사진 보관함에 없는/);
                 }
             }
+        });
+
+        it('전역 객체는 원장만 저장하고 여백만 보내는 기존 요청과 동시 편집에서 유지된다', async () => {
+            const url = '/pages/site-layout';
+            const objects = {
+                brand: { parts: { home: { text: '처음' } } },
+                study: {
+                    pages: ['boards', 'courses'],
+                    place: { slot: 'left', width: 180, top: 6 },
+                    positions: {
+                        boards: {
+                            slot: 'free',
+                            x: 7000,
+                            y: 56,
+                            width: 2000,
+                            height: 410,
+                            side: 'right',
+                            rail: 200,
+                        },
+                    },
+                },
+            };
+            const doc = { margins: null, objects };
+            const missing = {
+                parts: {
+                    logo: { image: '/api/pages/media/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.png' },
+                },
+            };
+            assert.equal(
+                (await save(globalLayout, { ...doc, objects: { brand: missing } })).status,
+                400,
+            );
+            assert.equal(
+                (
+                    await student('PUT', url, {
+                        title: globalLayout.title,
+                        status: 'publish',
+                        revision: 0,
+                        content: JSON.stringify(doc),
+                    })
+                ).status,
+                403,
+            );
+            assert.equal((await save(globalLayout, doc)).status, 200);
+            assert.equal((await save(globalLayout, { margins: null, objects: {} })).status, 409);
+            assert.equal(
+                (await save(globalLayout, { margins: { left: 30, right: 30 } }, 1)).status,
+                200,
+            );
+            assert.deepEqual((await guest('GET', url)).json.sections.objects, objects);
+            assert.equal((await save(globalLayout, { margins: null, objects: {} }, 2)).status, 200);
+            assert.deepEqual((await guest('GET', url)).json.sections.objects, {});
         });
 
         it('공통 여백에는 본문 좌우 값 또는 null만 저장하고 페이지의 여백과 버전은 유지한다', async () => {
@@ -290,7 +478,7 @@ describe('Pages API (/api/pages)', () => {
             });
             try {
                 await viewer.update({ role_id: role.id });
-                const manager = await login('viewer');
+                const manager = await login('viewer', undefined, true);
                 for (const key of [
                     'manage-members',
                     'manage-groups',
@@ -330,16 +518,16 @@ describe('Pages API (/api/pages)', () => {
                     groupIds: [group.id],
                     boxes: [image],
                 };
-                const [intro, ...rest] = info.defaultLayout;
-                const base = [{ ...intro, hidden: true }, ...rest];
+                const [guide, ...rest] = qna.defaultLayout;
+                const base = [{ ...guide, hidden: true }, ...rest];
                 const doc = { layout: [...base, extra] };
-                const url = '/pages/' + info.slug;
-                assert.equal((await save(info, doc)).status, 200);
+                const url = '/pages/' + qna.slug;
+                assert.equal((await save(qna, doc)).status, 200);
                 assert.deepEqual((await admin('GET', url)).json.sections, doc);
                 for (const reader of [guest, student]) {
                     assert.deepEqual((await reader('GET', url)).json.sections.layout, base);
                 }
-                assert.ok(base.some((item) => item.id === 'qna' && !item.hidden));
+                assert.ok(base.some((item) => item.id === 'questions' && !item.hidden));
                 assert.deepEqual((await guest('GET', '/pages/home-sections')).json, home.json);
                 await GroupMember.create({ group_id: group.id, user_id: studentId });
                 const visible = (await student('GET', url)).json.sections.layout;
@@ -355,20 +543,20 @@ describe('Pages API (/api/pages)', () => {
                     base.map((r) => ({ ...r, hidden: true })),
                     [...base, { id: 'custom-1', width: 12, height: 0, source: 'answer' }],
                 ]) {
-                    assert.equal((await save(info, { layout }, 1)).status, 400);
+                    assert.equal((await save(qna, { layout }, 1)).status, 400);
                 }
-                assert.equal((await save(info, info.initial, 1)).status, 200);
-                assert.deepEqual((await guest('GET', url)).json.sections, info.initial);
+                assert.equal((await save(qna, qna.initial, 1)).status, 200);
+                assert.deepEqual((await guest('GET', url)).json.sections, qna.initial);
             } finally {
                 await group.destroy();
             }
         });
 
         it('배치 보관함은 원장만 사용하며 공개 배치와 다른 페이지의 보관함을 변경하지 않는다', async () => {
-            const archive = { slug: info.library.slug, title: libraryTitle };
+            const archive = { slug: qna.library.slug, title: libraryTitle };
             const url = '/pages/' + archive.slug;
             const doc = {
-                layouts: [{ name: '소개 배치', layout: info.defaultLayout }],
+                layouts: [{ name: 'Q&A 배치', layout: qna.defaultLayout }],
                 frames: [],
             };
             assert.equal((await save(archive, doc)).status, 400);
@@ -379,7 +567,7 @@ describe('Pages API (/api/pages)', () => {
             assert.equal((await guest('GET', url)).status, 404);
             assert.equal((await student('GET', url + '/edit')).status, 403);
             assert.deepEqual(JSON.parse((await admin('GET', url + '/edit')).json.content), doc);
-            assert.equal((await guest('GET', '/pages/' + info.slug)).json.revision, 0);
+            assert.equal((await guest('GET', '/pages/' + qna.slug)).json.revision, 0);
             const other = '/pages/' + signIn.library.slug + '/edit';
             assert.equal((await admin('GET', other)).json.revision, 0);
         });

@@ -74,7 +74,8 @@ export default function BoxAppearance({ box, change }) {
                     type="color"
                     aria-label="배경색"
                     title="채우기 색상"
-                    value={!highlight || highlight === 'transparent' ? '#fff494' : highlight}
+                    data-clear={!highlight || highlight === 'transparent' || undefined}
+                    value={!highlight || highlight === 'transparent' ? '#ffffff' : highlight}
                     onInput={(e) => fill(e.target.value)}
                 />
                 <button

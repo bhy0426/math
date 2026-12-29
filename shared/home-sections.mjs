@@ -1,4 +1,6 @@
+import { popupFields } from './page-popups.mjs';
 import { maxButtonLength, validateBoxes } from './banner-layout.mjs';
+import { validateBannerDesign } from './site-design.mjs';
 import { validScroll } from './region-options.mjs';
 import {
     checkKeys,
@@ -86,7 +88,7 @@ export const defaultSections = {
             accent: 'Q&A에서 질문하세요',
             text: '모르는 문제와 시도한 풀이를 함께 남겨 보세요.',
             button: '질문하러 가기',
-            to: '/info#qna',
+            to: '/info/qna',
             image: 'ding-note',
             seconds: defaultSeconds,
             autoAdvance: true,
@@ -103,8 +105,8 @@ export function validSeconds(value) {
     return Number.isInteger(value) && value >= minSeconds && value <= maxSeconds;
 }
 
-function banner(item) {
-    checkKeys(item, { ...defaultSections.banners[0], boxes: undefined });
+export function banner(item) {
+    checkKeys(item, { ...defaultSections.banners[0], boxes: undefined, design: undefined });
     // 이전에 저장된 배너에는 개별 전환 설정이 없다.
     const { image, seconds = defaultSeconds, autoAdvance = true, newTab = false } = item;
     if (!validSeconds(seconds))
@@ -113,7 +115,8 @@ function banner(item) {
         throw new Error('자동 넘김과 새 탭 설정을 확인하세요.');
     const noLink = item.to === null && item.newTab === false;
     const to = noLink ? null : bannerDestination(item.to, newTab);
-    if (!['', 'qna', 'ding-book', 'ding-note'].includes(image)) validatePhoto(image);
+    if (!['', 'qna', 'ding-book', 'ding-note', 'none'].includes(image)) validatePhoto(image);
+    if (image === 'none' && !item.boxes) throw new Error('배너 객체를 확인하세요.');
     const result = {
         kicker: text(item.kicker, textLimits.kicker, true),
         title: text(item.title, textLimits.title),
@@ -126,6 +129,7 @@ function banner(item) {
         autoAdvance,
         newTab,
     };
+    if (Object.hasOwn(item, 'design')) result.design = validateBannerDesign(item.design);
     // 상자가 없는 기존 배너는 원래의 반응형 배치를 그대로 사용한다.
     if (Object.hasOwn(item, 'boxes')) {
         result.boxes = validateBoxes(item.boxes, item.button);
@@ -207,12 +211,14 @@ function validateShortcuts(shortcuts) {
 export function validateSections(sections) {
     checkKeys(sections, {
         ...defaultSections,
+        popups: undefined,
         layout: undefined,
         margins: undefined,
         headerScroll: undefined,
     });
     return {
         ...validateBanners(sections),
+        ...popupFields(sections),
         ...(Object.hasOwn(sections, 'headerScroll') && {
             headerScroll: validScroll(sections.headerScroll),
         }),

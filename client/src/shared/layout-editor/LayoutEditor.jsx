@@ -1,14 +1,17 @@
-import { useEffect, useLayoutEffect, lazy, Suspense, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, lazy, Suspense, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+function PageTools({ host, children }) {
+    return host ? createPortal(children, host) : children;
+}
 import { useLocation } from 'react-router-dom';
 import { regionOptions } from '../../../../shared/region-options.mjs';
 import { useAuth } from '../auth';
-import { globalLayout } from '../../../../shared/page-layouts.mjs';
-import { useResource } from '../hooks';
-import { layoutPath } from './layout-document.mjs';
+import { SiteLayout } from '../site-design';
 import SiteMargins from './SiteMargins';
 import { CanvasPagePath } from '../canvas-editor/CanvasView';
 import { PageEditSwitch, canEditPage } from '../components';
 import LayoutTools from './LayoutTools';
+import PagePopups from './PagePopups';
 import SaveReview from './SaveReview';
 import useLayoutDocument from './useLayoutDocument';
 import MarginRuler from './MarginRuler';
@@ -17,12 +20,12 @@ import useLayoutState, { LayoutConfig, useLayoutConfig } from './useLayoutState'
 import useRegionMotion from './useRegionMotion';
 import { newPosition, place, visualOrder } from './free-position.mjs';
 import FreeLayoutTools from './FreeLayoutTools';
-import { regionPreset } from '../canvas-editor/region-presets.mjs';
 import { LayoutRegion } from './RegionTools';
 import { localPoint } from './zones.mjs';
-import { nextRegionId } from './regions.mjs';
+import { initialLayout, nextRegionId } from './regions.mjs';
 import './regions.css';
 
+const PopupEditor = lazy(() => import('./PopupEditor'));
 const RegionTemplates = lazy(() => import('../region-templates/RegionTemplates'));
 
 // 페이지가 바뀌면 편집 이력, 클립보드와 충돌 상태도 함께 비운다.
@@ -58,7 +61,7 @@ function Workspace({ user, RegionBody, actions, message }) {
         useFallback,
     } = useLayoutConfig();
     const { current, error, reload, saving, saveSections, review } = useLayoutDocument(user);
-    const { hash, key } = useLocation();
+    const { hash, key, pathname } = useLocation();
     const grid = useRef(null);
     const [selection, setSelection] = useState([]);
     const [offset, showShift] = useState(null);
@@ -68,16 +71,19 @@ function Workspace({ user, RegionBody, actions, message }) {
             prev.includes(id) ? prev.filter((key) => key !== id) : [...prev, id],
         );
     }
-    const [mode, setMode] = useState(false);
+    const [localMode, setMode] = useState(false);
     const [preview, setPreview] = useState(false);
+    const [popupOpen, setPopupOpen] = useState(false);
     const [layoutOpen, setLayoutOpen] = useState(false);
     const [templateTarget, setTemplateTarget] = useState(null);
     const [draft, setDraft] = useState(null);
     const [regionPreview, setRegionPreview] = useState(null);
     const [notice, setNotice] = useState('');
 
-    const site = useResource(layoutPath(globalLayout));
-    const [editingSite, setEditingSite] = useState(false);
+    const site = useContext(SiteLayout);
+    const mode = !!site.global || localMode;
+    const [sitePanel, setSitePanel] = useState('');
+    const editingSite = !!sitePanel;
     const placingButtons = Boolean(actions?.active);
     // 버튼 배치 중에는 슬롯으로 이어지는 요소만 활성화하고 기존 폼 값과 포커스 순서를 보존한다.
     useLayoutEffect(() => {
@@ -121,6 +127,20 @@ function Workspace({ user, RegionBody, actions, message }) {
         headerScroll,
         previewSpacing,
     } = layoutState;
+    const report = site.global?.report;
+    const locked = !!(
+        area ||
+        saving ||
+        editingSite ||
+        placingButtons ||
+        popupOpen ||
+        templateTarget ||
+        preview
+    );
+    useLayoutEffect(() => {
+        report?.({ dirty: !!changed, blocked: locked });
+        return () => report?.(null);
+    }, [report, changed, locked]);
     useRegionMotion(grid, layout, headerScroll, !!current && (!editing || preview));
     const sections = area ? draft.sections : layoutState.sections;
     const showingTools = editing && current && !area && !preview && !saving && !editingSite;
@@ -150,6 +170,7 @@ function Workspace({ user, RegionBody, actions, message }) {
         return () => document.removeEventListener('pointerdown', outside, true);
     }, [showingTools]);
     const menu = useRegionMenu({
+        pasteBlock: site.global?.pasteBlock,
         grid,
         page,
         layout,
@@ -188,6 +209,19 @@ function Workspace({ user, RegionBody, actions, message }) {
         );
     }
 
+    function resetLayout(clearDecoration) {
+        const currentLayout = sections.layout ?? defaultLayout;
+        const next = initialLayout(defaultLayout, currentLayout, clearDecoration);
+        if (!margins && !headerScroll && JSON.stringify(next) === JSON.stringify(currentLayout)) {
+            setNotice('이미 기본 배치입니다.');
+            return;
+        }
+        select(null);
+        setLayoutOpen(false);
+        // 현재 페이지의 여백과 스크롤만 해제한다. 저장 전까지 한 번에 되돌릴 수 있다.
+        update(next, null, null);
+    }
+
     function revert() {
         if (changed && !window.confirm('저장하지 않은 배치 변경을 취소할까요?')) return false;
         clear();
@@ -219,14 +253,9 @@ function Workspace({ user, RegionBody, actions, message }) {
             }
         }
         setNotice('');
-        // 기존 내용은 첫 화면의 편집용 초안이다. 객체를 바꾸기 전에는 원본을 덮어쓰지 않는다.
-        const item = (content.layout ?? defaultLayout).find((r) => r.id === id);
-        const node = grid.current?.querySelector('[data-region="' + id + '"]');
-        const preset =
-            item && !item.boxes && source !== 'banners' && !item.canvas
-                ? regionPreset(item, content, node)
-                : null;
-        setDraft({ area: id, sections: content, preset });
+        const node = grid.current?.querySelector('[data-region="' + id + '"] > .region-body');
+        const extent = node && { width: node.offsetWidth, height: node.offsetHeight };
+        setDraft({ area: id, sections: content, extent });
         requestAnimationFrame(() =>
             grid.current
                 ?.querySelector('[data-region="' + id + '"]')
@@ -295,8 +324,28 @@ function Workspace({ user, RegionBody, actions, message }) {
         );
     return (
         <>
+            {(!mode || preview) && !placingButtons && sections.popups?.length > 0 && (
+                <PagePopups
+                    key={pathname + ':' + preview}
+                    items={sections.popups}
+                    preview={preview}
+                />
+            )}
+            {popupOpen && (
+                <Suspense fallback={<p role="status">팝업창을 불러오는 중…</p>}>
+                    <PopupEditor
+                        items={sections.popups ?? []}
+                        close={() => setPopupOpen(false)}
+                        apply={(items) => {
+                            layoutState.setPopups(items);
+                            setPopupOpen(false);
+                            setNotice('팝업창을 적용했습니다. 배치 저장을 누르면 공개됩니다.');
+                        }}
+                    />
+                </Suspense>
+            )}
             {editing && review && <SaveReview review={review} />}
-            {canEditPage(user) && (
+            {!site.global && canEditPage(user) && (
                 <PageEditSwitch
                     active={mode}
                     disabled={
@@ -312,7 +361,7 @@ function Workspace({ user, RegionBody, actions, message }) {
                     document={site.data}
                     refresh={site.reload}
                     onClose={(message = '') => {
-                        setEditingSite(false);
+                        setSitePanel('');
                         setNotice(message);
                     }}
                 />
@@ -323,76 +372,88 @@ function Workspace({ user, RegionBody, actions, message }) {
                 </p>
             )}
             {editing && current && !area && (
-                <LayoutTools
-                    layoutState={layoutState}
-                    add={nextId ? openTemplates : null}
-                    addFrame={createRegion}
-                    loadLayout={update}
-                    onRestore={restore}
-                    preview={preview}
-                    setPreview={setPreview}
-                    revert={revert}
-                    onSave={save}
-                    saving={saving}
-                    layoutOpen={layoutOpen}
-                    toggleLayout={() => setLayoutOpen((open) => !open)}
-                    command={menu.command}
-                    copied={menu.copied}
-                    extra={
-                        !preview && (
-                            <>
-                                {actions?.toggle && (
-                                    <button
-                                        type="button"
-                                        disabled={saving || changed || editingSite}
-                                        title={
-                                            changed
-                                                ? '현재 배치를 먼저 저장하거나 취소하세요.'
-                                                : undefined
-                                        }
-                                        onClick={actions.toggle}
-                                    >
-                                        관리 버튼 배치
-                                    </button>
-                                )}
-                                {layoutOpen && (
-                                    <button
-                                        type="button"
-                                        disabled={saving || changed || !site.data}
-                                        onClick={() => setEditingSite(true)}
-                                    >
-                                        사이트 공통 여백
-                                    </button>
-                                )}
-                            </>
-                        )
-                    }
-                >
-                    {showingTools && (
-                        <FreeLayoutTools
-                            page={page}
-                            layout={layout}
-                            selected={focused}
-                            group={group}
-                            command={menu.command}
-                            sections={sections}
-                            select={select}
-                            update={update}
-                            edit={start}
-                        />
-                    )}
-                    {!preview && layoutOpen && (
-                        <MarginRuler
-                            grid={grid}
-                            layout={layout}
-                            selected={group.length === 1 ? group[0] : null}
-                            disabled={saving}
-                            margins={margins}
-                            apply={update}
-                            preview={previewSpacing}
-                        />
-                    )}
-                </LayoutTools>
+                <PageTools host={site.global?.tools}>
+                    <LayoutTools
+                        layoutState={layoutState}
+                        popupOpen={popupOpen}
+                        openPopups={() => {
+                            menu.close();
+                            select(null);
+                            setLayoutOpen(false);
+                            setPopupOpen(true);
+                        }}
+                        add={nextId ? openTemplates : null}
+                        addFrame={createRegion}
+                        loadLayout={update}
+                        onReset={resetLayout}
+                        onRestore={restore}
+                        preview={preview}
+                        setPreview={setPreview}
+                        revert={revert}
+                        onSave={save}
+                        saving={saving}
+                        layoutOpen={layoutOpen}
+                        toggleLayout={() => setLayoutOpen((open) => !open)}
+                        command={menu.command}
+                        copied={menu.copied}
+                        extra={
+                            !preview && (
+                                <>
+                                    {actions?.toggle && (
+                                        <button
+                                            type="button"
+                                            disabled={saving || changed || editingSite}
+                                            title={
+                                                changed
+                                                    ? '현재 배치를 먼저 저장하거나 취소하세요.'
+                                                    : undefined
+                                            }
+                                            onClick={actions.toggle}
+                                        >
+                                            관리 버튼 배치
+                                        </button>
+                                    )}
+                                    {layoutOpen && !site.global && (
+                                        <>
+                                            <button
+                                                type="button"
+                                                disabled={saving || changed || !site.data}
+                                                onClick={() => setSitePanel('margins')}
+                                            >
+                                                사이트 공통 여백
+                                            </button>
+                                        </>
+                                    )}
+                                </>
+                            )
+                        }
+                    >
+                        {showingTools && (
+                            <FreeLayoutTools
+                                page={page}
+                                layout={layout}
+                                selected={focused}
+                                group={group}
+                                command={menu.command}
+                                sections={sections}
+                                select={select}
+                                update={update}
+                                edit={start}
+                            />
+                        )}
+                        {!preview && layoutOpen && (
+                            <MarginRuler
+                                grid={grid}
+                                layout={layout}
+                                selected={group.length === 1 ? group[0] : null}
+                                disabled={saving}
+                                margins={margins}
+                                apply={update}
+                                preview={previewSpacing}
+                            />
+                        )}
+                    </LayoutTools>
+                </PageTools>
             )}
             {notice && (
                 <p role="status" className="home-saved">
@@ -506,10 +567,8 @@ function Workspace({ user, RegionBody, actions, message }) {
                                 onSave={save}
                                 saving={saving}
                                 layoutChanged={changed}
-                                preset={active ? draft.preset : null}
-                                onChange={(next, preset = draft.preset) =>
-                                    setDraft({ area, sections: next, preset })
-                                }
+                                extent={active ? draft.extent : null}
+                                onChange={(next) => setDraft({ ...draft, sections: next })}
                                 onClose={close}
                             />
                         </LayoutRegion>

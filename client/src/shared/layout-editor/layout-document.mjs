@@ -10,7 +10,7 @@ export function layoutRequest({ title, validate }, sections, revision) {
 export function compareSections(base, mine, latest, units) {
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const changes = [];
-    for (const [name, ...keys] of units) {
+    for (const [name, ...keys] of [...units, ['팝업창', 'popups']]) {
         const values = (doc) => keys.map((key) => doc[key]);
         const local = values(mine);
         const remote = values(latest);

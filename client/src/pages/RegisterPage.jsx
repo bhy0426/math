@@ -1,3 +1,5 @@
+import { useContext } from 'react';
+import { SiteLayout } from '../shared/site-design';
 import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { useAction } from '../shared/hooks';
@@ -38,7 +40,9 @@ function SocialRegistration({ onRegistered }) {
                         {pending.label} 인증을 마쳤습니다. 학원에서 쓸 닉네임을 입력하세요.
                     </p>
                     <MemberFields checks={checks} />
-                    <button className="btn btn-primary">가입 신청</button>
+                    <button data-piece="register" className="btn btn-primary">
+                        가입 신청
+                    </button>
                     <a className="account-retry" href={'/auth/' + pending.key}>
                         다시 인증하기
                     </a>
@@ -58,7 +62,8 @@ function SocialRegistration({ onRegistered }) {
 export default function RegisterPage() {
     const { providers, fieldsReady, loading, user } = useAuth();
     const [confirmation, setConfirmation] = useState('');
-    if (!loading && user) return <Navigate to="/user" replace />;
+    const editingSite = useContext(SiteLayout)?.global;
+    if (!loading && user && !editingSite) return <Navigate to="/user" replace />;
     return (
         <Page
             className="page--form account-panel"
@@ -69,9 +74,6 @@ export default function RegisterPage() {
             {!fieldsReady && <p role="status">회원가입 설정 확인 중…</p>}
             {!confirmation && fieldsReady && (
                 <>
-                    <p className="account-note">
-                        관리자가 가입 신청을 승인한 뒤 로그인할 수 있습니다.
-                    </p>
                     <SocialRegistration
                         key={JSON.stringify(providers)}
                         onRegistered={setConfirmation}

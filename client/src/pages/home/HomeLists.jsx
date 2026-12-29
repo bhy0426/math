@@ -31,7 +31,7 @@ export function CourseList({ canManage, sections, guest, preview, hideTitle }) {
                     >
                         <BookCover title={course.title} index={index} />
                         <span className="course-caption">
-                            <small>
+                            <small data-private={(canManage && !course.is_published) || undefined}>
                                 {canManage && !course.is_published ? '비공개' : course.teacher}
                             </small>
                             <b>{course.title}</b>
@@ -56,8 +56,8 @@ export function BoardList({ sections, guest, hideTitle }) {
             <>
                 <ListHeading hideTitle={hideTitle} title={sections.boards.title} />
                 <Link className="notice-invite" to="/login">
-                    <strong>수업 소식과 일정</strong>
-                    <span>로그인하고 공지 보기</span>
+                    <strong data-piece="notice-title">수업 소식과 일정</strong>
+                    <span data-piece="notice-link">로그인하고 공지 보기</span>
                 </Link>
             </>
         );
@@ -85,9 +85,14 @@ function ListHeading({ title, to, guest, hideTitle }) {
     const label = guest ? '로그인' : '전체보기';
     return (
         <div className="home-list-heading">
-            <h2 className={hideTitle ? 'region-heading-accessible' : undefined}>{title}</h2>
+            <h2
+                data-piece="heading"
+                className={hideTitle ? 'region-heading-accessible' : undefined}
+            >
+                {title}
+            </h2>
             {to && (
-                <Link to={to} aria-label={title + ' ' + label}>
+                <Link data-piece="list-link" to={to} aria-label={title + ' ' + label}>
                     {label}
                     {!guest && <span aria-hidden="true">+</span>}
                 </Link>

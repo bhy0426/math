@@ -4,7 +4,13 @@ import { useLocation } from 'react-router-dom';
 import { useAuth } from './auth';
 import { usePageContent, PageContent } from './page-content';
 import { siteName } from './site-navigation';
-import { guideContent } from '../../../shared/page-guides.mjs';
+import HelpTip from './HelpTip';
+import newsArt from '../assets/site/news.svg';
+import mailArt from '../assets/site/letters.svg';
+import questionArt from '../assets/site/qna.svg';
+
+const guideArt = { boards: newsArt, inbox: mailArt, qna: questionArt };
+import { guideContent, pageGuides } from '../../../shared/page-guides.mjs';
 import './page-guides.css';
 import PageLayout from './layout-editor/PageLayout';
 const PageEditor = lazy(() => import('./page-editor/PageEditor'));
@@ -98,7 +104,7 @@ export function PageIntro({
     const [notice, setNotice] = useState('');
     const { page, status } = usePageContent(slug, version);
     const { hash, key } = useLocation();
-    // 소개 본문과 사진이 늦게 도착해도 #qna 등 연결된 위치를 유지한다.
+    // 소개 본문과 사진이 늦게 도착해도 주소의 # 위치를 유지한다.
     useEffect(() => {
         if (!hash || status === 'loading') return;
         const target = document.getElementById(hash.slice(1));
@@ -115,6 +121,7 @@ export function PageIntro({
     const heading = page?.title || title;
     const canEdit = Boolean(slug && canEditPage(user));
     const guide = guideContent(slug);
+    const info = pageGuides[slug];
     useEffect(() => {
         if (primaryPage) document.title = (documentTitle || heading) + ' | ' + siteName;
     }, [heading, documentTitle, primaryPage]);
@@ -131,12 +138,12 @@ export function PageIntro({
         <article
             className={`page-layout ${className}`}
             data-page={slug}
-            data-guide={guide ? '' : undefined}
+            data-guide={info ? '' : undefined}
         >
             <EditRegion
                 className="page-intro"
                 data-default={
-                    !editing && ((!page && fallback && status !== 'loading') || guide)
+                    !editing && ((!page && fallback && status !== 'loading') || info)
                         ? ''
                         : undefined
                 }
@@ -168,9 +175,24 @@ export function PageIntro({
                     </Suspense>
                 ) : (
                     <>
+                        {!replaced && guideArt[slug] && (
+                            <img
+                                className="guide-art"
+                                data-piece="guide-art"
+                                alt=""
+                                src={guideArt[slug]}
+                            />
+                        )}
                         <div className="page-heading">
                             {(!replaced || slug === 'course-detail') && (
-                                <h2>{slug === 'course-detail' ? title : heading}</h2>
+                                <h2 data-piece={slug === 'course-detail' ? undefined : 'heading'}>
+                                    {slug === 'course-detail' ? title : heading}
+                                </h2>
+                            )}
+                            {!replaced && info?.help && (
+                                <HelpTip piece="guide-help" label={heading} link={info.link}>
+                                    {info.help}
+                                </HelpTip>
                             )}
                             {headingAction}
                         </div>
@@ -187,10 +209,16 @@ export function PageIntro({
     );
 }
 
-export function Field({ label, as: Control = 'input', children, ...props }) {
+export function Field({ label, piece, as: Control = 'input', children, ...props }) {
     return (
         <label className="field">
-            {label}
+            {piece ? (
+                <span data-piece={piece} data-field-label="">
+                    {label}
+                </span>
+            ) : (
+                label
+            )}
             <Control {...props}>{children}</Control>
         </label>
     );
@@ -247,6 +275,7 @@ export function Pagination({ list, label = '목록 페이지', disabled = false 
 }
 
 export function DeleteButton({
+    piece,
     onDelete,
     children = '삭제',
     disabled,
@@ -256,6 +285,7 @@ export function DeleteButton({
     return (
         <button
             type="button"
+            data-piece={armed ? undefined : piece}
             className={armed ? 'btn btn-confirm' : 'btn btn-danger'}
             disabled={disabled}
             onClick={async () => {

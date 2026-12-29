@@ -49,8 +49,17 @@ export default function CoursesPage() {
 function SearchForm({ label, onSearch, value }) {
     return (
         <Form className="search-form" onSubmit={(form) => onSearch(form.get('q').trim())}>
-            <Field label={label} name="q" type="search" maxLength={160} defaultValue={value} />
-            <button className="btn btn-primary">검색</button>
+            <Field
+                label={label}
+                piece="field-q"
+                name="q"
+                type="search"
+                maxLength={160}
+                defaultValue={value}
+            />
+            <button data-piece="search-button" className="btn btn-primary">
+                검색
+            </button>
         </Form>
     );
 }
@@ -106,7 +115,7 @@ function CourseList({ editing, editToggle }) {
                             </span>
                             <span className="course-blurb">
                                 <span className="course-card-number">
-                                    No. {orderNumber(courses.data.pagination, index)}
+                                    <span>No. {orderNumber(courses.data.pagination, index)}</span>
                                     {editing && !course.is_published && (
                                         <span className="badge">비공개</span>
                                     )}
@@ -141,7 +150,10 @@ function CourseList({ editing, editToggle }) {
 function ResultsTitle({ title, list }) {
     return (
         <h3>
-            {title} <span>{list.data?.pagination?.total}</span>
+            <span data-piece={title === '검색 결과' ? 'search-result' : 'collection-title'}>
+                {title}
+            </span>{' '}
+            <span>{list.data?.pagination?.total}</span>
         </h3>
     );
 }
@@ -211,7 +223,7 @@ function CourseDetail({ courseId, editing, editToggle }) {
                                 index={state?.coverIndex ?? 0}
                             />
                             <div>
-                                <h3>강좌 소개</h3>
+                                <h3 data-piece="course-title">강좌 소개</h3>
                                 {course.data.course.teacher && (
                                     <p className="course-card-teacher">
                                         강사 {course.data.course.teacher}

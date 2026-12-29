@@ -1,4 +1,4 @@
-import { homeLayout } from './home-sections.mjs';
+import { homeLayout, banner } from './home-sections.mjs';
 import { validateMargins, validateRegionLayout } from './region-layout.mjs';
 import { validateCanvasBoxes } from './page-canvas.mjs';
 
@@ -26,8 +26,19 @@ function validateEntries(entries, limit, field, validate) {
         throw new Error('목록에 최대 ' + limit + '개까지 보관할 수 있습니다.');
     const names = new Set();
     return Array.from(entries, (item) => {
+        const frame = field === 'boxes';
+        const full = frame && item && Object.hasOwn(item, 'banner');
+        const blank = frame && item?.draft === true;
         const spacing = field === 'layout' && item && Object.hasOwn(item, 'margins');
-        if (spacing) {
+        if (full || blank) {
+            const { banner: stored, draft, ...entry } = item;
+            requireFields(entry, 'name', 'boxes');
+            if (
+                (full && (draft !== undefined || !stored?.boxes)) ||
+                (!full && (!Array.isArray(entry.boxes) || entry.boxes.length !== 0))
+            )
+                throw new Error('저장할 프레임을 확인하세요.');
+        } else if (spacing) {
             const { margins, ...entry } = item;
             requireFields(entry, 'name', field);
         } else requireFields(item, 'name', field);
@@ -38,7 +49,9 @@ function validateEntries(entries, limit, field, validate) {
         names.add(name);
         return {
             name,
-            [field]: validate(item[field]),
+            [field]: blank ? [] : validate(item[field]),
+            ...(blank && { draft: true }),
+            ...(full && { banner: banner(item.banner) }),
             ...(spacing && { margins: validateMargins(item.margins) }),
         };
     });

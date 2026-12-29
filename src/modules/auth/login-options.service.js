@@ -100,16 +100,23 @@ function canUsePassword(account, hasSocialConnection) {
     );
 }
 
-function canLogin(account, links, settings, { allowLegacyPassword = false } = {}) {
+function canLogin(
+    account,
+    links,
+    settings,
+    { allowLegacyPassword = false, admin = account.roleRecord?.can_manage } = {},
+) {
     const passwordAllowed = allowLegacyPassword
         ? account.password_login_enabled !== false
         : canUsePassword(account, links.length > 0);
     const password = passwordAllowed && hasPasswordDigest(account.password_hash);
+    // 일반 회원의 비밀번호 로그인은 아이디·이메일 모두 아이디 스위치를 따른다.
+    const passwordEnabled =
+        admin || settings.fields.some((field) => field.key === 'username' && field.enabled);
     if (
         password &&
-        ((settings.legacyEmail && account.email) ||
-            (account.username &&
-                settings.fields.some((field) => field.key === 'username' && field.enabled)))
+        passwordEnabled &&
+        (account.username || (settings.legacyEmail && account.email))
     )
         return true;
     return settings.providers.some(

@@ -44,11 +44,6 @@ export default function ResetPage() {
             {!fieldsReady && <p role="status">로그인 설정 확인 중…</p>}
             {fieldsReady && !verified && !done && (
                 <section>
-                    {providers.some((provider) => provider.available) && (
-                        <p className="account-note">
-                            미리 연결한 소셜 계정으로 인증한 뒤 5분 안에 새 비밀번호를 설정하세요.
-                        </p>
-                    )}
                     <SocialProviders providers={providers} action="recover" />
                     {!providers.some((provider) => provider.available) && (
                         <p>현재 사용할 수 있는 복구 수단이 없습니다. 학원 관리자에게 문의하세요.</p>

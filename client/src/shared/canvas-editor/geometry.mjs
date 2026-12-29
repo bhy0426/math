@@ -117,7 +117,7 @@ export function moveBoxes(boxes, selected, dx, dy, tolerance = 0) {
 }
 
 // 잘린 모서리의 손잡이는 작업 영역 가장자리에 남겨 다시 줄일 수 있게 한다.
-export function resizeHandle(box, corner, scale) {
+export function resizeHandle(box, corner, scale, stageHeight = canvasHeight) {
     const angle = ((box.rotation || 0) * Math.PI) / 180;
     const c = Math.cos(angle),
         s = Math.sin(angle);
@@ -128,12 +128,12 @@ export function resizeHandle(box, corner, scale) {
     const u = (corner.includes('w') ? -1 : 1) * Math.max(box.width / 2, 12 / scale);
     const v = (corner.includes('n') ? -1 : 1) * Math.max(box.height / 2, 12 / scale);
     const x = clamp(cx + c * u - s * v, radius, canvasWidth - radius) - cx;
-    const y = clamp(cy + s * u + c * v, radius, canvasHeight - radius) - cy;
+    const y = clamp(cy + s * u + c * v, radius, stageHeight - radius) - cy;
     return { dx: c * x + s * y, dy: c * y - s * x };
 }
 
 // 위쪽 손잡이가 잘릴 때는 반대편으로 옮긴다. 상자가 화면을 채우면 안쪽에 둔다.
-export function rotationHandle(box, scale) {
+export function rotationHandle(box, scale, stageHeight = canvasHeight) {
     const angle = ((box.rotation || 0) * Math.PI) / 180;
     const sin = Math.sin(angle),
         cos = Math.cos(angle);
@@ -145,11 +145,11 @@ export function rotationHandle(box, scale) {
     for (const distance of [offset, -offset]) {
         const x = cx + sin * distance,
             y = cy - cos * distance;
-        if (x === safe(x, canvasWidth) && y === safe(y, canvasHeight)) {
+        if (x === safe(x, canvasWidth) && y === safe(y, stageHeight)) {
             return { dx: 0, dy: -distance, flip: distance < 0 };
         }
     }
     const x = safe(cx + sin * offset, canvasWidth) - cx;
-    const y = safe(cy - cos * offset, canvasHeight) - cy;
+    const y = safe(cy - cos * offset, stageHeight) - cy;
     return { dx: x * cos + y * sin, dy: y * cos - x * sin, flip: false };
 }

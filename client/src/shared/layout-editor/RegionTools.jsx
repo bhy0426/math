@@ -10,6 +10,7 @@ import {
 } from '../../../../shared/region-layout.mjs';
 import RatioSettings from './RatioSettings';
 import { useRegionActions } from './RegionMenu';
+import { useRegionInteraction } from './RegionInteraction';
 import { AdminEditButton } from '../components';
 import { CanvasFit } from '../canvas-editor/CanvasView';
 import { shifted, removeRegion, moveRegion, nextRegionId, regionSize } from './regions.mjs';
@@ -71,6 +72,7 @@ export function LayoutRegion({
     const { label } = useRegionActions([item]);
     const Tag = item.tag ?? 'div';
     const name = regionName(item);
+    const reaction = useRegionInteraction(animate ? item.interaction : undefined, name);
 
     const [settings, setSettings] = useState(false);
     const [moving, setMoving] = useState(null);
@@ -276,8 +278,9 @@ export function LayoutRegion({
                 ...regionStyle(current, index, page),
                 '--pin-gap': (item.gap ?? 0) + 'px',
                 '--entry-time': (item.duration ?? 500) + 'ms',
+                ...reaction.style,
             }}
-            {...(edit ? pointer : {})}
+            {...(edit ? pointer : reaction.events)}
         >
             {moving &&
                 drag.current &&
@@ -363,6 +366,7 @@ export function LayoutRegion({
             <CanvasFit.Provider value={sizing && !opened ? 'contain' : 'width'}>
                 {children}
             </CanvasFit.Provider>
+            {reaction.control}
         </Tag>
     );
 }

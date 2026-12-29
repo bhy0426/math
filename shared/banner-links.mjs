@@ -8,7 +8,7 @@ export const homeAnchors = [
 export const defaultShortcuts = [
     { to: '/info', label: '학원 소개', text: '수업 방식과 교육 방향' },
     { to: '/courses', label: '강좌 찾기', text: '수강 가능한 강좌 보기' },
-    { to: '/info#qna', label: '질문과 답변', text: '궁금한 내용 질문하기' },
+    { to: '/info/qna', label: '질문과 답변', text: '궁금한 내용 질문하기' },
     { to: '/boards', label: '공지사항', text: '학원 소식과 일정 확인' },
 ];
 export const teacherLink = { to: '/info/teacher', label: '강사 소개' };
@@ -16,6 +16,12 @@ export const destinations = [
     ...defaultShortcuts.map(({ to, label }) => ({ to, label })),
     teacherLink,
 ];
+
+// 주소가 바뀐 메뉴. 이미 저장된 옛 주소도 새 주소로 연결한다.
+const movedLinks = { '/info#qna': '/info/qna' };
+export function currentLink(to) {
+    return movedLinks[to] ?? to;
+}
 
 // 메인 외의 위치는 기존 메뉴에 등록된 경로와 구간만 사용한다.
 export function pageAnchors(pathname) {
@@ -25,13 +31,14 @@ export function pageAnchors(pathname) {
 
 // 기존 #courses 같은 값은 어느 페이지에 붙여 넣어도 메인 위치를 가리킨다.
 export function canvasTarget(to) {
-    return homeAnchors.some((anchor) => anchor.to === to) ? '/' + to : to;
+    return homeAnchors.some((anchor) => anchor.to === to) ? '/' + to : currentLink(to);
 }
 
 export function shortcutDestination(to) {
-    if (!destinations.some((item) => item.to === to))
+    const link = currentLink(to);
+    if (!destinations.some((item) => item.to === link))
         throw new Error('기존 학원 메뉴에서 이동할 곳을 선택하세요.');
-    return to;
+    return link;
 }
 
 export function bannerDestination(to, newTab = false) {

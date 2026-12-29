@@ -2,7 +2,19 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
 // 링크 목록은 마우스를 올려도 열고, 직접 전달한 패널은 클릭할 때만 연다.
-export default function DropdownMenu({ label, items, activeTo, children, className = '' }) {
+export default function DropdownMenu({
+    label,
+    items,
+    activeTo,
+    children,
+    className = '',
+    triggerStyle,
+    piece,
+    renderPanel,
+    panelStyle,
+    hoverOpen = true,
+    linkStyle,
+}) {
     const location = useLocation();
     const [open, setOpen] = useState(false);
     const root = useRef(null);
@@ -42,17 +54,26 @@ export default function DropdownMenu({ label, items, activeTo, children, classNa
             className={`menu-dropdown ${className}`}
             ref={root}
             onPointerEnter={(event) => {
-                if (!children && event.pointerType === 'mouse' && !open) {
+                if (hoverOpen && !children && event.pointerType === 'mouse' && !open) {
                     openedByHover.current = true;
                     setOpen(true);
                 }
             }}
-            onPointerLeave={() => {
-                if (!children && !root.current.contains(document.activeElement)) close();
+            onPointerLeave={(event) => {
+                // 터치에서는 링크의 click보다 pointerleave가 먼저 발생한다.
+                if (
+                    hoverOpen &&
+                    event.pointerType === 'mouse' &&
+                    !children &&
+                    !event.currentTarget.contains(document.activeElement)
+                )
+                    close();
             }}
         >
             <button
                 ref={trigger}
+                data-piece={piece}
+                style={triggerStyle}
                 type="button"
                 className={`menu-dropdown-trigger${activeTo ? ' is-active' : ''}`}
                 aria-expanded={open}
@@ -66,7 +87,11 @@ export default function DropdownMenu({ label, items, activeTo, children, classNa
             >
                 {label}
             </button>
-            {children ? (
+            {renderPanel ? (
+                <div id={panelId} className="menu-dropdown-panel" style={panelStyle} hidden={!open}>
+                    {open && renderPanel(close)}
+                </div>
+            ) : children ? (
                 <div id={panelId} className="menu-dropdown-panel" hidden={!open}>
                     {open && children}
                 </div>
@@ -76,6 +101,7 @@ export default function DropdownMenu({ label, items, activeTo, children, classNa
                         <li key={tab.to}>
                             <Link
                                 className="menu-dropdown-link"
+                                style={linkStyle?.(tab)}
                                 to={tab.to}
                                 aria-current={tab.to === activeTo ? 'page' : undefined}
                                 onClick={close}

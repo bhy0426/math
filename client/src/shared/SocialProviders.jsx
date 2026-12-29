@@ -35,7 +35,7 @@ const actions = {
     recover: { path: '/recover', label: (name) => `${name}로 본인 인증` },
 };
 
-export default function SocialProviders({ providers, action = 'login', search }) {
+export default function SocialProviders({ providers, action = 'login', search, admin = false }) {
     if (!providers.length) return null;
     const { path, label } = actions[action];
     const isLogin = action === 'login';
@@ -64,7 +64,7 @@ export default function SocialProviders({ providers, action = 'login', search })
                     <a
                         className={className}
                         key={provider.key}
-                        href={`/auth/${provider.key}${path}${query}`}
+                        href={`/auth/${provider.key}${admin && isLogin ? '/admin' : path}${query}`}
                     >
                         {content}
                     </a>

@@ -113,21 +113,212 @@
     }
 }
 
-.region-body:has(> .region-native[data-reference]) {
+/* 원래 요소는 같은 부모와 너비를 유지한다. 도구와 선택선은 문서 밖에 둔다. */
+.home-region > .region-body:not(.region-commands, [data-composition]):has(> .region-native) {
+    display: flow-root;
+}
+.home-region:has(> .region-commands) {
     display: flex;
     flex-direction: column;
+    align-items: stretch;
 }
-.region-body > .region-native[data-reference] {
-    display: block;
-    order: 1;
-    min-width: 0;
+.home-region > .region-body.region-commands {
+    display: contents;
+}
+.region-commands > .canvas-studio {
+    order: -1;
+}
+.home-region > .region-body:has(> .on-page) {
+    position: relative;
+    isolation: isolate;
+}
+.region-body > .region-art.on-page {
+    position: absolute;
+    z-index: 10;
+    inset: 0;
     pointer-events: none;
 }
-.region-reference-title {
-    padding: 9px 12px;
-    margin: 0 0 12px;
-    color: #40566b;
-    background: #f2f5f8;
-    border-bottom: 1px solid #ccd7e2;
-    font-size: 13px;
+.region-art.on-page > .canvas-frame,
+.on-page .on-page-tools,
+.on-page .canvas-stage,
+.on-page .canvas-frame {
+    height: 100%;
+    width: 100%;
+    aspect-ratio: auto;
+}
+.region-art .on-page-tools {
+    background: transparent;
+}
+.region-art.on-page a.canvas-box,
+.region-art.on-page .canvas-box:is([data-object-fx*='hover-'], [data-object-fx*='active-']),
+.on-page .canvas-stage {
+    pointer-events: auto;
+}
+.region-body[data-inline] {
+    min-height: max(var(--height), 1px);
+}
+.region-body[data-inline]:has(.region-native:empty),
+.region-body:has(> .on-page):has(.page-content:empty) {
+    min-height: 84px;
+}
+.region-art .canvas-studio .original-handle:not(.is-picked, :hover) {
+    outline: 1px dashed #37558155;
+}
+.region-art .canvas-studio .original-handle.is-picked {
+    z-index: 1;
+}
+.region-commands .section-editor {
+    position: relative;
+    margin-bottom: 0;
+}
+.region-body:has(> .region-art:not(.on-page)) .on-page-tools {
+    background: transparent;
+}
+
+/* 배경은 바깥 영역 한 곳에 그린다. 기능 버튼과 목록의 행 색상은 유지한다. */
+.region-body[data-paper]
+    > .region-native
+    > :is(.page-layout, .teacher-hero, .academy-qna, .notice-invite),
+.region-body[data-paper] :is(.home-notices, .qna-form, .edit-region.edit-form),
+.region-body[data-paper] .page-layout > .page-intro[data-default],
+.region-body[data-paper] .page-layout > .page-intro[data-default] > :is(.page-heading, .page-body) {
+    background-color: transparent !important;
+}
+.region-body[data-wallpaper] .page-layout > .page-intro[data-default],
+.region-body[data-wallpaper] .academy-story::after,
+.region-body[data-wallpaper] .notice-invite {
+    background-image: none !important;
+}
+
+.canvas-ribbon .region-paper-tools {
+    flex: 1 1 100%;
+    min-width: 0;
+}
+.canvas-ribbon .paper-fields {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    padding: 8px 14px;
+}
+.canvas-ribbon .paper-fields label {
+    gap: 6px;
+}
+.canvas-ribbon .paper-fields input[type='color'] {
+    width: 42px;
+    padding: 2px;
+}
+.canvas-ribbon .paper-fields input[type='range'] {
+    width: 94px;
+    accent-color: #185abc;
+}
+.canvas-ribbon .paper-fields button {
+    border-color: #c5cfdb;
+    background: #fff;
+}
+
+.region-body[data-area-action],
+.canvas-box[data-slide-action] {
+    cursor: pointer;
+}
+.region-art.on-page .canvas-box:is([data-slide-action], [data-own-click]) {
+    pointer-events: auto;
+}
+.canvas-box[data-slide-action] {
+    padding: 0;
+    margin: 0;
+    line-height: inherit;
+    letter-spacing: inherit;
+}
+
+.region-body[data-paper] .region-native .teacher-hero {
+    background-color: transparent;
+}
+.area-click-tools .interaction-options {
+    width: 100%;
+    max-width: 760px;
+}
+.area-click-tools .interaction-options[open] {
+    max-height: 40vh;
+    overflow: auto;
+}
+
+.region-art .canvas-studio .original-handle[data-original^='photo-'] {
+    z-index: 2;
+}
+.region-body[data-inline] .curriculum-lessons details::details-content {
+    content-visibility: visible;
+}
+
+.canvas-studio .area-click-tools {
+    padding-inline: 8px;
+    align-items: flex-start;
+    row-gap: 10px;
+}
+.canvas-studio .area-click-tools > :is(strong, small) {
+    line-height: 28px;
+}
+.canvas-studio .area-click-tools .interaction-options {
+    margin: 0;
+    background: white;
+    padding-inline: 12px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+.canvas-studio .area-click-tools .interaction-options summary {
+    padding-block: 9px;
+    cursor: pointer;
+}
+.canvas-studio .area-click-tools .design-grid {
+    display: grid;
+    gap: 10px 20px;
+    grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+}
+.canvas-studio .area-click-tools .design-fields label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+.canvas-studio .area-click-tools .design-range input {
+    min-width: 0;
+    max-width: 110px;
+}
+.canvas-studio .area-click-tools .interaction-options .design-fields {
+    padding: 10px 0;
+}
+.canvas-studio .area-click-tools .interaction-options .reaction-note {
+    display: flex;
+    margin-top: 10px;
+    flex-wrap: wrap;
+}
+.canvas-studio .area-click-tools .reaction-note input {
+    width: min(100%, 380px);
+}
+
+/* 클릭·호버 상태의 배경이 영역의 기본색 뒤에 가려지지 않도록 한다. */
+[data-reaction='bg'] > .region-body {
+    --region-color: var(--reaction-bg) !important;
+    background-color: var(--reaction-bg) !important;
+}
+[data-reaction='bg']
+    > .region-body
+    .region-native
+    :is(
+        .teacher-hero,
+        .page-layout,
+        .page-intro[data-default],
+        .page-heading,
+        .page-body,
+        .academy-qna,
+        .notice-invite,
+        .qna-form,
+        .home-notices,
+        .edit-region.edit-form
+    ) {
+    background-color: transparent !important;
+}
+.region-body:is([data-paper], [data-wallpaper]) .curriculum-shelf,
+[data-reaction='bg'] > .region-body .curriculum-shelf {
+    background: transparent;
 }

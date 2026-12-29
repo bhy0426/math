@@ -1,0 +1,89 @@
+/* 목록 편집 패널은 사이트의 카드 서식을 물려받지 않는다. */
+.region-body .section-editor .list-style-tools {
+    margin-top: 12px;
+    border: 1px solid #c7d3e0;
+    background: #f7f9fc;
+    color: #203955;
+    font-size: 14px;
+    & summary {
+        cursor: pointer;
+        margin: 0;
+        padding: 10px 14px;
+        font-weight: 650;
+    }
+    & label,
+    & .list-style-color,
+    & [role='group'],
+    & .list-style-row {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 0;
+    }
+    & .list-style-row,
+    & .list-style-grid {
+        border-top: 1px solid #dce4ef;
+        padding: 12px 14px;
+        gap: 12px 18px;
+    }
+    & .list-style-row > button {
+        margin-inline-start: auto;
+    }
+    & [role='group'] {
+        gap: 3px;
+    }
+    & button,
+    & select {
+        font: inherit;
+        padding: 6px 10px;
+        background: white;
+        color: inherit;
+        border: 1px solid #c7d3e0;
+        width: auto;
+    }
+    & button[aria-pressed='true'] {
+        color: #1257a1;
+        border-color: #1257a1;
+        background: #e4f0ff;
+        font-weight: 650;
+    }
+    & button:disabled {
+        opacity: 0.55;
+    }
+    & .list-style-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(214px, 100%), 1fr));
+        & label,
+        & .list-style-color {
+            flex-wrap: nowrap;
+            min-width: 0;
+            justify-content: space-between;
+        }
+        & label > span,
+        & button {
+            min-width: 44px;
+            text-align: right;
+            font-size: 13px;
+            padding: 3px 6px;
+        }
+    }
+    & input {
+        margin: 0;
+        accent-color: #1257a1;
+        padding: 0;
+    }
+    & input[type='range'] {
+        width: 60px;
+        flex: 1;
+        min-width: 26px;
+    }
+    & input[type='color'] {
+        width: 44px;
+        height: 30px;
+        border: 1px solid #c7d3e0;
+        background: #fff;
+        cursor: pointer;
+        margin-inline-start: auto;
+    }
+}

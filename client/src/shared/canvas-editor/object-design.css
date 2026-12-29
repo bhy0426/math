@@ -1,0 +1,122 @@
+/* 기존 CSS와 인라인 서식은 지정한 상태와 속성에 한해서만 바꾼다. */
+[data-object-fx~='hover-bg']:is(
+    :not([data-show-state]):is(:hover, :focus-visible, :active),
+    [data-show-state='hover'],
+    [data-show-state='active']
+) {
+    background-color: var(--fx-hover-bg) !important;
+}
+[data-object-fx~='hover-color']:is(
+    :not([data-show-state]):is(:hover, :focus-visible, :active),
+    [data-show-state='hover'],
+    [data-show-state='active']
+) {
+    color: var(--fx-hover-color) !important;
+}
+[data-object-fx~='hover-borderColor']:is(
+    :not([data-show-state]):is(:hover, :focus-visible, :active),
+    [data-show-state='hover'],
+    [data-show-state='active']
+) {
+    border-color: var(--fx-hover-borderColor) !important;
+}
+[data-object-fx~='hover-radius']:is(
+    :not([data-show-state]):is(:hover, :focus-visible, :active),
+    [data-show-state='hover'],
+    [data-show-state='active']
+) {
+    border-radius: var(--fx-hover-radius) !important;
+}
+[data-object-fx~='hover-shadow']:is(
+    :not([data-show-state]):is(:hover, :focus-visible, :active),
+    [data-show-state='hover'],
+    [data-show-state='active']
+) {
+    box-shadow: var(--fx-hover-shadow) !important;
+}
+[data-object-fx~='hover-opacity']:is(
+    :not([data-show-state]):is(:hover, :focus-visible, :active),
+    [data-show-state='hover'],
+    [data-show-state='active']
+) {
+    opacity: var(--fx-hover-opacity) !important;
+}
+[data-object-fx~='hover-zoom']:is(
+    :not([data-show-state]):is(:hover, :focus-visible, :active),
+    [data-show-state='hover'],
+    [data-show-state='active']
+) {
+    scale: var(--fx-hover-zoom) !important;
+}
+[data-object-fx~='active-bg']:is(:not([data-show-state]):active, [data-show-state='active']) {
+    background-color: var(--fx-active-bg) !important;
+}
+[data-object-fx~='active-color']:is(:not([data-show-state]):active, [data-show-state='active']) {
+    color: var(--fx-active-color) !important;
+}
+[data-object-fx~='active-borderColor']:is(
+    :not([data-show-state]):active,
+    [data-show-state='active']
+) {
+    border-color: var(--fx-active-borderColor) !important;
+}
+[data-object-fx~='active-radius']:is(:not([data-show-state]):active, [data-show-state='active']) {
+    border-radius: var(--fx-active-radius) !important;
+}
+[data-object-fx~='active-shadow']:is(:not([data-show-state]):active, [data-show-state='active']) {
+    box-shadow: var(--fx-active-shadow) !important;
+}
+[data-object-fx~='active-opacity']:is(:not([data-show-state]):active, [data-show-state='active']) {
+    opacity: var(--fx-active-opacity) !important;
+}
+[data-object-fx~='active-zoom']:is(:not([data-show-state]):active, [data-show-state='active']) {
+    scale: var(--fx-active-zoom) !important;
+}
+@media (prefers-reduced-motion: no-preference) {
+    [data-object-fx~='fade'] {
+        animation: obj-fade var(--object-time) ease-out;
+    }
+    [data-object-fx~='rise'] {
+        animation: obj-rise var(--object-time) ease-out;
+    }
+    [data-object-fx~='zoom'] {
+        animation: obj-zoom var(--object-time) ease-out;
+    }
+    [data-object-fx~='reveal'] {
+        animation: obj-reveal var(--object-time) ease-out;
+    }
+}
+@keyframes obj-fade {
+    from {
+        opacity: 0;
+    }
+}
+@keyframes obj-rise {
+    from {
+        opacity: 0;
+        translate: 0 14px;
+    }
+}
+@keyframes obj-zoom {
+    from {
+        opacity: 0;
+        scale: 0.9;
+    }
+}
+@keyframes obj-reveal {
+    from {
+        clip-path: inset(0 100% 0 0);
+    }
+    to {
+        clip-path: inset(0);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    [data-object-fx] {
+        transition: none !important;
+    }
+    [data-object-fx~='hover-zoom'],
+    [data-object-fx~='active-zoom'] {
+        scale: 1 !important;
+    }
+}

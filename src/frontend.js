@@ -1,3 +1,4 @@
+const { adminLoginPage } = require('../shared/login-paths.mjs');
 const express = require('express');
 const path = require('node:path');
 const fs = require('node:fs/promises');
@@ -8,6 +9,12 @@ const buildDirectory = path.resolve(__dirname, '../dist/client');
 const serveBuild = express.static(buildDirectory);
 let vite;
 
+// 기존 즐겨찾기와 소셜 로그인 결과를 새 관리자 주소로 연결한다.
+router.get('/admin/admin/login', (req, res) => {
+    const query = req.url.slice(req.path.length);
+    res.redirect(302, adminLoginPage + query);
+});
+
 // 개발 중에는 Vite, 일반 실행에서는 빌드된 React 파일을 제공한다.
 router.use((req, res, next) =>
     vite ? vite.middlewares(req, res, next) : serveBuild(req, res, next),
@@ -16,10 +23,12 @@ router.get(
     [
         '/',
         '/login',
+        adminLoginPage,
         '/register',
         '/reset',
         '/user',
         '/info',
+        '/info/qna',
         teacherLink.to,
         '/courses',
         '/courses/:courseId',

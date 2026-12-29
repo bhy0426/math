@@ -1,3 +1,5 @@
+import { useContext } from 'react';
+import { SiteLayout } from '../shared/site-design';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../shared/auth';
 import { searchHref } from '../shared/site-navigation';
@@ -7,40 +9,46 @@ import { Field, Form, Page } from '../shared/components';
 import SocialProviders, { useSocialProviders } from '../shared/SocialProviders';
 import './account.css';
 
-export default function LoginPage() {
-    const { user, changeSession, loading, fieldsReady, passwordLoginEnabled } = useAuth();
+export default function LoginPage({ admin = false }) {
+    const { user, changeSession, loading, fields, fieldsReady, passwordLoginEnabled } = useAuth();
     const [params] = useSearchParams();
-    const search = params.get('search')?.trim().slice(0, 160);
+    const search = !admin && params.get('search')?.trim().slice(0, 160);
     const { providers } = useSocialProviders();
     const action = useAction();
     const result = providers.map(({ key }) => params.get(key)).find(Boolean);
     const messages = {
         approval: '관리자 승인이 필요하거나 정지된 계정입니다.',
+        denied: '이 화면에서 로그인할 수 없는 계정입니다.',
         cancelled: '소셜 로그인을 취소했습니다.',
     };
-    if (!loading && user)
+    const editingSite = useContext(SiteLayout)?.global;
+    if (!loading && user && (!editingSite || admin))
         return (
             <Navigate
                 to={search ? searchHref(search) : user.canManage ? '/manager' : '/courses'}
                 replace
             />
         );
-    if (result === 'register') return <Navigate to="/register" replace />;
+    if (!admin && result === 'register') return <Navigate to="/register" replace />;
     return (
         <Page
-            className="page--form page--login account-panel"
-            title="로그인"
-            slug="login"
+            className={`page--form page--login account-panel${admin ? ' admin-signin' : ''}`}
+            title={admin ? '관리자 로그인' : '로그인'}
+            slug={admin ? undefined : 'login'}
             message={action.message || messages[result]}
         >
-            {!fieldsReady && <p role="status">로그인 설정 확인 중…</p>}
-            {passwordLoginEnabled && (
+            {!admin && !fieldsReady && <p role="status">로그인 설정 확인 중…</p>}
+            {(admin || passwordLoginEnabled) && (
                 <Form
-                    busy={action.busy || !fieldsReady}
+                    busy={action.busy || (!admin && !fieldsReady)}
                     onSubmit={(form) =>
                         action.run(async () => {
                             const response = await changeSession(() =>
-                                api('POST', '/auth/login', Object.fromEntries(form)),
+                                api(
+                                    'POST',
+                                    admin ? '/auth/admin/login' : '/auth/login',
+                                    Object.fromEntries(form),
+                                ),
                             );
                             if (response.user?.canManage && !search) {
                                 window.location.replace('/manager');
@@ -50,7 +58,12 @@ export default function LoginPage() {
                     }
                 >
                     <Field
-                        label="기존 로그인 정보"
+                        label={
+                            admin || fields?.some((f) => f.key === 'username' && f.enabled)
+                                ? '아이디 또는 이메일'
+                                : '이메일'
+                        }
+                        piece="field-identifier"
                         name="identifier"
                         type="text"
                         maxLength={254}
@@ -59,19 +72,30 @@ export default function LoginPage() {
                     />
                     <Field
                         label="비밀번호"
+                        piece="field-password"
                         name="password"
                         type="password"
                         autoComplete="current-password"
                         required
                     />
-                    <button className="btn btn-primary login-submit">로그인</button>
+                    <button data-piece="login" className="btn btn-primary login-submit">
+                        {admin ? '관리자 로그인' : '로그인'}
+                    </button>
                 </Form>
             )}
-            <SocialProviders providers={providers} search={search} />
+            <SocialProviders providers={providers} search={search} admin={admin} />
             <nav className="login-links account-links" aria-label="계정 도움말">
-                <Link to="/register">회원가입</Link>
+                {admin ? (
+                    <Link to="/login">회원 로그인</Link>
+                ) : (
+                    <Link data-piece="register-link" to="/register">
+                        회원가입
+                    </Link>
+                )}
                 {providers.some((provider) => provider.available) && (
-                    <Link to="/reset">비밀번호 찾기</Link>
+                    <Link data-piece="reset-link" to="/reset">
+                        비밀번호 찾기
+                    </Link>
                 )}
             </nav>
         </Page>

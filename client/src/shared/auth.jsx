@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { Navigate, useLocation } from 'react-router-dom';
 import { api, sessionCheckEvent } from './api';
 
+import { adminLoginPage } from '../../../shared/login-paths.mjs';
+
 const AuthContext = createContext(null);
 const fieldsChangedKey = 'mathsite:member-fields-changed';
 const sessionChangedKey = 'mathsite:session-changed';
@@ -223,7 +225,7 @@ export function RequireUser({ admin = false, children }) {
     const { user, loading, error, fields } = useAuth();
     if (loading) return <p role="status">로그인 상태 확인 중…</p>;
     if (error && (!user || !fields)) return <p role="alert">{error}</p>;
-    if (!user) return <Navigate to="/login" replace />;
+    if (!user) return <Navigate to={admin ? adminLoginPage : '/login'} replace />;
     if (admin && !user.canManage) return <p role="alert">관리자만 접근할 수 있습니다.</p>;
     return children;
 }

@@ -1,17 +1,27 @@
+import { popupFields } from './page-popups.mjs';
 import { pageGuides } from './page-guides.mjs';
 import { checkKeys, validateMargins, validateRegionLayout } from './region-layout.mjs';
 import { validScroll } from './region-options.mjs';
+import { validateSiteObjects } from './site-objects.mjs';
+import { validateHeader } from './site-design.mjs';
 
-// 페이지별 여백을 지정하지 않았을 때만 사용하는 공통 본문 여백이다.
+// 공통 여백과 상단 디자인은 한 문서에서 같은 버전을 사용한다.
 export const globalLayout = {
     slug: 'site-layout',
     title: '사이트 공통 여백',
     initial: { margins: null },
     validate(doc) {
-        checkKeys(doc, { margins: null }, '사이트 공통 여백');
-        if (doc.margins === null) return { margins: null };
-        checkKeys(doc.margins, { left: 0, right: 0 }, '본문 여백');
-        return { margins: validateMargins(doc.margins) };
+        checkKeys(
+            doc,
+            { margins: null, header: undefined, objects: undefined },
+            '사이트 공통 설정',
+        );
+        if (doc.margins !== null) checkKeys(doc.margins, { left: 0, right: 0 }, '본문 여백');
+        return {
+            margins: doc.margins === null ? null : validateMargins(doc.margins),
+            ...(Object.hasOwn(doc, 'objects') && { objects: validateSiteObjects(doc.objects) }),
+            ...(Object.hasOwn(doc, 'header') && { header: validateHeader(doc.header) }),
+        };
     },
 };
 
@@ -26,9 +36,9 @@ const account = {
     required: ['body'],
 };
 const definitions = {
-    info: {
+    info: { regions: [intro] },
+    qna: {
         regions: [
-            intro,
             ['qna', '질문 안내'],
             ['questions', '질문 목록', 5],
             ['answer', '질문과 답변', 7],
@@ -84,6 +94,7 @@ function defineLayout(
     const names = Object.fromEntries(regions);
     const defaultLayout = regions.map(([id, , width = 12]) => ({ id, width, height: 0 }));
     const schema = {
+        slug: page + '-layout',
         label: title,
         requiredIds: Object.keys(names),
         validateBase({ id, hidden, audience }) {
@@ -104,10 +115,11 @@ function defineLayout(
         initial: { layout: defaultLayout },
         library: { slug: page + '-library', schema },
         validate(doc) {
-            checkKeys(doc, { layout: [], margins: null, headerScroll: null }, title);
+            checkKeys(doc, { layout: [], margins: null, headerScroll: null, popups: [] }, title);
             const layout = validateRegionLayout(doc.layout, schema);
             return {
                 layout,
+                ...popupFields(doc),
                 ...(Object.hasOwn(doc, 'margins') && { margins: validateMargins(doc.margins) }),
                 ...(Object.hasOwn(doc, 'headerScroll') && {
                     headerScroll: validScroll(doc.headerScroll),

@@ -12,6 +12,10 @@ const {
     proofMatches,
 } = require('./login-options.service');
 
+const { adminLoginPage } = require('../../../shared/login-paths.mjs');
+
+const loginPage = (flow) => (flow.admin ? adminLoginPage : '/login');
+
 // 공급자별 통신·저장소를 받아 공통 인증 흐름을 만든다.
 function createSocialService(name, getConfig, client, accounts) {
     const flowKey = `${name}Flow`;
@@ -40,9 +44,10 @@ function createSocialService(name, getConfig, client, accounts) {
         const provider = await requireProvider(name);
         const config = getConfig();
         const mode = req.path === '/link' ? 'link' : req.path === '/recover' ? 'recover' : 'login';
+        const admin = req.path === '/admin';
         // 복귀할 URL은 받지 않는다. 로그인에 성공하면 검색어로 내부 경로만 만든다.
         const search =
-            mode === 'login' && typeof req.query?.search === 'string'
+            mode === 'login' && !admin && typeof req.query?.search === 'string'
                 ? req.query.search.trim().slice(0, 160)
                 : '';
         if (mode === 'link' && !req.user) fail(401, '로그인이 필요합니다.');
@@ -51,7 +56,7 @@ function createSocialService(name, getConfig, client, accounts) {
         const callback = new URL(config.redirectUri);
         if (req.get('host') !== callback.host || req.protocol !== callback.protocol.slice(0, -1)) {
             if (mode === 'link') fail(400, `${callback.origin}/에서 다시 로그인한 뒤 연결하세요.`);
-            const startPath = mode === 'recover' ? '/recover' : '';
+            const startPath = mode === 'recover' ? '/recover' : admin ? '/admin' : '';
             const query = search ? '?' + new URLSearchParams({ search }) : '';
             return `${callback.origin}/auth/${name}${startPath}${query}`;
         }
@@ -64,6 +69,7 @@ function createSocialService(name, getConfig, client, accounts) {
             appKeyHash: config.appKeyHash,
             revision: provider.revision,
             mode,
+            admin,
             search,
             userId: mode === 'link' ? req.user.id : null,
         };
@@ -84,7 +90,7 @@ function createSocialService(name, getConfig, client, accounts) {
             !crypto.timingSafeEqual(Buffer.from(state), Buffer.from(flow.state))
         )
             fail(400, '소셜 인증 요청이 만료되었거나 일치하지 않습니다. 다시 시작하세요.');
-        const returnPage = flow.mode === 'recover' ? '/reset' : '/login';
+        const returnPage = flow.mode === 'recover' ? '/reset' : loginPage(flow);
         if (req.query.error) return `${returnPage}?${name}=cancelled`;
         if (flow.userId && req.user?.id !== flow.userId)
             fail(401, '연결을 시작한 계정으로 다시 로그인하세요.');
@@ -95,7 +101,13 @@ function createSocialService(name, getConfig, client, accounts) {
             flow,
         );
         const result = await resolveAccount(flow, identity, req.session.version);
-        if (result.login) await loginSession(req, result.login.id, result.login.session_version);
+        if (result.login)
+            await loginSession(
+                req,
+                result.login.id,
+                result.login.session_version,
+                flow.mode === 'link' ? req.user.canManage : result.canManage,
+            );
         else if (result.recovery || 'registration' in result) {
             await regenerateSession(req);
             if (result.recovery) req.session.passwordRecovery = result.recovery;
@@ -143,12 +155,18 @@ function createSocialService(name, getConfig, client, accounts) {
                 };
             }
             if (account) {
-                if (account.status !== 'active') return { redirect: `/login?${name}=approval` };
-                const redirect = flow.search
-                    ? '/?' + new URLSearchParams({ q: flow.search })
-                    : '/courses';
-                return { login: account, redirect };
+                const role = await Role.findByPk(account.role_id, { transaction });
+                const canManage = Boolean(role.can_manage);
+                // 관리자는 두 로그인 화면을 모두 쓸 수 있고, 일반 회원은 관리자 화면을 쓸 수 없다.
+                if (flow.admin && !canManage)
+                    return { redirect: loginPage(flow) + '?' + name + '=denied' };
+                if (account.status !== 'active')
+                    return { redirect: loginPage(flow) + '?' + name + '=approval' };
+                let redirect = canManage ? '/manager' : '/courses';
+                if (flow.search) redirect = '/?' + new URLSearchParams({ q: flow.search });
+                return { login: account, canManage, redirect };
             }
+            if (flow.admin) return { redirect: loginPage(flow) + '?' + name + '=denied' };
             return {
                 registration: {
                     appKeyHash: current.config.appKeyHash,

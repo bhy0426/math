@@ -1,7 +1,7 @@
 import { useLayoutConfig } from './useLayoutState';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { regionScale, maxCustomSections } from '../../../../shared/region-layout.mjs';
-import { createPortal } from 'react-dom';
+import Menu from '../EditorMenu';
 import {
     groupShift,
     shifted,
@@ -43,58 +43,9 @@ export function LayerButtons({ layout, index, update, menu }) {
     ));
 }
 
-function Menu({ point, close, children }) {
-    const panel = useRef(null);
-    useLayoutEffect(() => {
-        const node = panel.current;
-        const { width, height } = node.getBoundingClientRect();
-        node.style.left = Math.max(6, Math.min(point.x, window.innerWidth - width - 8)) + 'px';
-        node.style.top = Math.max(6, Math.min(point.y, window.innerHeight - height - 8)) + 'px';
-        node.querySelector('button:enabled')?.focus({ preventScroll: true });
-        function outside(event) {
-            if (!node.contains(event.target)) close();
-        }
-        function keys(event) {
-            if (event.key === 'Escape' || event.key === 'Tab') return close();
-            if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return;
-            event.preventDefault();
-            const buttons = Array.from(node.querySelectorAll('button:enabled'));
-            const at = buttons.indexOf(document.activeElement);
-            buttons[
-                (at + (event.key === 'ArrowUp' ? -1 : 1) + buttons.length) % buttons.length
-            ]?.focus();
-        }
-        document.addEventListener('pointerdown', outside, true);
-        document.addEventListener('keydown', keys);
-        window.addEventListener('scroll', outside, true);
-        window.addEventListener('resize', close);
-        return () => {
-            document.removeEventListener('pointerdown', outside, true);
-            document.removeEventListener('keydown', keys);
-            window.removeEventListener('scroll', outside, true);
-            window.removeEventListener('resize', close);
-        };
-    }, [point]);
-    return createPortal(
-        <div
-            ref={panel}
-            role="menu"
-            data-editor-shortcuts=""
-            className="region-menu"
-            aria-label="영역 작업"
-            onContextMenu={(event) => event.preventDefault()}
-            onClick={(event) => {
-                if (event.target.closest('button:enabled')) close();
-            }}
-        >
-            {children}
-        </div>,
-        document.body,
-    );
-}
-
 // 복사한 내용은 편집 중 메모리에만 보관한다.
 export default function useRegionMenu({
+    pasteBlock,
     grid,
     page,
     layout,
@@ -215,6 +166,7 @@ export default function useRegionMenu({
         close();
         if (action === 'undo') return undo?.();
         if (action === 'redo') return redo?.();
+        if (action === 'paste' && !clipboard && pasteBlock) return pasteBlock(point);
         if (action === 'paste') return paste(clipboard, point?.position);
         if ((point && !item) || !group.length || !allowed[action]) return;
         if (action === 'copy') copy(snapshot(group));
@@ -267,7 +219,10 @@ export default function useRegionMenu({
                     )}
                 </>
             )}
-            {button('붙여넣기', next && clipboard && (() => command('paste')), 'Ctrl+V')}
+            {(clipboard || !pasteBlock) &&
+                button('붙여넣기', next && clipboard && (() => command('paste')), 'Ctrl+V')}
+            {pasteBlock &&
+                button('전역 객체 붙여넣기', () => pasteBlock(point), clipboard ? null : 'Ctrl+V')}
             {!item && button('새 영역 추가', next && (() => add(point.position)))}
             {item && button('삭제', allowed.delete && (() => command('delete')), 'Del', true)}
             <hr />

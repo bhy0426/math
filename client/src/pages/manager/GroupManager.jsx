@@ -39,7 +39,7 @@ export default function GroupManager() {
     }
     return (
         <section>
-            <h3>그룹 생성·배정</h3>
+            <h3 data-piece="group-title">그룹 생성·배정</h3>
             <p role="status">{action.message || groups.error}</p>
             <Form
                 className="manage-row"

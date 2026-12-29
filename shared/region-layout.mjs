@@ -1,4 +1,8 @@
+import { validateLink } from './banner-layout.mjs';
+import { validatePhoto } from './banner-links.mjs';
 import { optionKeys, regionOptions } from './region-options.mjs';
+import { validateRegionParts } from './region-parts.mjs';
+import { validateListStyle } from './list-style.mjs';
 import { validateCanvasBoxes } from './page-canvas.mjs';
 
 export const regionLabelLimit = 30;
@@ -21,8 +25,11 @@ const regionKeys = {
     fixed: false,
     ratio: undefined,
     frame: undefined,
+    background: undefined,
+    activation: undefined,
     position: undefined,
     canvas: undefined,
+    listStyle: undefined,
 };
 const defaultKeys = { ...regionKeys, hidden: false };
 const customKeys = { ...regionKeys, boxes: undefined, source: undefined, data: undefined };
@@ -131,6 +138,22 @@ export function canReplaceContent(item) {
 }
 
 function validateRegionCanvas(item) {
+    if (item.canvas?.placement === 'overlay') {
+        if ((item.source ?? item.id) === 'banners')
+            throw new Error('배너는 기존 배너 편집기를 사용하세요.');
+        checkKeys(item.canvas, { placement: '', boxes: [], parts: {} }, '영역 내 상자');
+        const { placement, boxes } = item.canvas;
+        const parts = Object.hasOwn(item.canvas, 'parts')
+            ? validateRegionParts(item.canvas.parts)
+            : null;
+        const onlyParts =
+            parts && Object.keys(parts).length && Array.isArray(boxes) && !boxes.length;
+        return {
+            placement,
+            boxes: onlyParts ? [] : validateCanvasBoxes(boxes),
+            ...(parts && { parts }),
+        };
+    }
     checkKeys(item.canvas, { placement: '', boxes: [] }, '영역 내 상자');
     const { placement, boxes } = item.canvas;
     if (placement === 'replace') {
@@ -187,13 +210,50 @@ function regionHeight(item) {
     return fixed ? { height, fixed: true } : { height };
 }
 
+function validateBackground(value) {
+    checkKeys(value, { color: '', image: '', fit: '', x: 0, y: 0 }, '영역 배경');
+    const { color, image, fit } = value;
+    if (
+        color !== undefined &&
+        color !== 'transparent' &&
+        (typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color))
+    )
+        throw new Error('배경색을 확인하세요.');
+    if (image != null) validatePhoto(image);
+    if (fit !== undefined && (!image || !['cover', 'contain'].includes(fit)))
+        throw new Error('배경 사진 맞춤을 확인하세요.');
+    for (const key of ['x', 'y']) {
+        const n = value[key];
+        if (n !== undefined && (!image || !Number.isInteger(n) || n < 0 || n > 100))
+            throw new Error('배경 사진 위치를 확인하세요.');
+    }
+    if (color === undefined && image === undefined) throw new Error('배경 설정이 비어 있습니다.');
+    return { ...value };
+}
+
 function validateRegion(item, schema) {
     const content = regionContent(item, schema);
     const { id, width, frame } = item;
     if (!Number.isInteger(width) || width < minSectionWidth || width > 12)
         throw new Error(`영역 너비는 ${minSectionWidth}~12칸으로 설정하세요.`);
     const region = { id, width, ...regionHeight(item) };
+    if (Object.hasOwn(item, 'activation')) {
+        validateLink(item.activation);
+        const source = item.source ?? id;
+        if (
+            item.activation?.action &&
+            !(
+                Array.isArray(item.boxes ?? item.canvas?.boxes) &&
+                (item.boxes ?? item.canvas.boxes).some((b) => b?.slides?.length)
+            ) &&
+            !(source === 'banners' || (schema.slug === 'teacher-layout' && source === 'profile'))
+        )
+            throw new Error('이 영역에는 넘길 사진이 없습니다.');
+        if (item.activation) region.activation = { ...item.activation };
+    }
+    if (Object.hasOwn(item, 'background')) region.background = validateBackground(item.background);
     if (Object.hasOwn(item, 'canvas')) region.canvas = validateRegionCanvas(item);
+    if (Object.hasOwn(item, 'listStyle')) region.listStyle = validateListStyle(item, schema.slug);
     if (Object.hasOwn(item, 'label')) region.label = text(item.label, regionLabelLimit);
     if (Object.hasOwn(item, 'position')) region.position = validatePosition(item.position);
     if (Object.hasOwn(item, 'frame')) {

@@ -83,7 +83,11 @@ export default function NotificationsPage() {
             className="page--inbox"
             regions={{
                 compose: user.canManage && (
-                    <Link className="compose-link" to={managerTabPath(messageTab)}>
+                    <Link
+                        data-piece="compose"
+                        className="compose-link"
+                        to={managerTabPath(messageTab)}
+                    >
                         {messageTab.label}
                     </Link>
                 ),
@@ -164,12 +168,14 @@ function NotificationList({ compact = false, onOpen }) {
                 <button
                     type="button"
                     disabled={action.busy || !rows?.length}
+                    data-piece="read-all"
                     onClick={() => update('read-all')}
                 >
                     전체 읽기
                 </button>
                 <DeleteButton
                     disabled={action.busy || !rows?.length}
+                    piece="remove-read"
                     confirmLabel="삭제 확인"
                     onDelete={() => update('read', 'DELETE')}
                 >

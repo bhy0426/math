@@ -9,12 +9,8 @@ import './account.css';
 function SocialAccounts({ providers }) {
     return (
         <section>
-            <h3>소셜 계정 연결</h3>
-            {providers.some((provider) => provider.available) && (
-                <p className="account-note">
-                    연결한 계정은 비밀번호를 찾을 때 본인 인증에 사용할 수 있습니다.
-                </p>
-            )}
+            <h3 data-piece="social-title">소셜 계정 연결</h3>
+
             {providers
                 .filter((provider) => provider.available && provider.status?.linked)
                 .map((provider) => (
@@ -60,9 +56,11 @@ export default function ProfilePage() {
                     })
                 }
             >
-                <h3>회원 정보</h3>
+                <h3 data-piece="profile-title">회원 정보</h3>
                 <MemberFields values={user} />
-                <button className="btn btn-primary">변경 사항 저장</button>
+                <button data-piece="save-profile" className="btn btn-primary">
+                    변경 사항 저장
+                </button>
             </Form>
         </Page>
     );

@@ -22,7 +22,7 @@ describe('공지·Q&A 저장과 페이지 호환', function () {
         server = app.listen(0, '127.0.0.1');
         await once(server, 'listening');
         admin = client(() => 'http://127.0.0.1:' + server.address().port);
-        const login = await admin('POST', '/auth/login', {
+        const login = await admin('POST', '/auth/admin/login', {
             email: 'admin@mathsite.local',
             password: process.env.TEST_PASSWORD,
         });

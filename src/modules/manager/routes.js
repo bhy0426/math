@@ -33,7 +33,12 @@ router.put('/social-keys/:provider', async (req, res) =>
 router.patch('/member-fields', async (req, res) =>
     res.json(await settings.editFields(req.body, req.user.id)),
 );
-router.get('/users', async (req, res) => res.json(await service.listUsers(req.query)));
+router.get('/users', async (req, res) =>
+    res.set('Cache-Control', 'no-store').json(await service.listUsers(req.query)),
+);
+router.put('/users/:userId/note', async (req, res) =>
+    res.set('Cache-Control', 'no-store').json(await service.saveNote(req.params.userId, req.body)),
+);
 router.get('/users/:userId', async (req, res) =>
     res.json({ user: await service.getUser(req.params.userId) }),
 );

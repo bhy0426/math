@@ -22,13 +22,13 @@ const app = require('../src/app');
 let server, base, admin, student, viewer, fixture;
 let adminId, studentId, viewerId, courseId, firstLecture, secondLecture;
 
-const { client: httpClient } = require('./http-client');
+const { client: httpClient, loginPath } = require('./http-client');
 function client() {
     return httpClient(() => base);
 }
 
 async function login(request, address, password = process.env.TEST_PASSWORD) {
-    const result = await request('POST', '/auth/login', { email: address, password });
+    const result = await request('POST', loginPath(address), { email: address, password });
     assert.equal(result.status, 200, result.json?.message);
     return result.json.user;
 }

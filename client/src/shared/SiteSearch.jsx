@@ -52,7 +52,7 @@ function suggestionRows(term, links, data) {
     return rows;
 }
 
-export default function SiteSearch({ initialTerm }) {
+export default function SiteSearch({ initialTerm, preview: inEditor = false }) {
     const navigate = useNavigate();
     const { loading } = useAuth();
     const listId = useId();
@@ -114,6 +114,8 @@ export default function SiteSearch({ initialTerm }) {
     return (
         <form
             className="site-search"
+            data-piece="search"
+            inert={inEditor}
             role="search"
             onSubmit={submit}
             onBlur={(event) => {

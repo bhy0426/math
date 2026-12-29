@@ -1,9 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { canReplaceContent } from '../../../../shared/region-layout.mjs';
+import { handles, splitChanges } from '../canvas-editor/region-parts.mjs';
 import { useLayoutConfig } from './useLayoutState';
+import LinkFields from '../canvas-editor/LinkFields';
+import { InteractionOptions } from './RegionInteraction';
+import { GalleryActions } from '../canvas-editor/GalleryActions';
+import { useContext } from 'react';
 import CanvasStudio from '../canvas-editor/CanvasStudio';
 import { listenEditorSave } from '../editor-keys.mjs';
 import { FrameOptions } from './RegionTools';
+import RegionBackground from './RegionBackground';
+import ListStyleTools from './ListStyleTools';
 import { replaceRegion } from './regions.mjs';
 import useEditingGuard from '../page-editor/useEditingGuard';
 import './region-editor.css';
@@ -13,7 +20,7 @@ export default function RegionEditor({
     renderStudio,
     renderOptions,
     previewNote,
-    preset,
+    native,
     originalLabel,
     onOriginal,
     item,
@@ -36,8 +43,13 @@ export default function RegionEditor({
     const busy = saving || uploading;
     const empty = item.boxes?.length === 0;
     const source = item.source ?? item.id;
-    const canvas = item.canvas ?? preset;
-    const seeded = !item.canvas && Boolean(preset?.boxes.length);
+    const [place, setPlace] = useState('overlay');
+    const canvas = native && (item.canvas ?? { boxes: [], placement: place });
+    const overlay = canvas?.placement === 'overlay';
+    const boxes = overlay
+        ? [...handles(native.bases, canvas.parts), ...canvas.boxes]
+        : (item.boxes ?? canvas?.boxes);
+    const customized = !!canvas?.parts;
     const list = source === 'courses' || source === 'boards';
     const replaceLabel = list
         ? '목록 제목 대신'
@@ -51,11 +63,58 @@ export default function RegionEditor({
         onChange(replaceRegion(sections, next, defaultLayout));
     }
 
+    const gallery = useContext(GalleryActions);
+    function updateArea(key, value) {
+        const next = { ...item };
+        if (value) next[key] = value;
+        else delete next[key];
+        changeRegion(next);
+    }
+    const areaTools = (
+        <div className="box-link-panel area-click-tools">
+            <strong>영역 전체</strong>
+            <LinkFields
+                area
+                item={item.activation}
+                update={(value) => updateArea('activation', value)}
+            />
+            <InteractionOptions
+                value={item.interaction}
+                change={(value) => updateArea('interaction', value)}
+            />
+        </div>
+    );
     // 빈 캔버스는 문서에 넣지 않는다. 상자를 모두 지우면 원래 화면을 다시 사용한다.
-    function setCanvas(boxes, placement = canvas.placement) {
+    function setCanvas(boxes, placement = canvas.placement, parts = canvas.parts, history) {
+        setPlace(placement);
         const { canvas: previous, ...base } = item;
-        const next = boxes.length ? { ...base, canvas: { placement, boxes } } : base;
-        onChange(replaceRegion(sections, next, defaultLayout), { placement, boxes: [] });
+        const modified = parts && Object.keys(parts).length;
+        if (history) {
+            if (history.paper) base.background = history.paper;
+            else delete base.background;
+        } else if (boxes.some((b) => b.layer)) delete base.background;
+        if (base.activation?.action && source !== 'profile' && !boxes.some((b) => b.slides))
+            delete base.activation;
+        changeRegion(
+            boxes.length || modified
+                ? { ...base, canvas: { boxes, placement, ...(modified && { parts }) } }
+                : base,
+        );
+    }
+    function changeBoxes(next, history) {
+        if (!canvas) {
+            const updated = { ...item, boxes: next };
+            if (history) {
+                if (history.paper) updated.background = history.paper;
+                else delete updated.background;
+            } else if (next.some((b) => b.layer)) delete updated.background;
+            if (updated.activation?.action && !next.some((b) => b.slides))
+                delete updated.activation;
+            return changeRegion(updated);
+        }
+        if (!overlay) return setCanvas(next, canvas.placement, canvas.parts, history);
+        const { boxes, parts } = splitChanges(native.bases, next, canvas.parts);
+        setCanvas(boxes, 'overlay', parts, history);
     }
     function startPreview() {
         try {
@@ -98,18 +157,36 @@ export default function RegionEditor({
 
     return (
         <>
-            {(item.boxes || canvas) && (
+            {boxes && (!native || native.target) && (
                 <CanvasStudio
+                    key={canvas?.placement}
+                    boxes={boxes}
+                    overlay={overlay}
+                    areaTools={areaTools}
+                    paper={item.background}
+                    surface={native?.target?.parentElement}
+                    backgroundTools={
+                        <RegionBackground
+                            value={item.background}
+                            surface={native?.target?.parentElement}
+                            setUploading={setUploading}
+                            onChange={(background) => {
+                                const next = { ...item };
+                                if (background) next.background = background;
+                                else delete next.background;
+                                changeRegion(next);
+                            }}
+                        />
+                    }
+                    onInspect={native?.setInspect}
+                    target={native?.target}
                     title={canvas ? label : undefined}
-                    boxes={item.boxes ?? canvas.boxes}
                     busy={busy}
                     setUploading={setUploading}
-                    onChange={(boxes) =>
-                        canvas ? setCanvas(boxes) : changeRegion({ ...item, boxes })
-                    }
+                    onChange={changeBoxes}
                 />
             )}
-            {renderStudio?.({ busy, setUploading })}
+            {renderStudio?.({ busy, setUploading, areaTools })}
             <form className="section-editor" aria-label={label + ' 수정'} onSubmit={save}>
                 <fieldset disabled={busy}>
                     <div className="editor-caption">
@@ -129,12 +206,24 @@ export default function RegionEditor({
                     </div>
                     {canvas && (
                         <div className="region-canvas-settings">
+                            {source === 'profile' && (
+                                <>
+                                    <button type="button" onClick={() => gallery.run('previous')}>
+                                        이전 사진 보기
+                                    </button>
+                                    <button type="button" onClick={() => gallery.run('next')}>
+                                        다음 사진 보기
+                                    </button>
+                                </>
+                            )}
                             <label>
                                 상자 배치
                                 <select
                                     value={canvas.placement}
+                                    disabled={customized}
                                     onChange={(e) => setCanvas(canvas.boxes, e.target.value)}
                                 >
+                                    <option value="overlay">현재 화면 위</option>
                                     {canReplaceContent(item) && (
                                         <option value="replace">{replaceLabel}</option>
                                     )}
@@ -144,25 +233,19 @@ export default function RegionEditor({
                                     <option value="right">기존 내용 오른쪽</option>
                                 </select>
                             </label>
-                            {seeded && (
-                                <button type="button" onClick={() => setCanvas(canvas.boxes)}>
-                                    원본을 상자로 적용
-                                </button>
-                            )}
-                            {!!canvas.boxes.length && (
+                            {item.canvas && (
                                 <button
                                     type="button"
                                     onClick={() => {
                                         if (
-                                            seeded ||
                                             window.confirm(
-                                                '이 영역의 상자를 모두 비우고 기존 내용을 표시할까요? 저장 전에는 취소할 수 있습니다.',
+                                                '이 영역의 상자와 서식 변경을 지우고 원래 내용을 표시할까요? 저장 전에는 취소할 수 있습니다.',
                                             )
                                         )
-                                            setCanvas([], 'above');
+                                            setCanvas([], 'overlay', null);
                                     }}
                                 >
-                                    {seeded ? '빈 상자로 시작' : '기존 내용 복원'}
+                                    기존 내용 복원
                                 </button>
                             )}
                             {originalLabel && (
@@ -180,19 +263,14 @@ export default function RegionEditor({
                                 </button>
                             )}
                             <span>
-                                {seeded
-                                    ? source === 'profile'
-                                        ? '사진 넘기기는 유지됩니다. 사진은 강사 정보 편집에서 변경하세요.'
-                                        : '상자를 수정하거나 적용한 뒤 저장하세요. 원본은 보관됩니다.'
-                                    : canvas.placement === 'replace'
-                                      ? list
-                                          ? '실제 목록과 링크는 유지됩니다.'
-                                          : '기존 내용은 보관되며 복원할 수 있습니다.'
-                                      : '미리보기에서 기존 내용과 함께 확인하세요.'}
+                                {overlay
+                                    ? '기존 요소를 선택해 편집하거나 글과 사진을 추가하세요. 입력 양식과 실시간 목록은 유지됩니다.'
+                                    : '미리보기에서 기존 내용과 함께 확인하세요.'}
                             </span>
                         </div>
                     )}
                     <FrameOptions item={item} change={changeRegion} />
+                    <ListStyleTools item={item} change={changeRegion} />
                     {canvas && renderOptions ? (
                         <details className="region-source-options">
                             <summary>{list ? '목록 제목·표시 개수' : '기존 바로가기 설정'}</summary>
@@ -210,7 +288,8 @@ export default function RegionEditor({
                     )}
                     {empty && (
                         <p role="status">
-                            글이나 사진을 하나 이상 추가하면 미리 보고 저장할 수 있습니다.
+                            빈 프레임은 보관함에 비공개로 저장할 수 있습니다. 공개하려면 객체를
+                            추가하세요.
                         </p>
                     )}
                     {error && <p role="alert">{error}</p>}

@@ -25,7 +25,7 @@ Object.assign(process.env, initial);
 const replacement = { clientId: randomUUID(), clientSecret: randomUUID() };
 const { sequelize, User, SocialAccount, ManagementPolicy } = require('../src/models');
 const { resetData } = require('./reset-data');
-const { client } = require('./http-client');
+const { client, loginPath } = require('./http-client');
 const { socialConfig } = require('../src/modules/auth/social.config');
 const { envStore } = require('../src/modules/auth/social-env');
 const { sealRequest } = require('../shared/key-envelope.mjs');
@@ -44,9 +44,12 @@ function assertHidden(value) {
         assert.ok(!encoded.includes(key), '응답 또는 암호화 요청에 평문이 들어 있습니다.');
 }
 
-async function login(identifier) {
+async function login(identifier, promoted = false) {
     const request = browser();
-    const response = await request('POST', '/auth/login', { identifier, password });
+    const response = await request('POST', loginPath(identifier, promoted), {
+        identifier,
+        password,
+    });
     assert.equal(response.status, 200);
     assertHidden(response.json);
     return request;
@@ -144,7 +147,7 @@ describe('마스터의 소셜 로그인 키 관리', () => {
         }
         const admin = await User.findOne({ where: { username: 'admin' } });
         await User.update({ role_id: admin.role_id }, { where: { username: 'viewer' } });
-        const manager = await login('viewer');
+        const manager = await login('viewer', true);
         const fields = await manager('GET', fieldsUrl);
         assert.equal(fields.status, 200);
         assert.ok(!fields.json.keyAccess);
@@ -167,7 +170,7 @@ describe('마스터의 소셜 로그인 키 관리', () => {
     it('다른 관리자는 마스터의 아이디와 닉네임을 바꿀 수 없고 본인은 수정할 수 있다', async () => {
         const admin = await User.findOne({ where: { username: 'admin' } });
         await User.update({ role_id: admin.role_id }, { where: { username: 'viewer' } });
-        const manager = await login('viewer');
+        const manager = await login('viewer', true);
         const url = '/manager/users/' + admin.id;
         const patch = { username: 'changed_admin', nickname: '새 원장' };
         assert.equal((await manager('PATCH', url, patch)).status, 403);

@@ -1,3 +1,5 @@
+import { validateObjectRules } from './object-rules.mjs';
+import { validateObjectDesign } from './object-design.mjs';
 import { bannerDestination, teacherLink, validatePhoto } from './banner-links.mjs';
 
 // 편집기와 서버 모두 원본 배너 픽셀을 기준으로 위치와 크기를 계산한다.
@@ -37,8 +39,30 @@ const textFields = [
     'color',
     'highlight',
 ];
-const imageKeys = new Set([...imageFields, 'rotation', 'link', 'fit']);
-const textKeys = new Set([...textFields, ...Object.keys(appearanceDefaults), 'link']);
+const imageKeys = new Set([
+    ...imageFields,
+    'layer',
+    'slides',
+    'rotation',
+    'link',
+    'fit',
+    'design',
+    'touchSize',
+    'objectId',
+    'rules',
+    'startHidden',
+]);
+const textKeys = new Set([
+    ...textFields,
+    'mobileSize',
+    ...Object.keys(appearanceDefaults),
+    'link',
+    'design',
+    'touchSize',
+    'objectId',
+    'rules',
+    'startHidden',
+]);
 
 function isColor(value) {
     return typeof value === 'string' && /^#[a-f\d]{6}$/i.test(value);
@@ -120,7 +144,7 @@ function visibleBox(box) {
     return box.x >= left && box.x <= right && box.y >= top && box.y <= bottom;
 }
 
-function validateAppearance(box) {
+export function validateAppearance(box) {
     // 기존 저장본은 선택 속성을 채워 넣지 않고 검사할 때만 기본값을 사용한다.
     const { rotation, borderStyle, borderWidth, borderColor, fillOpacity } = {
         ...appearanceDefaults,
@@ -140,9 +164,18 @@ function validateAppearance(box) {
         throw new Error('채우기 불투명도는 0~100의 정수로 입력하세요.');
 }
 
-function validateLink(link) {
+export function validateLink(link) {
     // link 생략은 배너 링크 상속, null은 해당 상자에서만 이동 안 함.
     if (link === null) return;
+    if (
+        link &&
+        typeof link === 'object' &&
+        !Array.isArray(link) &&
+        Object.keys(link).length === 1 &&
+        Object.hasOwn(link, 'action') &&
+        ['previous', 'next', 'group-previous', 'group-next'].includes(link.action)
+    )
+        return;
     if (
         !link ||
         typeof link !== 'object' ||
@@ -160,12 +193,16 @@ export const shortcutImages = {
     '/info': 'shortcut-school',
     [teacherLink.to]: 'shortcut-teacher',
     '/courses': 'shortcut-play',
-    '/info#qna': 'shortcut-question',
+    '/info/qna': 'shortcut-question',
     '/boards': 'shortcut-news',
 };
 
 const presetImages = new Set([
     'textbooks',
+    'cover-book',
+    'cover-note',
+    'ding-book',
+    'ding-note',
     'questions',
     'abacus',
     'angles',
@@ -189,6 +226,7 @@ const presetImages = new Set([
     'learnfraction',
     'learnpythagoras',
     'lecturer',
+    'letters',
     'mentor',
     'mesh',
     'mic',
@@ -219,6 +257,12 @@ export function panelColor(image) {
     return typeof image === 'string' && /^solid:#[a-f0-9]{6}$/i.test(image) ? image.slice(6) : null;
 }
 
+export function isBannerAsset(image) {
+    return (
+        ['ding-book', 'ding-note', 'cover-book', 'cover-note'].includes(image) ||
+        !!panelColor(image)
+    );
+}
 export function isPresetImage(image) {
     return presetImages.has(image) || !!panelColor(image);
 }
@@ -228,10 +272,14 @@ export function imageFit({ image, fit }) {
     return fit ?? (isPresetImage(image) ? 'cover' : 'contain');
 }
 
-function validateImageBox({ image, alt, fit }, allowPreset) {
-    if (!allowPreset || !isPresetImage(image)) validatePhoto(image);
+// 상자에는 필수 항목이 있고 기존 화면의 요소에는 수정한 항목만 있다.
+export function validateImageBox(box, allowPreset) {
+    const { image, alt, fit } = box;
+    if (Object.hasOwn(box, 'image') && (!allowPreset || !isPresetImage(image)))
+        validatePhoto(image);
     if (fit !== undefined && fit !== 'contain' && fit !== 'cover')
         throw new Error('사진 표시 방식은 전체 보기 또는 채우기를 선택하세요.');
+    if (!Object.hasOwn(box, 'alt')) return;
     if (
         typeof alt !== 'string' ||
         !alt.trim() ||
@@ -241,34 +289,47 @@ function validateImageBox({ image, alt, fit }, allowPreset) {
         throw new Error('사진 설명은 1~80자의 한 줄 문구로 입력하세요.');
 }
 
+export function validateBoxText(text, limit = maxTextLength) {
+    if (
+        typeof text !== 'string' ||
+        !text.trim() ||
+        text.length > limit ||
+        /[<>\u0000-\u0009\u000b\u000c\u000e-\u001f\u007f-\u009f]/.test(text)
+    )
+        throw new Error('글 상자의 문구와 길이를 확인하세요.');
+}
+
 function validateTextBox(box, button) {
-    const { kind, text, size } = box;
+    const { kind, text } = box;
     if (kind === 'button' && button === undefined)
         throw new Error('자유 배치 영역에는 글과 사진만 넣을 수 있습니다.');
     if (kind !== 'text' && kind !== 'button')
         throw new Error('글·사진·버튼 상자만 사용할 수 있습니다.');
-    if (
-        typeof text !== 'string' ||
-        !text.trim() ||
-        text.length > maxTextLength ||
-        /[<>\u0000-\u0009\u000b\u000c\u000e-\u001f\u007f-\u009f]/.test(text)
-    )
-        throw new Error('글 상자의 문구와 길이를 확인하세요.');
+    validateBoxText(text);
     if (
         kind === 'button' &&
         (text !== button || text.length > maxButtonLength || /[\r\n\u2028\u2029]/.test(text))
     )
         throw new Error('버튼 상자에는 기존 버튼과 같은 한 줄 문구를 입력하세요.');
+    validateTextStyle(box);
+}
 
+export function validateTextStyle(box) {
     if (
-        !['sans', 'serif', 'mono'].includes(box.font) ||
-        !Number.isInteger(size) ||
-        size < minSize ||
-        size > maxSize ||
-        ![box.bold, box.italic, box.underline].every((value) => typeof value === 'boolean') ||
-        !['left', 'center', 'right'].includes(box.align) ||
-        !isColor(box.color) ||
-        (box.highlight !== 'transparent' && !isColor(box.highlight))
+        box.mobileSize !== undefined &&
+        (!Number.isInteger(box.mobileSize) || box.mobileSize < 10 || box.mobileSize > 40)
+    )
+        throw new Error('모바일 글자 크기는 10~40px입니다.');
+    const { size } = box;
+    if (
+        ('font' in box && !['sans', 'serif', 'mono'].includes(box.font)) ||
+        ('size' in box && (!Number.isInteger(size) || size < minSize || size > maxSize)) ||
+        ['bold', 'italic', 'underline'].some(
+            (key) => key in box && typeof box[key] !== 'boolean',
+        ) ||
+        ('align' in box && !['left', 'center', 'right'].includes(box.align)) ||
+        ('color' in box && !isColor(box.color)) ||
+        ('highlight' in box && box.highlight !== 'transparent' && !isColor(box.highlight))
     )
         throw new Error('상자의 글꼴, 정렬, 색상 설정을 확인하세요.');
 }
@@ -287,7 +348,14 @@ function validateBox(box, button) {
         throw new Error('상자 설정 항목을 확인하세요.');
 
     const { x, y, width, height } = box;
+    validateObjectRules(box);
+    if (
+        box.touchSize !== undefined &&
+        (!Number.isInteger(box.touchSize) || box.touchSize < 44 || box.touchSize > 64)
+    )
+        throw new Error('모바일 터치 높이는 44~64px입니다.');
     validateAppearance(box);
+    validateObjectDesign(box);
     if (
         ![x, y, width, height].every(Number.isInteger) ||
         width < minWidth ||
@@ -298,8 +366,31 @@ function validateBox(box, button) {
     )
         throw new Error('상자 크기는 작업 영역의 두 배까지이며, 일부가 영역 안에 보여야 합니다.');
     if (Object.hasOwn(box, 'link')) validateLink(box.link);
-    if (isImage) validateImageBox(box, button === undefined);
-    else validateTextBox(box, button);
+    if (isImage) {
+        if (box.layer !== undefined && box.layer !== 'background')
+            throw new Error('배경 객체 설정을 확인하세요.');
+        validateImageBox(box, button === undefined || !!box.layer || isBannerAsset(box.image));
+        if (box.slides !== undefined) {
+            if (
+                !Array.isArray(box.slides) ||
+                !box.slides.length ||
+                box.slides.length > 11 ||
+                panelColor(box.image)
+            )
+                throw new Error('사진 묶음은 2~12장이어야 합니다.');
+            for (const slide of box.slides) {
+                if (
+                    !slide ||
+                    Object.keys(slide).length !== 2 ||
+                    !Object.hasOwn(slide, 'image') ||
+                    !Object.hasOwn(slide, 'alt') ||
+                    panelColor(slide.image)
+                )
+                    throw new Error('추가 사진 설정을 확인하세요.');
+                validateImageBox(slide, true);
+            }
+        }
+    } else validateTextBox(box, button);
     return { ...box };
 }
 
@@ -307,7 +398,18 @@ function validateBox(box, button) {
 export function validateBoxList(boxes, button) {
     if (!Array.isArray(boxes) || boxes.length < 1 || boxes.length > maxBoxes)
         throw new Error(`상자는 1~${maxBoxes}개까지 사용할 수 있습니다.`);
-    return Array.from(boxes, (box) => validateBox(box, button));
+    const checked = Array.from(boxes, (box) => validateBox(box, button));
+    const required = checked.find((b) => b.kind === 'button');
+    if (
+        required &&
+        (required.startHidden ||
+            (required.objectId &&
+                checked.some((b) => b.rules?.some((r) => r.target === required.objectId))))
+    )
+        throw new Error('필수 버튼은 숨길 수 없습니다.');
+    const ids = checked.map((b) => b.objectId).filter(Boolean);
+    if (new Set(ids).size !== ids.length) throw new Error('중복된 객체 식별자입니다.');
+    return checked;
 }
 
 export function validateBoxes(boxes, button) {

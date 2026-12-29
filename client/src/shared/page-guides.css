@@ -48,7 +48,7 @@
 }
 [data-page='courses'] > .page-intro[data-default] {
     background:
-        linear-gradient(90deg, #fff3e7 48%, transparent 72%),
+        linear-gradient(90deg, var(--region-color, #fff3e7) 48%, transparent 72%),
         #fff3e7 url('../assets/site/ding-book.svg') 75% center / cover;
     padding: clamp(24px, 3.5vw, 48px) 43% clamp(24px, 3.5vw, 48px) 5%;
 }
@@ -72,13 +72,26 @@
     margin-top: 14px;
 }
 :is([data-page='boards'], [data-page='inbox']) > .page-intro:not(.edit-region) > .page-heading {
-    padding-bottom: 2px;
-    padding-top: 20px;
-    background-image: none;
+    margin: 0;
+    padding: 20px 5% 2px clamp(94px, 13%, 134px);
 }
 :is([data-page='boards'], [data-page='inbox']) > .page-intro[data-default] {
-    background: var(--heading-paper) var(--heading-art) no-repeat 4% center / clamp(54px, 8%, 80px)
-        auto;
+    position: relative;
+    background-color: var(--heading-paper);
+}
+.guide-art {
+    position: absolute;
+    top: 50%;
+    left: 4%;
+    transform: translate(-4%, -50%);
+    width: clamp(54px, 8%, 80px);
+    height: auto;
+    object-fit: contain;
+}
+.academy-qna .guide-art {
+    left: 6%;
+    transform: translate(-6%, -50%);
+    width: 8%;
 }
 :is([data-page='boards'], [data-page='inbox']) > .page-intro[data-default] > .page-body {
     padding: 0 5% 20px clamp(94px, 13%, 134px);
@@ -117,21 +130,95 @@
     [data-page='courses'] > .page-intro[data-default] {
         padding: 26px 6% 120px;
         background:
-            linear-gradient(#fff3e7 53%, #fff3e7d1 63%, transparent 82%),
+            linear-gradient(
+                var(--region-color, #fff3e7) 53%,
+                color-mix(in srgb, var(--region-color, #fff3e7) 82%, transparent) 63%,
+                transparent 82%
+            ),
             #fff3e7 url('../assets/site/ding-book.svg') 88% bottom / auto 55% no-repeat;
     }
     .academy-qna > [data-page='qna'] {
         flex: auto;
         width: 100%;
     }
-    :is([data-page='boards'], [data-page='inbox']) > .page-intro[data-default] {
-        background-position: calc(100% - 18px) 16px;
-        background-size: 46px auto;
+    .guide-art {
+        inset: 14px auto auto 12px;
+        width: 40px;
+        transform: none;
+    }
+    .academy-qna .guide-art {
+        inset: 16px 18px auto auto;
+        width: 46px;
+        transform: none;
     }
     :is([data-page='boards'], [data-page='inbox']) > .page-intro[data-default] > .page-heading {
-        padding: 18px 70px 6px 6%;
+        padding: 16px 14px 6px 60px;
     }
     :is([data-page='boards'], [data-page='inbox']) > .page-intro[data-default] > .page-body {
         padding: 0 6% 18px;
     }
+}
+
+.help-tip {
+    display: inline-flex;
+    vertical-align: middle;
+    margin-inline-start: 7px;
+    letter-spacing: normal;
+}
+.page-heading:has(> .help-tip) {
+    column-gap: 0;
+}
+.page-heading > .help-tip {
+    margin-inline-end: auto;
+}
+.help-tip > button {
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    width: 22px;
+    height: 22px;
+    min-height: 0;
+    border-radius: 50%;
+    border: 1px solid #aaa59e;
+    background: white;
+    color: #5b544d;
+    font:
+        650 14px/1 Arial,
+        sans-serif;
+    padding: 0;
+    cursor: pointer;
+}
+.help-tip > button:is(:hover, :focus-visible),
+.help-tip:has(:popover-open) > button {
+    color: var(--accent-dark);
+    border-color: currentColor;
+}
+.help-tip > [popover] {
+    position: fixed;
+    inset: auto;
+    width: min(268px, calc(100vw - 24px));
+    max-height: min(220px, 70dvh);
+    margin: 0;
+    background: #fff;
+    color: var(--ink);
+    border: 1px solid var(--line);
+    padding: 12px 14px;
+    box-shadow: 0 4px 18px #3224151c;
+    font:
+        450 14px/1.6 Pretendard,
+        sans-serif;
+    text-align: left;
+    white-space: normal;
+    word-break: keep-all;
+}
+.help-tip [popover] a {
+    display: block;
+    margin-top: 6px;
+    color: var(--accent-dark);
+    font-weight: 650;
+}
+:is([data-page='boards'], [data-page='inbox'])
+    > .page-intro[data-default]:not(:has(.page-body))
+    .page-heading {
+    padding-bottom: 20px;
 }

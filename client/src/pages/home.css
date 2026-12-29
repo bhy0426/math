@@ -531,7 +531,7 @@ a.banner-link:hover .banner-copy[data-image^='ding-'] .banner-button {
 .home-grid:not(.free-grid) .home-region[data-region='banners'] + [data-region='shortcuts'] {
     margin-top: 14px;
 }
-.home-region:not(.opened) .region-body.home {
+.home-region .region-body.home {
     container-type: inline-size;
 }
 @container (max-width: 700px) {

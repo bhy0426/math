@@ -1,0 +1,184 @@
+.global-bar {
+    margin-block: 16px 8px;
+    padding: 10px 14px;
+    background: #202532;
+    color: #f7f9ff;
+    border-left: 4px solid #ffcf58;
+    font-weight: 500;
+    line-height: 1.45;
+    font-family: inherit;
+    font-size: 13px;
+}
+.global-bar > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+}
+.global-bar > div + div {
+    border-top: 1px solid #485064;
+    margin-top: 9px;
+    padding-top: 9px;
+}
+.global-bar strong {
+    color: #ffcf58;
+    font-size: 15px;
+    margin-right: 8px;
+}
+.global-space {
+    flex: 1;
+}
+.global-bar :is(button, select) {
+    font: inherit;
+    font-weight: 600;
+    height: 32px;
+    border-radius: 3px;
+    border: 1px solid #677186;
+    padding: 0 10px;
+    color: inherit;
+    background: #292f3c;
+    white-space: nowrap;
+    max-width: 100%;
+}
+.global-bar select {
+    color: #202532;
+    background: white;
+    max-width: min(188px, 100%);
+}
+.global-bar button:not(:disabled):hover {
+    border-color: #ffcf58;
+}
+.global-bar button:disabled {
+    opacity: 0.48;
+}
+.global-bar button.primary,
+.global-bar [aria-pressed='true'] {
+    background: #ffcf58;
+    border-color: #ffcf58;
+    color: #202532;
+}
+.global-bar small {
+    font-size: 12px;
+    color: #dce5f6;
+    margin-left: 6px;
+}
+.global-bar [role='status'] {
+    display: block;
+    margin-top: 8px;
+}
+.global-page-tools:empty {
+    display: none;
+}
+.global-plane {
+    position: relative;
+}
+.global-plane:has(> [data-floating]),
+.global-plane[data-global-edit] {
+    display: flow-root;
+}
+.global-plane [data-floating] {
+    margin: 0;
+    position: absolute;
+    z-index: 12;
+}
+.global-plane [data-floating] > .shared-content {
+    height: 100%;
+    overflow: auto;
+}
+.global-plane .shared-canvas[data-floating] .canvas-frame {
+    height: 100%;
+    width: 100%;
+    aspect-ratio: auto;
+}
+.global-plane[data-global-edit] .is-repeat-menu:not([data-floating]) {
+    position: relative;
+}
+.global-plane[data-global-edit] .shared-canvas {
+    overflow: visible;
+}
+.global-plane[data-global-edit] :is(.is-repeat-menu, .shared-canvas):has(> .global-grip) {
+    z-index: 35;
+}
+.global-grip {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    outline: 1px dashed #236cbe;
+    cursor: move;
+    touch-action: none;
+    user-select: none;
+}
+.global-grip[aria-pressed='true'],
+.global-grip:hover {
+    outline: 2px solid #196bc8;
+}
+.global-outline,
+.global-grip > span,
+.global-outline > span {
+    pointer-events: none;
+}
+.global-grip > span,
+.global-outline > span {
+    position: absolute;
+    top: 4px;
+    left: 5px;
+    background: #135cae;
+    color: white;
+    font-size: 12px;
+    padding: 3px 8px;
+    line-height: 18px;
+    white-space: nowrap;
+    max-width: 90%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.global-grip > i {
+    position: absolute;
+    display: block;
+}
+.global-grip > i:is([data-edge='n'], [data-edge='s']) {
+    left: 6px;
+    right: 6px;
+    height: 12px;
+}
+.global-grip > i:is([data-edge='e'], [data-edge='w']) {
+    top: 6px;
+    bottom: 6px;
+    width: 12px;
+}
+.global-grip > [data-edge*='n'] {
+    top: -6px;
+}
+.global-grip > [data-edge*='s'] {
+    bottom: -6px;
+}
+.global-grip > [data-edge*='w'] {
+    left: -6px;
+}
+.global-grip > [data-edge*='e'] {
+    right: -6px;
+}
+.global-grip > i:is([data-edge='ne'], [data-edge='nw'], [data-edge='se'], [data-edge='sw']) {
+    width: 12px;
+    height: 12px;
+    background: white;
+    border: 2px solid #196bc8;
+}
+.global-outline {
+    position: absolute;
+    outline: 2px solid #196bc8;
+    background: #196bc82b;
+    z-index: 100;
+}
+
+@media (max-width: 680px) {
+    .global-bar > div {
+        gap: 4px;
+    }
+    .global-space {
+        display: none;
+    }
+    .global-bar small {
+        margin-left: 0;
+    }
+}

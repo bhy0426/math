@@ -26,23 +26,28 @@ async function publicConfiguration() {
         return {
             fields,
             providers: publicProviders(settings.providers),
-            passwordLoginEnabled:
-                fields.some((field) => field.key === 'username') || settings.legacyEmail,
+            // 일반 회원 화면의 비밀번호 입력창은 아이디 스위치를 따른다.
+            passwordLoginEnabled: fields.some((field) => field.key === 'username'),
         };
     });
 }
 
-async function passwordIdentifierEnabled(key, options) {
-    if (key === 'email') return legacyEmailLoginEnabled(options);
-    return (await listFields(options)).some((field) => field.key === 'username' && field.enabled);
+async function passwordIdentifierEnabled(key, admin, options) {
+    // 아이디 스위치를 끄면 일반 회원은 이메일로도 비밀번호 로그인을 할 수 없다.
+    // 관리자 전용 로그인은 이 스위치를 따르지 않는다.
+    if (!admin) {
+        const fields = await listFields(options);
+        if (!fields.some((field) => field.key === 'username' && field.enabled)) return false;
+    }
+    return key === 'username' || legacyEmailLoginEnabled(options);
 }
 
-async function login(req, body) {
+async function login(req, body, admin = false) {
     const value = body.identifier ?? body.email;
     const identifier = typeof value === 'string' ? value.trim().toLowerCase() : '';
     const key = identifier.includes('@') ? 'email' : 'username';
     if (!identifier || identifier.length > (key === 'email' ? 254 : 40)) fail(401, invalidLogin);
-    if (!(await passwordIdentifierEnabled(key))) fail(401, invalidLogin);
+    if (!(await passwordIdentifierEnabled(key, admin))) fail(401, invalidLogin);
     const account = await User.findOne({
         where: { [key]: identifier },
     });
@@ -56,6 +61,7 @@ async function login(req, body) {
             key,
             identifier,
             password: body.password,
+            admin,
         });
         await finish(true);
         return result;
@@ -65,7 +71,7 @@ async function login(req, body) {
     }
 }
 
-async function authenticate(req, account, { key, identifier, password }) {
+async function authenticate(req, account, { key, identifier, password, admin }) {
     if (
         !account ||
         account.password_login_enabled === false ||
@@ -78,8 +84,8 @@ async function authenticate(req, account, { key, identifier, password }) {
         : account.password_hash;
     await sequelize.transaction(async (transaction) => {
         const options = { transaction, lock: transaction.LOCK.UPDATE };
-        if (!(await passwordIdentifierEnabled(key, options))) fail(401, invalidLogin);
-        const current = await User.findByPk(account.id, options);
+        if (!(await passwordIdentifierEnabled(key, admin, options))) fail(401, invalidLogin);
+        const current = await findUser(account.id, options);
         if (
             !current ||
             current.password_hash !== account.password_hash ||
@@ -87,6 +93,7 @@ async function authenticate(req, account, { key, identifier, password }) {
             current[key] !== identifier
         )
             fail(401, '계정 정보가 변경되었습니다. 다시 로그인하세요.');
+        if (Boolean(current.roleRecord.can_manage) !== admin) fail(401, invalidLogin);
         if (current.status !== 'active') fail(403, '관리자 승인이 필요하거나 정지된 계정입니다.');
         await current.update(
             { password_hash: passwordHash, password_login_enabled: true },
@@ -95,7 +102,7 @@ async function authenticate(req, account, { key, identifier, password }) {
     });
     return {
         message: '로그인 완료',
-        user: await loginSession(req, account.id, account.session_version),
+        user: await loginSession(req, account.id, account.session_version, admin),
     };
 }
 

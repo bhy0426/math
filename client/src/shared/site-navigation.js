@@ -1,3 +1,4 @@
+import { adminLoginPage } from '../../../shared/login-paths.mjs';
 import { teacherLink } from '../../../shared/banner-links.mjs';
 
 export const siteName = '띵수학 정다움 연구실';
@@ -16,7 +17,7 @@ export function loginHref(q) {
 export const introLinks = [
     { to: '/info', label: '학원 소개' },
     teacherLink,
-    { to: '/info#qna', label: 'Q&A' },
+    { to: '/info/qna', label: 'Q&A' },
 ];
 
 // 상단 메뉴와 소개 화면에서 같은 순서와 주소를 쓴다.
@@ -44,13 +45,12 @@ export const studentNavigation = [
     ...pages.filter((page) => page.to === '/user' || page.to === '/notifications'),
 ];
 
-export function currentPage(pathname, hash = '') {
+export function currentPage(pathname) {
     const path = pathname.replace(/\/+$/, '') || '/';
     const page = pages.find(({ to }) => path === to || (to !== '/' && path.startsWith(to + '/')));
-    const active =
-        page?.children?.find((link) => link.to === path + hash) ??
-        page?.children?.find((link) => link.to === path);
-    let breadcrumb = active?.label || page?.label || '페이지';
+    const active = page?.children?.find((link) => link.to === path);
+    let breadcrumb =
+        path === adminLoginPage ? '관리자 로그인' : active?.label || page?.label || '페이지';
     if (page?.to === '/courses' && path !== page.to) {
         breadcrumb = path.includes('/lectures/') ? '강의 시청' : '강좌 상세';
     }

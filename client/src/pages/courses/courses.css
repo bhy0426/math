@@ -9,7 +9,7 @@
     font-size: 20px;
     letter-spacing: -0.04em;
 }
-.course-library .section-toolbar h3 span {
+.course-library .section-toolbar h3 span:not([data-piece]) {
     color: var(--accent);
     margin-left: 4px;
 }
@@ -282,6 +282,6 @@ details.course-editor[open] {
     color: inherit;
     margin: 0;
 }
-.course-register .field :is(input:not([type=checkbox], [type=number]),textarea) {
+.course-register .field :is(input:not([type='checkbox'], [type='number']), textarea) {
     width: 100%;
 }

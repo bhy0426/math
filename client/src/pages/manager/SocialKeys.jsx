@@ -1,3 +1,4 @@
+import HelpTip from '../../shared/HelpTip';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { sealRequest } from '../../../../shared/key-envelope.mjs';
 import { api } from '../../shared/api';
@@ -42,11 +43,13 @@ export default function SocialKeys({ access, providers, refresh }) {
 
     return (
         <section className="social-keys">
-            <h3>소셜 로그인 키 관리</h3>
-            <p>
-                조회하거나 저장할 때마다 마스터 비밀번호를 확인합니다. 키를 저장해도 위의 로그인
-                사용 설정은 바뀌지 않습니다.
-            </p>
+            <h3>
+                소셜 로그인 키 관리
+                <HelpTip label="소셜 로그인 키 관리">
+                    조회·저장할 때마다 마스터 비밀번호가 필요합니다. 키 등록과 로그인 사용 여부는
+                    별개입니다.
+                </HelpTip>
+            </h3>
             <p role="status">{message}</p>
             {providers.map((provider) => {
                 const { key, label, revision, configured } = provider;

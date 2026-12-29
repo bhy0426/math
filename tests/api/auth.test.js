@@ -52,7 +52,7 @@ describe('Auth API (/api/auth)', () => {
         assert.equal(ok.json.user.role, 'student');
 
         const byEmail = client();
-        const email = await byEmail('POST', '/auth/login', {
+        const email = await byEmail('POST', '/auth/admin/login', {
             email: 'admin@mathsite.local',
             password: process.env.TEST_PASSWORD,
         });
@@ -65,6 +65,26 @@ describe('Auth API (/api/auth)', () => {
             { identifier: '', password: '' },
         ])
             assert.equal((await client()('POST', '/auth/login', body)).status, 401);
+    });
+
+    it('POST /auth/admin/login — 서버가 로그인 화면별 역할을 검사하고 거부 시 세션을 만들지 않는다', async () => {
+        const password = process.env.TEST_PASSWORD;
+        for (const [path, identifier] of [
+            ['/auth/login', 'admin'],
+            ['/auth/login', 'admin@mathsite.local'],
+            ['/auth/admin/login', 'student'],
+        ]) {
+            const guest = client();
+            const res = await guest('POST', path, { identifier, password, admin: true });
+            assert.equal(res.status, 401);
+            assert.equal((await guest('GET', '/auth/status')).json.loggedIn, false);
+        }
+        const admin = client();
+        assert.equal(
+            (await admin('POST', '/auth/admin/login', { identifier: 'admin', password })).status,
+            200,
+        );
+        assert.equal((await admin('GET', '/manager')).status, 200);
     });
 
     it('POST /auth/logout — 로그아웃하면 같은 세션으로 회원 API를 쓸 수 없다', async () => {

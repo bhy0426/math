@@ -325,7 +325,7 @@ export default [
             ink,
             23,
         ),
-        type('나도 질문 남기기', 789, 334, 343, 58, 24, blue, { ...right, ...to('/info#qna') }),
+        type('나도 질문 남기기', 789, 334, 343, 58, 24, blue, { ...right, ...to('/info/qna') }),
     ),
     template(
         'teacher',
@@ -534,7 +534,7 @@ export default [
         ),
         type('상담 전 궁금한 점 남기기', 647, 369, 466, 44, 22, blue, {
             ...right,
-            ...to('/info#qna'),
+            ...to('/info/qna'),
         }),
     ),
     template(
@@ -739,7 +739,7 @@ export default [
         type('한 문제 더', 40, 166, 700, 99, 70, '#5de9b6', serif),
         type('막혔던 풀이를 사진이나 글로 정리해 오세요.', 46, 270, 690, 53, 25, white, regular),
         teacher('mentor', 727, 5, 388),
-        label('질문 게시판에서 먼저 물어보기', 0, 339, 1180, 82, '#58e9af', ink, 28, '/info#qna'),
+        label('질문 게시판에서 먼저 물어보기', 0, 339, 1180, 82, '#58e9af', ink, 28, '/info/qna'),
     ),
     template(
         'teacher',

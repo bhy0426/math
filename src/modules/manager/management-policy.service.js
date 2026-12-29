@@ -41,7 +41,7 @@ async function initializeManagementPolicy(value = process.env.MASTER_USER_ID) {
         if (
             account?.status !== 'active' ||
             !role?.can_manage ||
-            !canLogin(account, links.get(id) || [], settings)
+            !canLogin(account, links.get(id) || [], settings, { admin: true })
         )
             fail(400, 'MASTER_USER_ID에는 로그인 가능한 활성 관리자 번호를 입력하세요.');
         await policy.update({ master_user_id: id }, { transaction });

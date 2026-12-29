@@ -1,16 +1,30 @@
 import { useContext, useState } from 'react';
-import { destinations, homeAnchors, pageAnchors } from '../../../../shared/banner-links.mjs';
+import {
+    currentLink,
+    destinations,
+    homeAnchors,
+    pageAnchors,
+} from '../../../../shared/banner-links.mjs';
+import { GalleryActions } from './GalleryActions';
 import { CanvasPagePath } from './CanvasView';
 
-export default function LinkFields({ item, update, forBox = false, allowInherit = false }) {
-    const prefix = forBox ? '상자 ' : '';
-    const to = item?.to;
+export default function LinkFields({
+    item,
+    update,
+    forBox = false,
+    allowInherit = false,
+    area = false,
+}) {
+    const gallery = useContext(GalleryActions);
+    const prefix = area ? '영역 ' : forBox ? '상자 ' : '';
+    const to = currentLink(item?.to);
     const pathname = useContext(CanvasPagePath);
     const local = pathname === '/' ? [] : pageAnchors(pathname);
     const options = { menu: destinations, section: homeAnchors, local };
-    // /info#qna처럼 메뉴와 현재 페이지 위치가 같아도 선택한 입력 방식을 유지한다.
+    // 메뉴와 현재 페이지 위치가 같아도 선택한 입력 방식을 유지한다.
     const [method, setMethod] = useState();
     function currentType() {
+        if (item?.action) return item.action;
         if (allowInherit && item === undefined) return 'inherit';
         if (!item || to === null) return 'none';
         if (homeAnchors.some((entry) => entry.to === to)) return 'section';
@@ -22,8 +36,12 @@ export default function LinkFields({ item, update, forBox = false, allowInherit 
     }
     const type = currentType();
     const section = type === 'section' || type === 'local';
-    const active = type !== 'inherit' && type !== 'none';
+    const active = !item?.action && type !== 'inherit' && type !== 'none';
     function linkHint() {
+        if ((area || forBox) && !gallery?.label && (!active || item?.action))
+            return '사진 상자를 선택하고 서식에서 사진 묶음을 만들면 이전·다음을 연결할 수 있습니다.';
+        if (item?.action) return '이 영역 안에서만 넘깁니다.';
+        if (area) return '버튼과 개별 링크가 먼저 동작합니다.';
         if (type === 'inherit') return '배너 기본 링크 설정을 그대로 따릅니다.';
         if (type === 'none')
             return forBox
@@ -41,8 +59,10 @@ export default function LinkFields({ item, update, forBox = false, allowInherit 
     }
     function changeType(next) {
         setMethod(next);
+        if (['previous', 'next', 'group-previous', 'group-next'].includes(next))
+            return update({ action: next });
         if (next === 'inherit') return update(undefined);
-        if (next === 'none') return update(forBox ? null : { to: null, newTab: false });
+        if (next === 'none') return update(forBox || area ? null : { to: null, newTab: false });
         if (next === 'section' || next === 'local')
             return update({ to: options[next][0].to, newTab: false });
         update({ to: next === 'menu' ? destinations[0].to : '', newTab: item?.newTab ?? false });
@@ -55,6 +75,22 @@ export default function LinkFields({ item, update, forBox = false, allowInherit 
                     <select value={type} onChange={(e) => changeType(e.target.value)}>
                         {allowInherit && <option value="inherit">배너와 동일</option>}
                         <option value="none">연결 안 함</option>
+                        {(forBox || area) && (
+                            <>
+                                <option disabled={!gallery?.label} value="previous">
+                                    이전 {gallery?.label || '사진'}
+                                </option>
+                                <option disabled={!gallery?.label} value="next">
+                                    다음 {gallery?.label || '사진'}
+                                </option>
+                                {gallery?.native && gallery.hasSlides && (
+                                    <>
+                                        <option value="group-previous">사진 묶음 이전</option>
+                                        <option value="group-next">사진 묶음 다음</option>
+                                    </>
+                                )}
+                            </>
+                        )}
                         <option value="menu">사이트 메뉴</option>
                         {local.length > 0 && <option value="local">이 페이지 안에서 이동</option>}
                         <option value="section">
@@ -74,7 +110,7 @@ export default function LinkFields({ item, update, forBox = false, allowInherit 
                             placeholder="https:// 또는 /courses/1"
                             onChange={(e) => {
                                 setMethod('url');
-                                update({ to: e.target.value.trim(), newTab: item.newTab });
+                                update({ to: e.target.value.trim(), newTab: !!item.newTab });
                             }}
                         />
                     </label>
@@ -86,7 +122,7 @@ export default function LinkFields({ item, update, forBox = false, allowInherit 
                             <select
                                 value={to}
                                 onChange={(e) =>
-                                    update({ to: e.target.value, newTab: item.newTab })
+                                    update({ to: e.target.value, newTab: !!item.newTab })
                                 }
                             >
                                 {options[type].map((entry) => (

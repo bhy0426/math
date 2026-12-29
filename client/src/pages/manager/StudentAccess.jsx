@@ -27,7 +27,7 @@ export default function StudentAccess({ student }) {
     }
     return (
         <section>
-            <h3>선택한 학생의 시청 권한</h3>
+            <h3 data-piece="access-title">선택한 학생의 시청 권한</h3>
             <p role="status">
                 {action.message || courses.list.error || lectures.list.error || grants.error}
             </p>

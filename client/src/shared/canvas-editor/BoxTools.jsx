@@ -1,3 +1,6 @@
+import { isRequired } from './conditions.mjs';
+import { PhotoChoices } from './BackgroundObject';
+import PhotoGroup from './PhotoGroup';
 import { panelColor, imageFit, maxAltLength, maxBoxes } from '../../../../shared/banner-layout.mjs';
 import { BoxPhotoPicker } from './ImagePicker';
 import LinkFields from './LinkFields';
@@ -39,7 +42,9 @@ export default function BoxTools({
     change,
     setUploading,
     allowInherit,
+    steps,
     panel,
+    mode,
     setPanel,
 }) {
     const image = box?.kind === 'image';
@@ -55,104 +60,149 @@ export default function BoxTools({
     }
     return (
         <>
-            <div className="box-actions">
-                <button
-                    type="button"
-                    aria-expanded={panel === 'frames'}
-                    onClick={() => toggle('frames')}
-                >
-                    <svg
-                        aria-hidden="true"
-                        width="16"
-                        height="16"
-                        viewBox="0 0 16 16"
-                        fill="none"
-                        stroke="currentColor"
-                    >
-                        <rect x="1.5" y="2.5" width="13" height="11" />
-                        <path d="M7 3v10 M7 8h7" />
-                    </svg>
-                    {panel === 'frames' ? '프레임 닫기' : '프레임'}
-                </button>
-                <button type="button" onClick={() => setPanel('library')}>
-                    프레임 보관함
-                </button>
-                <button
-                    type="button"
-                    aria-label="사진 상자 추가"
-                    disabled={full}
-                    aria-pressed={panel === 'add'}
-                    onClick={() => toggle('add')}
-                >
-                    ＋ 사진 상자
-                </button>
-                <button
-                    type="button"
-                    aria-label="상자 링크"
-                    disabled={!box}
-                    aria-pressed={panel === 'link'}
-                    onClick={() => toggle('link')}
-                >
-                    상자 링크
-                </button>
-            </div>
-            <BoxOrder index={index} count={count} reorder={reorder} />
-            {fill ? (
-                <div className="photo-description">
-                    <label>
-                        도형 색상
-                        <input
-                            type="color"
-                            value={fill}
-                            onChange={(e) => change({ image: 'solid:' + e.target.value })}
-                        />
+            {panel === 'arrange' && index >= 0 && (
+                <BoxOrder index={index} count={count} reorder={reorder} />
+            )}
+            {panel === 'format' && mode === 'base' && (
+                <>
+                    {' '}
+                    {fill ? (
+                        <div className="photo-description">
+                            <label>
+                                도형 색상
+                                <input
+                                    type="color"
+                                    value={fill}
+                                    onChange={(e) => change({ image: 'solid:' + e.target.value })}
+                                />
+                            </label>
+                            <button
+                                type="button"
+                                aria-pressed={panel === 'replace'}
+                                onClick={() => toggle('replace')}
+                            >
+                                사진으로 교체
+                            </button>
+                        </div>
+                    ) : (
+                        image && (
+                            <div className="photo-description">
+                                <label>
+                                    사진 설명
+                                    <input
+                                        aria-label="사진 설명"
+                                        maxLength={maxAltLength}
+                                        value={box.alt}
+                                        onChange={(event) => change({ alt: event.target.value })}
+                                    />
+                                </label>
+                                <button
+                                    type="button"
+                                    aria-pressed={imageFit(box) === 'contain'}
+                                    onClick={() => change({ fit: 'contain' })}
+                                >
+                                    전체 보기
+                                </button>
+                                <button
+                                    type="button"
+                                    title="비율을 유지하며 상자를 채웁니다. 가장자리가 잘릴 수 있습니다."
+                                    aria-pressed={imageFit(box) === 'cover'}
+                                    onClick={() => change({ fit: 'cover' })}
+                                >
+                                    채우기
+                                </button>
+                                <button
+                                    type="button"
+                                    aria-pressed={panel === 'replace'}
+                                    onClick={() => toggle('replace')}
+                                >
+                                    상자 사진 교체
+                                </button>
+                            </div>
+                        )
+                    )}
+                </>
+            )}
+            {panel === 'format' &&
+                mode === 'base' &&
+                box &&
+                !box.part &&
+                (box.kind === 'button' || box.link || box.rules?.length > 0) && (
+                    <label className="gallery-tools">
+                        모바일 터치 높이
+                        <select
+                            aria-label="모바일 터치 높이"
+                            value={box.touchSize ?? 44}
+                            onChange={(e) => change({ touchSize: Number(e.target.value) })}
+                        >
+                            {[44, 48, 52, 56, 64].map((n) => (
+                                <option key={n} value={n}>
+                                    {n}px
+                                </option>
+                            ))}
+                        </select>
                     </label>
+                )}
+            {panel === 'format' && mode === 'base' && image && !box.part && (
+                <div className="gallery-tools">
                     <button
                         type="button"
-                        aria-pressed={panel === 'replace'}
-                        onClick={() => toggle('replace')}
+                        aria-pressed={!!box.layer}
+                        onClick={() => change({ layer: box.layer ? undefined : 'background' })}
                     >
-                        사진으로 교체
+                        {box.layer ? '일반 객체로 전환' : '배경으로 보내기'}
                     </button>
+                    {box.layer && (
+                        <button
+                            type="button"
+                            onClick={() =>
+                                change({ x: 0, y: 0, width: 1180, height: 421, rotation: 0 })
+                            }
+                        >
+                            영역에 맞추기
+                        </button>
+                    )}
                 </div>
-            ) : (
-                image && (
-                    <div className="photo-description">
-                        <label>
-                            사진 설명
-                            <input
-                                aria-label="사진 설명"
-                                maxLength={maxAltLength}
-                                value={box.alt}
-                                onChange={(event) => change({ alt: event.target.value })}
-                            />
-                        </label>
-                        <button
-                            type="button"
-                            aria-pressed={imageFit(box) === 'contain'}
-                            onClick={() => change({ fit: 'contain' })}
-                        >
-                            전체 보기
-                        </button>
-                        <button
-                            type="button"
-                            title="비율을 유지하며 상자를 채웁니다. 가장자리가 잘릴 수 있습니다."
-                            aria-pressed={imageFit(box) === 'cover'}
-                            onClick={() => change({ fit: 'cover' })}
-                        >
-                            채우기
-                        </button>
-                        <button
-                            type="button"
-                            aria-pressed={panel === 'replace'}
-                            onClick={() => toggle('replace')}
-                        >
-                            상자 사진 교체
-                        </button>
-                    </div>
-                )
             )}
-            {panel === 'link' && box && (
+            {panel === 'format' &&
+                mode === 'base' &&
+                box &&
+                !box.part &&
+                (image && !fill ? (
+                    <PhotoGroup
+                        key={index}
+                        box={box}
+                        change={change}
+                        setUploading={setUploading}
+                        steps={steps}
+                    />
+                ) : (
+                    !image && (
+                        <label className="gallery-tools">
+                            모바일 글자
+                            <select
+                                aria-label="모바일 글자 크기"
+                                value={box.mobileSize ?? ''}
+                                onChange={(e) =>
+                                    change({ mobileSize: Number(e.target.value) || undefined })
+                                }
+                            >
+                                <option value="">자동 맞춤</option>
+                                {[10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 40].map((n) => (
+                                    <option key={n} value={n}>
+                                        {n}px
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                    )
+                ))}
+            {panel === 'link' && box?.part && isRequired(box) && (
+                <p className="tool-empty" role="status">
+                    이 버튼은 원래 기능을 실행합니다.
+                </p>
+            )}
+            {panel === 'link' && box && !(box.part && isRequired(box)) && (
                 <div className="box-link-panel">
                     <LinkFields
                         key={index}
@@ -164,12 +214,15 @@ export default function BoxTools({
                 </div>
             )}
             {((panel === 'add' && !full) || (panel === 'replace' && image)) && (
-                <BoxPhotoPicker
-                    key={panel}
-                    image={panel === 'replace' ? box.image : null}
-                    onSelect={choose}
-                    setUploading={setUploading}
-                />
+                <>
+                    {box?.layer && panel === 'replace' && <PhotoChoices choose={choose} />}
+                    <BoxPhotoPicker
+                        key={panel}
+                        image={panel === 'replace' ? box.image : null}
+                        onSelect={choose}
+                        setUploading={setUploading}
+                    />
+                </>
             )}
         </>
     );

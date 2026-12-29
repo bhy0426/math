@@ -24,12 +24,12 @@ const {
     resumeConversions,
     waitForConversions,
 } = require('../src/modules/streaming/video');
-const { client } = require('./http-client');
+const { client, loginPath } = require('./http-client');
 const app = require('../src/app');
 let server, base, admin, student, viewer, courseId, studentId, lectureId, mediaUrl;
 
 async function login(request, email) {
-    const response = await request('POST', '/auth/login', {
+    const response = await request('POST', loginPath(email), {
         email,
         password: process.env.TEST_PASSWORD,
     });

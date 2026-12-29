@@ -15,6 +15,7 @@
     grid-column: 2;
     grid-row: 1;
     contain: size;
+    min-height: min(220px, 35vh);
     overflow: auto;
     background: #f4f7fa;
     padding: 8px 10px 12px;
@@ -97,6 +98,7 @@
     }
     .canvas-studio .frame-panel {
         contain: none;
+        min-height: 0;
         max-height: min(285px, 44vh);
     }
     .frame-options {
@@ -105,4 +107,21 @@
     .frame-panel > .frame-sample {
         width: min(200px, 90%);
     }
+}
+
+/* 실제 영역 위에 캔버스를 띄운 경우 도구 안에는 높이를 제공할 형제 요소가 없다. */
+.canvas-workspace[data-external-stage]:has(.frame-panel) {
+    display: block;
+}
+.canvas-workspace[data-external-stage] .frame-panel {
+    contain: none;
+    min-height: 0;
+    max-height: min(40vh, 350px);
+    overscroll-behavior: contain;
+}
+.canvas-workspace[data-external-stage] .frame-options {
+    grid-template-columns: repeat(auto-fit, minmax(min(148px, 45%), 1fr));
+}
+.canvas-workspace[data-external-stage] .frame-panel > .frame-sample {
+    width: min(220px, 90%);
 }

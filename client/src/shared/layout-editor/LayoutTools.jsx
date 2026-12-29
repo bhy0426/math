@@ -1,16 +1,86 @@
+import HelpTip from '../HelpTip';
 import { useLayoutConfig } from './useLayoutState';
 import EditorLibrary from '../EditorLibrary';
 import { editorCommand, listenEditorSave } from '../editor-keys.mjs';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { maxCustomSections } from '../../../../shared/region-layout.mjs';
 import useEditingGuard from '../page-editor/useEditingGuard';
 import { restoreLayout } from './regions.mjs';
 
+function ResetLayout({ apply, close }) {
+    const { name } = useLayoutConfig();
+    const dialog = useRef(null);
+    const [clearDecoration, setClearDecoration] = useState(false);
+    useEffect(() => {
+        const node = dialog.current;
+        node.showModal();
+        return () => node.close();
+    }, []);
+    return createPortal(
+        <dialog
+            ref={dialog}
+            className="region-dialog save-review"
+            aria-labelledby="reset-title"
+            onCancel={close}
+        >
+            <div className="region-dialog-head">
+                <strong>초기 설정</strong>
+                <span>{name}</span>
+            </div>
+            <div className="review-body">
+                <h2 id="reset-title">이 페이지를 기본 배치로 되돌릴까요?</h2>
+                <p>
+                    영역 순서와 크기, 여백, 상단 메뉴 스크롤을 기본값으로 되돌립니다. 자유 영역과
+                    사본은 내용 그대로 맨 아래에 배치합니다.
+                </p>
+                <div className="review-choices">
+                    <label>
+                        <input
+                            type="checkbox"
+                            checked={clearDecoration}
+                            onChange={(event) => setClearDecoration(event.target.checked)}
+                        />
+                        <strong>추가 영역과 영역별 꾸밈도 초기화</strong>
+                        <span>
+                            선택하면 자유 영역과 사본을 제거하고, 기본 영역에 추가한 글·사진 상자와
+                            서식, 동작 효과도 지웁니다.
+                        </span>
+                    </label>
+                </div>
+                <small>
+                    숨김·공개 범위, 원본 글과 업로드 파일, 메인 배너·바로가기, 관리 버튼과 사이트
+                    공통 설정은 유지됩니다.
+                </small>
+                <small>배치를 저장하기 전에는 되돌리거나 변경을 취소할 수 있습니다.</small>
+            </div>
+            <div className="region-dialog-foot">
+                <button type="button" onClick={close}>
+                    취소
+                </button>
+                <button
+                    type="button"
+                    onClick={() => {
+                        apply(clearDecoration);
+                        close();
+                    }}
+                >
+                    편집 화면에 적용
+                </button>
+            </div>
+        </dialog>,
+        document.body,
+    );
+}
+
 export default function LayoutTools({
     layoutState,
+    popupOpen,
+    openPopups,
     add,
     addFrame,
     loadLayout,
+    onReset,
     onRestore,
     preview,
     setPreview,
@@ -27,13 +97,16 @@ export default function LayoutTools({
     const { layout, free, margins, changed, switchLayout, undo, redo, expand } = layoutState;
     const { name, regionName, library } = useLayoutConfig();
     const [libraryOpen, setLibraryOpen] = useState(false);
+    const [resetOpen, setResetOpen] = useState(false);
     const [error, setError] = useState('');
-    useEditingGuard(changed, saving);
+    useEditingGuard(changed || popupOpen, saving);
 
     useEffect(() => {
         function shortcut(event) {
             if (
                 event.defaultPrevented ||
+                event.target.closest?.('dialog') ||
+                popupOpen ||
                 libraryOpen ||
                 saving ||
                 document.querySelector('[data-moving]')
@@ -77,17 +150,31 @@ export default function LayoutTools({
             role="group"
             data-free={free && !preview ? '' : undefined}
         >
-            <strong>{preview ? '미리보기' : '페이지 편집'}</strong>
-            <span>
-                {changed && !preview && '저장 전 · '}
-                {preview
-                    ? '링크 이동은 잠시 멈춥니다.'
-                    : free
-                      ? copied
-                          ? copied + ' 복사됨 · 우클릭으로 붙여넣기'
-                          : '영역을 끌어 이동 · 테두리로 크기 조절 · 우클릭 메뉴'
-                      : '영역을 끌어 순서 변경 · 배치에서 크기 조절'}
-            </span>
+            <div className="layout-heading">
+                <strong>{preview ? '미리보기' : '페이지 편집'}</strong>
+                {preview ? (
+                    <span>링크 이동은 잠시 멈춥니다.</span>
+                ) : (
+                    <HelpTip label="페이지 편집">
+                        <span className="layout-help-pc">
+                            {free
+                                ? '영역을 끌어 이동하고 테두리를 끌어 크기를 조절하세요. 우클릭하면 메뉴가 열립니다.'
+                                : '영역을 끌어 순서를 바꾸고 배치 설정에서 크기를 조절하세요.'}
+                        </span>
+                        <span className="layout-help-mobile">
+                            모바일에서는 영역이 한 열로 표시됩니다. 위치와 겹침 순서는 PC에서
+                            조절하세요.
+                        </span>
+                    </HelpTip>
+                )}
+            </div>
+            {!preview && (changed || copied) && (
+                <span className="layout-status" role="status">
+                    {changed && '저장 전'}
+                    {changed && copied && ' · '}
+                    {copied && copied + ' 복사됨 · 우클릭으로 붙여넣기'}
+                </span>
+            )}
             {!preview && (
                 <>
                     <div className="home-tool-group" role="group" aria-label="실행 기록">
@@ -96,6 +183,15 @@ export default function LayoutTools({
                         </button>
                         <button type="button" disabled={!redo || saving} onClick={redo}>
                             다시 실행
+                        </button>
+                        <button
+                            type="button"
+                            className="layout-reset"
+                            aria-haspopup="dialog"
+                            disabled={saving}
+                            onClick={() => setResetOpen(true)}
+                        >
+                            초기 설정
                         </button>
                     </div>
                     <div
@@ -163,6 +259,14 @@ export default function LayoutTools({
                         >
                             배치 보관함
                         </button>
+                        <button
+                            type="button"
+                            aria-haspopup="dialog"
+                            disabled={saving}
+                            onClick={openPopups}
+                        >
+                            팝업창
+                        </button>
                         <button type="button" onClick={() => add()} disabled={!add || saving}>
                             {add ? '＋ 영역 추가' : `추가 영역 ${maxCustomSections}개 사용 중`}
                         </button>
@@ -195,6 +299,7 @@ export default function LayoutTools({
                     {saving ? '저장 중…' : '배치 저장'}
                 </button>
             </div>
+            {resetOpen && <ResetLayout apply={onReset} close={() => setResetOpen(false)} />}
             {libraryOpen && (
                 <EditorLibrary
                     archive={library}

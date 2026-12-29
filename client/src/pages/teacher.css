@@ -58,7 +58,7 @@
     margin: 19px 0;
 }
 
-.teacher-copy h1 span {
+.teacher-copy h1 span:last-child {
     font-size: 0.51em;
     font-weight: 560;
     letter-spacing: -0.04em;
@@ -88,11 +88,11 @@
 .teacher-copy em::after {
     content: '';
     position: absolute;
-    inset: 96% -4% auto;
+    inset: calc(96% + var(--mark-offset, 0px)) -4% auto;
     height: 0.22em;
-    border-top: 0.11em solid var(--brand);
-    border-radius: 50%;
-    transform: rotate(-4deg);
+    border-top: var(--mark-width, 0.11em) var(--mark-line, solid) var(--mark-color, var(--brand));
+    border-radius: var(--mark-round, 50%);
+    transform: rotate(var(--mark-angle, -4deg));
 }
 
 .teacher-links {
@@ -114,16 +114,37 @@
 }
 
 .teacher-links a:first-child {
+    --hover-bg: var(--accent);
     background: var(--ink);
     color: white;
     padding-inline: 23px;
 }
 
-.teacher-links a:first-child:hover {
-    background: var(--accent);
+.teacher-links a:last-child {
+    --hover-ink: var(--accent);
 }
-
-.teacher-links a:last-child:hover,
+:where(
+    .teacher-links
+        a:first-child:is(
+            :hover,
+            :focus-visible,
+            [data-show-state='hover'],
+            [data-show-state='active']
+        ):not([data-show-state='base'])
+) {
+    background: var(--hover-bg) !important;
+}
+:where(
+    .teacher-links
+        a:last-child:is(
+            :hover,
+            :focus-visible,
+            [data-show-state='hover'],
+            [data-show-state='active']
+        ):not([data-show-state='base'])
+) {
+    color: var(--hover-ink) !important;
+}
 .teacher-course a:hover {
     color: var(--accent);
 }
@@ -538,4 +559,38 @@ dialog.teacher-editor {
     mask-image: none;
     left: 50%;
     width: 100%;
+}
+
+.teacher-portrait .portrait-layer {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+}
+.teacher-portrait:has(.portrait-layer) {
+    overflow: visible;
+}
+.photo-controls {
+    z-index: 1;
+    background: transparent;
+}
+.photo-controls :is(button, span[data-live]) {
+    background: white;
+    min-height: 44px;
+    display: grid;
+    place-content: center;
+}
+.photo-controls span[data-live] {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+}
+.photo-controls button:hover {
+    background: white;
+}
+
+.photo-controls button {
+    border-radius: 0;
+}
+.photo-controls > span[data-live] {
+    white-space: nowrap;
 }

@@ -17,6 +17,7 @@ router.post('/register/check', async (req, res) =>
     res.json(await signup.checkAvailability(req.body)),
 );
 router.post('/login', async (req, res) => res.json(await service.login(req, req.body)));
+router.post('/admin/login', async (req, res) => res.json(await service.login(req, req.body, true)));
 router.post('/logout', async (req, res) => {
     const result = await service.logout(req);
     clearLoginCookie(req, res);

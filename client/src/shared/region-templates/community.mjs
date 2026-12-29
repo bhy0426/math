@@ -15,7 +15,7 @@ import {
 } from './parts.mjs';
 
 const boards = '/boards';
-const qna = '/info#qna';
+const qna = '/info/qna';
 const serif = { font: 'serif' };
 const dark = '#1c1c20';
 const gold = '#ffde58';

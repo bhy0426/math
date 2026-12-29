@@ -76,7 +76,117 @@
         clip-path: inset(0);
     }
 }
+
+/* 위치와 크기 계산은 그대로 두고, 보이는 면만 반응시킨다. */
+[data-reaction] > .region-body {
+    outline: 2px solid var(--reaction-border, transparent);
+    outline-offset: -2px;
+    box-shadow: var(--reaction-shadow, none);
+    scale: var(--reaction-zoom, none);
+    transition-property: background-color, outline-color, box-shadow, scale;
+    transition-duration: var(--reaction-time);
+}
+[data-reaction='bg'] > .region-body {
+    background-color: var(--reaction-bg, white);
+}
+[data-reaction]:has(> .reaction-action) > .region-body {
+    cursor: pointer;
+}
+.reaction-action {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-top: 6px;
+    position: relative;
+}
+.reaction-action button {
+    flex: none;
+    min-height: 34px;
+    padding: 3px 12px;
+    border: 1px solid currentColor;
+    color: var(--accent, #30477d);
+    background: white;
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+}
+.reaction-action p {
+    margin: 0;
+    overflow-wrap: anywhere;
+    font-size: 14px;
+}
+.interaction-options {
+    border-block: 1px solid #d6dae1;
+    margin: 20px 0;
+}
+.interaction-options + hr {
+    display: none;
+}
+.interaction-options summary {
+    width: 100%;
+    padding: 14px 2px;
+    border: none;
+    border-radius: 0;
+    color: var(--tool-ink);
+    background: white;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.interaction-options summary small {
+    margin-left: auto;
+    font-weight: 500;
+    color: #545e70;
+}
+.interaction-options .region-choices > div {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.reaction-sample {
+    margin: 12px 0;
+    padding: 16px 12%;
+    background: #f2f4f7;
+    text-align: center;
+}
+.reaction-sample .region-body {
+    min-height: 0;
+    padding: 10px;
+    font-size: 13px;
+    font-weight: 600;
+}
+.interaction-options .design-fields > .reaction-note {
+    display: grid;
+    grid-template-columns: 1fr;
+    margin-block: 10px;
+    gap: 5px;
+}
+.reaction-note input {
+    border: 1px solid #c5cbd5;
+    font: inherit;
+    min-height: 32px;
+    min-width: 0;
+    padding: 6px 10px;
+}
+.reaction-reset {
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    margin: 12px 0 16px;
+    font-size: 13px;
+}
+@media (max-width: 500px) {
+    .interaction-options .region-choices > div {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .reaction-reset {
+        flex-wrap: wrap;
+    }
+}
 @media (prefers-reduced-motion: reduce) {
+    [data-reaction] > .region-body {
+        scale: none;
+        transition: none;
+    }
     .site-header[data-scroll],
     .home-grid .home-region[data-scroll]:not([data-too-tall]) {
         transition: none;

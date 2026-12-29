@@ -11,7 +11,7 @@ process.env.KAKAO_CLIENT_SECRET = 'synthetic-test-secret';
 const { sequelize, User, Role, Course, Lecture, SocialAccount } = require('../src/models');
 const { resetData } = require('./reset-data');
 const app = require('../src/app');
-const { client: httpClient } = require('./http-client');
+const { client: httpClient, loginPath } = require('./http-client');
 const { kakaoConfig } = require('../src/modules/auth/social.config');
 const nativeFetch = globalThis.fetch;
 let server, base, admin, adminId, studentId, courseId, lectureId;
@@ -23,7 +23,7 @@ function client() {
 }
 
 async function passwordLogin(request, email) {
-    const result = await request('POST', '/auth/login', {
+    const result = await request('POST', loginPath(email), {
         email,
         password: process.env.TEST_PASSWORD,
     });
@@ -31,8 +31,8 @@ async function passwordLogin(request, email) {
     return result.json.user;
 }
 
-async function start(request, link = false) {
-    const result = await request('GET', `/auth/kakao${link ? '/link' : ''}`);
+async function start(request, mode = '') {
+    const result = await request('GET', `/auth/kakao${mode ? '/' + mode : ''}`);
     assert.equal(result.status, 303);
     const location = new URL(result.headers.get('location'));
     assert.equal(location.origin, 'https://kauth.kakao.com');
@@ -42,8 +42,8 @@ async function start(request, link = false) {
     return location.searchParams.get('state');
 }
 
-async function authorize(request, kakaoId, link = false) {
-    const state = await start(request, link);
+async function authorize(request, kakaoId, mode = '') {
+    const state = await start(request, mode);
     const code = crypto.randomUUID();
     codes.set(code, { id: kakaoId });
     return request('GET', `/auth/kakao/callback?code=${code}&state=${state}`);
@@ -262,17 +262,20 @@ describe('카카오 로그인 통합 테스트', function () {
         assert.equal((await request('GET', '/auth/kakao/link')).status, 401);
         await passwordLogin(request, 'admin@mathsite.local');
         assert.equal((await request('GET', '/auth/kakao')).status, 409);
-        assert.equal((await authorize(request, 200001, true)).headers.get('location'), '/user');
+        assert.equal((await authorize(request, 200001, 'link')).headers.get('location'), '/user');
         assert.equal((await request('GET', '/auth/kakao/status')).json.linked, true);
         await request('POST', '/auth/logout');
-        const loggedIn = await authorize(request, 200001);
-        assert.equal(loggedIn.headers.get('location'), '/courses');
+        assert.equal((await authorize(request, 200001)).headers.get('location'), '/manager');
+        assert.equal((await request('GET', '/auth/status')).json.user.canManage, true);
+        await request('POST', '/auth/logout');
+        const loggedIn = await authorize(request, 200001, 'admin');
+        assert.equal(loggedIn.headers.get('location'), '/manager');
         assert.match(loggedIn.headers.get('set-cookie'), /SameSite=Lax/);
         assert.equal((await request('GET', '/user')).json.user.id, adminId);
         assert.equal((await request('GET', '/manager/users')).status, 200);
         const attacker = client();
         await passwordLogin(attacker, 'student@mathsite.local');
-        assert.equal((await authorize(attacker, 200001, true)).status, 409);
+        assert.equal((await authorize(attacker, 200001, 'link')).status, 409);
         assert.equal((await attacker('GET', '/user')).json.user.id, studentId);
         assert.equal((await attacker('GET', '/manager/users')).status, 403);
     });

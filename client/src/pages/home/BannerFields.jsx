@@ -9,6 +9,7 @@ import { uploadPageMedia } from '../../shared/page-media';
 import ImagePicker, { UploadButton } from '../../shared/canvas-editor/ImagePicker';
 import { bannerImages, bannerPhoto } from './Banner';
 import BannerOptions from './BannerOptions';
+import BannerDesign from './BannerDesign';
 
 function newBanner(image) {
     return {
@@ -35,6 +36,7 @@ export default function BannerFields({ sections, onChange, slide, setSlide, setU
     }
     function update(patch) {
         const selected = { ...item, ...patch };
+        if (selected.design === undefined) delete selected.design;
         onChange({
             ...sections,
             banners: banners.map((entry, i) =>
@@ -105,7 +107,15 @@ export default function BannerFields({ sections, onChange, slide, setSlide, setU
                 <button
                     type="button"
                     disabled={count >= maxBanners}
-                    onClick={() => arrange([...banners, newBanner(item.image)], count)}
+                    onClick={() =>
+                        arrange(
+                            [
+                                ...banners,
+                                newBanner(item.image === 'none' ? 'ding-book' : item.image),
+                            ],
+                            count,
+                        )
+                    }
                 >
                     배너 추가
                 </button>
@@ -137,7 +147,11 @@ export default function BannerFields({ sections, onChange, slide, setSlide, setU
                             setMessage('');
                         }}
                     >
-                        <img src={bannerPhoto(entry.image)} alt="" />
+                        {entry.image !== 'none' ? (
+                            <img src={bannerPhoto(entry.image)} alt="" />
+                        ) : (
+                            <span>객체 배경</span>
+                        )}
                         <span>
                             {i + 1}.{' '}
                             {entry.boxes?.find((box) => box.kind === 'text')?.text || entry.title}
@@ -162,16 +176,18 @@ export default function BannerFields({ sections, onChange, slide, setSlide, setU
                     배너 삭제
                 </button>
             </div>
-            <ImagePicker
-                presets={bannerImages}
-                key={slide}
-                image={item.image}
-                onSelect={(image) => {
-                    update({ image });
-                    setMessage('');
-                }}
-                upload={upload}
-            />
+            {!item.boxes?.some((b) => b.layer) && (
+                <ImagePicker
+                    presets={bannerImages}
+                    key={slide}
+                    image={item.image}
+                    onSelect={(image) => {
+                        update({ image });
+                        setMessage('');
+                    }}
+                    upload={upload}
+                />
+            )}
             {message && <p role="status">{message}</p>}
             <BannerOptions
                 key={count + '-' + slide}
@@ -180,6 +196,7 @@ export default function BannerFields({ sections, onChange, slide, setSlide, setU
                 autoPlay={autoPlay}
                 count={count}
             />
+            <BannerDesign item={item} onChange={(design) => update({ design })} />
         </>
     );
 }

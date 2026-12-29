@@ -9,6 +9,7 @@ import {
 } from '../../../../shared/region-options.mjs';
 import { useResource } from '../hooks';
 import GroupPicker from '../GroupPicker';
+import { InteractionOptions } from './RegionInteraction';
 import './region-options.css';
 
 const zoneLabels = {
@@ -148,6 +149,10 @@ function MotionOptions({ draft, patch, header, setHeader }) {
                     </div>
                 </>
             )}
+            <InteractionOptions
+                value={draft.interaction}
+                change={(interaction) => patch({ interaction })}
+            />
             <hr />
             <Choices
                 label={name + ' 페이지 상단 메뉴 · 공통 설정'}
@@ -257,6 +262,7 @@ function SettingsDialog({ item, headerScroll, tabs, initial, apply, close }) {
         if (tabs[0] && !byGroup) delete next.groupIds;
         if (next.scroll === 'flow') delete next.gap;
         if (next.effect === 'none') delete next.duration;
+        if (!next.interaction) delete next.interaction;
         if (JSON.stringify(next) !== JSON.stringify(item) || header !== headerScroll)
             apply(next, header);
         close();

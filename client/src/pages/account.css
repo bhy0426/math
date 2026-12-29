@@ -96,6 +96,13 @@
     .page--form.account-panel {
         max-width: 940px;
     }
+    .page--form.admin-signin {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        align-items: start;
+        gap: 32px;
+    }
+    .page--form.admin-signin > .page-intro::after,
     .page--form.account-panel
         [data-region='intro']
         .page-intro:not(
@@ -108,7 +115,9 @@
         background: var(--accent-soft) var(--desk-art) 87% center / cover;
     }
 }
+.page--form.admin-signin > .page-content,
 .page--form.account-panel [data-region='body'] .page-content {
+    width: 100%;
     max-width: 424px;
     margin-inline: auto;
 }

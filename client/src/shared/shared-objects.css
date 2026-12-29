@@ -1,0 +1,90 @@
+/* 페이지 편집과 전역 편집을 동시에 열지 않는다. */
+.site-header .account-nav > .edit-slot {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.site-header .edit-slot .global-edit {
+    border-left: 3px solid var(--tool-yellow, #ffcf4d);
+}
+.edit-slot:has(.page-switch [aria-pressed='true']) .global-edit,
+.site-header .account-nav > .edit-slot:not(:has(button)) {
+    display: none;
+}
+.site-surface {
+    position: relative;
+    min-width: 0;
+}
+.site-surface > .region-native {
+    display: contents;
+}
+.site-surface > .region-art.on-page {
+    overflow: visible;
+}
+.site-surface > .region-art.on-page > .canvas-frame:not(:has(.original-handle)) {
+    overflow: hidden;
+}
+.study-title {
+    position: relative;
+    overflow: hidden;
+}
+.study-title .sidebar-title {
+    background-image: none;
+}
+.study-title > img {
+    position: absolute;
+    width: 117px;
+    height: 117px;
+    right: -48px;
+    bottom: -47px;
+    pointer-events: none;
+}
+.shared-canvas {
+    position: relative;
+    overflow: hidden;
+}
+@media (min-width: 681px) and (max-width: 960px) {
+    .site-main[data-study] {
+        --study-width: 150px;
+    }
+}
+@media (min-width: 681px) {
+    .site-main.has-sidebar[data-study='left'] {
+        grid-template-columns: var(--study-width, 184px) minmax(0, 1fr);
+    }
+    .site-main.has-sidebar[data-study='right'] {
+        grid-template-columns: minmax(0, 1fr) var(--study-width, 184px);
+    }
+    .site-main[data-study='right'] > .site-sidebar {
+        order: 2;
+    }
+}
+@media (max-width: 680px) {
+    .site-sidebar.is-repeat-menu .study-title {
+        display: none;
+    }
+    .site-header .account-nav .edit-slot button.admin-edit {
+        font-size: 12px;
+        padding-inline: 8px;
+    }
+}
+
+.intro-items {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+@media (max-width: 680px) {
+    .site-main[data-study] > .site-sidebar.is-repeat-menu[data-mobile] {
+        display: block;
+        margin-top: 0 !important;
+    }
+    .global-study .sidebar-title {
+        padding: 31px 18px;
+    }
+    .global-study .sidebar-nav {
+        display: block;
+    }
+}

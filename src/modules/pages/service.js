@@ -64,7 +64,7 @@ function librarySetting(schema) {
     };
 }
 
-function layoutSetting({ title, initial, validate, access, managerRegions }, kind = '배치') {
+function layoutSetting({ slug, title, initial, validate, access, managerRegions }, kind = '배치') {
     return {
         title,
         status: 'publish',
@@ -75,9 +75,17 @@ function layoutSetting({ title, initial, validate, access, managerRegions }, kin
         validate,
         async serialize(content, previous) {
             const doc = parseSettings(title, content, validate);
+            if (slug === globalLayout.slug && previous && !Object.hasOwn(doc, 'objects')) {
+                const saved = JSON.parse(previous).objects;
+                if (saved) doc.objects = saved;
+            }
+            if (slug === globalLayout.slug && doc.objects) {
+                const { brand, dropdown, footer, study, blocks = [] } = doc.objects;
+                await validateImages([brand, dropdown, footer, study, ...blocks].filter(Boolean));
+            }
             if (doc.layout) {
                 await validateRegionGroups(doc.layout, previous);
-                await validateImages(regionImages(doc.layout));
+                await checkLayoutImages(doc, previous);
             }
             return JSON.stringify(doc);
         },
@@ -170,10 +178,12 @@ async function openEditor(slug) {
 // 배너·본문·보관함에 사용한 사진을 모아서 한 번만 조회한다.
 async function validateImages(areas) {
     const urls = new Set();
-    for (const { image, boxes = [] } of areas) {
+    for (const { image, boxes = [], parts } of areas) {
         if (image?.startsWith('/')) urls.add(image);
-        for (const box of boxes) {
-            if (box.kind === 'image' && !isPresetImage(box.image)) urls.add(box.image);
+        for (const item of parts ? [...boxes, ...Object.values(parts)] : boxes) {
+            if (item.image && !isPresetImage(item.image)) urls.add(item.image);
+            for (const photo of item.slides ?? [])
+                if (!isPresetImage(photo.image)) urls.add(photo.image);
         }
     }
     if (!urls.size) return;
@@ -220,14 +230,28 @@ async function sectionContent(content, previous) {
     const pages = layout.map((item) => item.data?.page).filter(Boolean);
     if (pages.length && (await Page.count({ where: { slug: pages } })) !== pages.length)
         fail(400, '학원 안내 사본을 찾을 수 없습니다.');
-    await validateImages([...sections.banners, ...regionImages(layout)]);
+    await checkLayoutImages(sections, previous);
     return JSON.stringify(sections);
+}
+
+// 팝업을 모르는 구버전의 저장은 기존 팝업을 유지한다. 전체 삭제는 빈 배열로 전달한다.
+async function checkLayoutImages(doc, previous) {
+    if (previous && !Object.hasOwn(doc, 'popups')) {
+        const saved = JSON.parse(previous).popups;
+        if (saved) doc.popups = saved;
+    }
+    await validateImages([
+        ...(doc.banners ?? []),
+        ...regionImages(doc.layout ?? []),
+        ...(doc.popups ?? []),
+    ]);
 }
 
 function regionImages(regions) {
     const areas = regions.flatMap((region) => region.data?.banners ?? [region]);
     for (const region of regions) {
         if (region.canvas) areas.push(region.canvas);
+        if (region.background?.image) areas.push(region.background);
     }
     return areas;
 }
@@ -263,7 +287,11 @@ async function saveIntroCopies(page, current, sections) {
 async function libraryContent(content, schema) {
     const library = parseSettings(libraryTitle, content, (value) => validateLibrary(value, schema));
     const regions = library.layouts.flatMap(({ layout }) => layout);
-    await validateImages([...regionImages(regions), ...library.frames]);
+    await validateImages([
+        ...regionImages(regions),
+        ...library.frames,
+        ...library.frames.flatMap((f) => (f.banner ? [f.banner] : [])),
+    ]);
     return JSON.stringify(library);
 }
 

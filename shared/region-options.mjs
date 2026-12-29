@@ -1,3 +1,5 @@
+import { background, check, choice, color, number } from './object-design.mjs';
+
 // 페이지 편집기와 저장 API가 허용하는 값은 한 곳에서 관리한다.
 export const regionTags = ['div', 'header', 'nav', 'section', 'article', 'aside', 'footer'];
 export const scrollModes = ['flow', 'pin', 'reveal'];
@@ -11,6 +13,36 @@ export const optionKeys = {
     gap: undefined,
     effect: undefined,
     duration: undefined,
+    interaction: undefined,
+};
+
+// 목록과 입력 폼이 들어가는 영역은 내용·투명도 대신 외관만 바꾼다.
+export const noteLimit = 120;
+export const zoomRange = [95, 105];
+export const regionShadows = {
+    none: '없음',
+    soft: '은은하게',
+    raised: '살짝 띄우기',
+    deep: '깊게',
+};
+const appearance = (value) =>
+    check(value, {
+        bg: background,
+        borderColor: color,
+        shadow: choice(...Object.keys(regionShadows)),
+        zoom: number(...zoomRange),
+    });
+const reactions = {
+    base: appearance,
+    hover: appearance,
+    active: appearance,
+    selected: appearance,
+    transition: number(0, 2000),
+    note: (s) =>
+        typeof s === 'string' &&
+        !!s.trim() &&
+        s.length <= noteLimit &&
+        !/[<>\p{Cc}\u2028\u2029]/u.test(s),
 };
 
 export function validScroll(value) {
@@ -55,6 +87,12 @@ export function regionOptions(item) {
         if (!Number.isInteger(duration) || duration < 150 || duration > 2000)
             throw new Error('효과 시간은 150~2000ms로 입력하세요.');
         options.duration = duration;
+    }
+    if (item.interaction !== undefined) {
+        const value = item.interaction;
+        if (!check(value, reactions) || Object.keys(value).every((key) => key === 'transition'))
+            throw new Error('영역 반응과 추가 안내 문구를 확인하세요.');
+        options.interaction = value;
     }
     return options;
 }

@@ -9,6 +9,7 @@ module.exports = function createSocialRouter(service) {
     });
     router.get('/status', async (req, res) => res.json(await service.status(req)));
     router.get('/', async (req, res) => res.redirect(303, await service.start(req)));
+    router.get('/admin', async (req, res) => res.redirect(303, await service.start(req)));
     router.get('/link', async (req, res) => res.redirect(303, await service.start(req)));
     router.get('/recover', async (req, res) => res.redirect(303, await service.start(req)));
     router.get('/callback', async (req, res) => res.redirect(303, await service.callback(req)));

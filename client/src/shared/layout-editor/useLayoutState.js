@@ -28,7 +28,8 @@ export default function useLayoutState(grid, active, base, defaults) {
     const layout = active ? (drag?.layout ?? measuredLayout ?? source) : original;
     const margins = active && (drag || pending) ? (drag ?? pending).margins : defaultMargins;
     const headerScroll = active && pending ? pending.headerScroll : defaultHeader;
-    const changed =
+    const popups = active ? (pending?.popups ?? base.popups) : base.popups;
+    const layoutChanged =
         !!pending &&
         JSON.stringify([source, margins, headerScroll]) !==
             JSON.stringify([original, defaultMargins, defaultHeader]);
@@ -75,6 +76,7 @@ export default function useLayoutState(grid, active, base, defaults) {
             gridOnly: !next[0].position,
             margins: nextMargins ?? undefined,
             headerScroll: header,
+            popups,
         });
     }
 
@@ -95,19 +97,25 @@ export default function useLayoutState(grid, active, base, defaults) {
 
     // 처음 측정한 위치는 변경 전까지 저장하지 않는다. 해제한 설정도 이전 값이 남지 않게 한다.
     let sections = base;
-    if (changed) {
+    if (layoutChanged) {
         sections = { ...base, layout: source, margins, headerScroll };
         if (!margins) delete sections.margins;
         if (!headerScroll) delete sections.headerScroll;
     } else if (base.layout) {
         sections = { ...base, layout: original };
     }
+    if (popups !== base.popups) sections = { ...sections, popups };
     return {
         sections,
         free: !!layout[0].position,
         layout,
         page,
-        changed,
+        changed:
+            layoutChanged || JSON.stringify(popups ?? []) !== JSON.stringify(base.popups ?? []),
+        setPopups(items) {
+            remember(pending);
+            setPending({ ...pending, layout: source, margins, headerScroll, popups: items });
+        },
         update,
         restore: (id) => update(restoreRegion(layout, id, grid.current, measuredLayout)),
         clear,
